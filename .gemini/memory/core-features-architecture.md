@@ -764,6 +764,34 @@ Response error autentikasi menggunakan struktur terstandar:
     *   Submisi pencairan UJ memicu `ConfirmDialog` dengan ringkasan nominal, nomor SPJ, akun sumber pencairan, dan peringatan akuntansi sebelum mutasi dieksekusi.
 
     ---
+
+    ## 29. Proteksi Read-Only Jadwal ber-SPJ & Separation of Duties (SoD) Lintas Fungsi Ops-Finance
+
+    ### A. Proteksi Read-Only Jadwal Terbit SPJ
+    *   **Integritas Operasional Mutlak**: Jadwal dinas armada (`trip_schedules`) yang telah diterbitkan dokumen SPJ (`ISSUED`, `IN_PROGRESS`, `COMPLETED`, dll.) terkunci (Read-Only) secara sistemik.
+    *   Mencegah pengeditan sepihak (seperti penggantian jam, rute, armada, atau pembatalan) yang berpotensi memutus konsistensi manifes dan akuntansi SPJ.
+
+    ### B. Separation of Duties (SoD) & Evaluasi RBAC OR Logic (`@RequireAnyPermissions`)
+    *   **Decorator `@RequireAnyPermissions`**: Mendukung skenario di mana pemegang salah satu izin berwenang mengakses endpoint (misal: `Finance:read` OR `SPJ:read`).
+    *   **Visibilitas Lintas Fungsi**: Membuka akses baca data beban operasional SPJ (seperti tagihan servis makan restoran dan fee koordinator lapangan) bagi peran Operasional (`OPS_ADMIN`, `OPS_MANAGER`), menghilangkan kendala `403 Forbidden` saat meninjau detail keuangan SPJ.
+    *   **Prinsip SoD Terjaga**: Peran operasional tetap dilarang keras mengeksekusi mutasi kas atau pembayaran (`disburse_uj`, eksekusi transfer gelondongan, dan rekonsiliasi kasir), menjaga pemisahan tugas antara pencatat dinas dan pengelola kas.
+
+    ---
+
+    ## 30. UI State Machine (Status Guard Operasional) pada Detail Keuangan SPJ (`/spjs/:id/finance`)
+
+    ### A. State Machine Alur Perjalanan & Pengeluaran
+    *   **Fase Perjalanan Aktif (`IN_PROGRESS`)**:
+        *   Tombol-tombol pengeluaran operasional di jalan (Nota Solar BBM, Tol Trans-Jawa, Retribusi/Parkir, dan Kupon Servis Makan RM Mitra) hanya aktif saat status operasional SPJ adalah `IN_PROGRESS`.
+        *   Jika berstatus `DRAFT` atau `ISSUED`, seluruh tombol pengeluaran dinonaktifkan (`disabled`) dengan badge tooltip kontekstual: *"Biaya operasional hanya dapat diinput saat perjalanan berstatus IN_PROGRESS"*.
+    *   **Pencairan Uang Jalan (`disburse_uj`)**:
+        *   Aktif pada fase pelepasan dan perjalanan: `ISSUED` dan `IN_PROGRESS`.
+    *   **Pengembalian Sisa Kas UJ**:
+        *   Hanya aktif setelah armada tiba di pool garasi (`COMPLETED`, `ARRIVED`) atau dibatalkan (`CANCELLED`).
+    *   **Visual Banner Alur Operasional**:
+        *   Banner interaktif di bagian atas halaman menyajikan 5 tahapan siklus hidup: `DRAFT` $\to$ `ISSUED` $\to$ `IN_PROGRESS` $\to$ `COMPLETED` $\to$ `SETTLED`.
+
+    ---
     *Gunakan dokumen ini sebagai referensi saat melakukan pengembangan fitur baru atau debugging sistem otorisasi.*
 
 

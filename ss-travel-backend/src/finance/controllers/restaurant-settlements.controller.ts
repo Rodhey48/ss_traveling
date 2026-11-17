@@ -13,7 +13,10 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions } from '../../@guards/permissions/permissions.decorator';
+import {
+  RequirePermissions,
+  RequireAnyPermissions,
+} from '../../@guards/permissions/permissions.decorator';
 import { RequestInterface } from '../../@interfaces';
 import { RestaurantSettlementsService } from '../services/restaurant-settlements.service';
 import {
@@ -86,7 +89,7 @@ export class RestaurantSettlementsController {
   }
 
   @Get('restaurants')
-  @RequirePermissions('Finance:read')
+  @RequireAnyPermissions('Finance:read', 'Partners:read', 'SPJ:read')
   @ApiOperation({ summary: 'Daftar restoran mitra aktif' })
   async getRestaurants() {
     const data = await this.restaurantSettlementsService.getRestaurants();
@@ -98,7 +101,7 @@ export class RestaurantSettlementsController {
   }
 
   @Post('spj/:spjId/record')
-  @RequirePermissions('Finance:create')
+  @RequireAnyPermissions('Finance:create', 'Finance:update', 'SPJ:update')
   @ApiOperation({ summary: 'Catat / update servis makan SPJ (akrual Beban 51102 vs Utang 21101)' })
   async recordSpjMeal(
     @Param('spjId') spjId: string,
@@ -118,7 +121,7 @@ export class RestaurantSettlementsController {
   }
 
   @Get('spj/:spjId')
-  @RequirePermissions('Finance:read')
+  @RequireAnyPermissions('Finance:read', 'SPJ:read')
   @ApiOperation({ summary: 'Data kupon makan pada 1 SPJ' })
   async getSpjMealRecords(@Param('spjId') spjId: string) {
     const data = await this.restaurantSettlementsService.getSpjMealRecords(spjId);

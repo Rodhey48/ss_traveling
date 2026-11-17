@@ -730,19 +730,21 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
         });
       }
 
-      // 6.3 FINANCE_MANAGER: Full on Finance & Cashier, Read on Master
+      // 6.3 FINANCE_MANAGER: Full on Finance & Cashier, Read on Master, View & Update Finance on SPJ
       if (
         mId === dashboardId ||
         mId === cashierGroupId ||
         mId === financeGroupId ||
         isUnderParent(mId, cashierGroupId) ||
-        isUnderParent(mId, financeGroupId)
+        isUnderParent(mId, financeGroupId) ||
+        mId === opsGroupId ||
+        acl === 'SPJ'
       ) {
         await assignPermission('FINANCE_MANAGER', mId, {
           isRead: true,
-          isCreate: true,
+          isCreate: mId === opsGroupId || acl === 'SPJ' ? false : true,
           isUpdate: true,
-          isDelete: true,
+          isDelete: mId === opsGroupId || acl === 'SPJ' ? false : true,
         });
       } else if (mId === masterGroupId || isUnderParent(mId, masterGroupId)) {
         await assignPermission('FINANCE_MANAGER', mId, {
@@ -753,7 +755,7 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
         });
       }
 
-      // 6.4 ACCOUNTANT: Full on Journals, GL, COA, Cash/Bank, Period Closing, Coordination Fees, Restaurant Settlements
+      // 6.4 ACCOUNTANT: Full on Journals, GL, COA, Cash/Bank, Period Closing, Coordination Fees, Restaurant Settlements, SPJ Finance
       if (
         mId === dashboardId ||
         mId === financeGroupId ||
@@ -766,12 +768,19 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
         acl === 'Accounts' ||
         acl === 'CashBank' ||
         acl === 'FiscalPeriods' ||
-        acl === 'Finance'
+        acl === 'Finance' ||
+        mId === opsGroupId ||
+        acl === 'SPJ'
       ) {
         if (mId === masterGroupId) {
           await assignPermission('ACCOUNTANT', mId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
         } else {
-          await assignPermission('ACCOUNTANT', mId, { isRead: true, isCreate: true, isUpdate: true, isDelete: false });
+          await assignPermission('ACCOUNTANT', mId, {
+            isRead: true,
+            isCreate: mId === opsGroupId || acl === 'SPJ' ? false : true,
+            isUpdate: true,
+            isDelete: false,
+          });
         }
       }
 
@@ -795,17 +804,24 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
         await assignPermission('FINANCE_AR_AP', mId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
       }
 
-      // 6.6 POOL_CASHIER: Full on Cashier, Petty Cash, Cash Accounts
+      // 6.6 POOL_CASHIER: Full on Cashier, Petty Cash, Cash Accounts, SPJ Finance Management
       if (
         mId === dashboardId ||
         mId === cashierGroupId ||
         isUnderParent(mId, cashierGroupId) ||
-        acl === 'CashBank'
+        acl === 'CashBank' ||
+        mId === opsGroupId ||
+        acl === 'SPJ'
       ) {
         if (acl === 'CashBank') {
           await assignPermission('POOL_CASHIER', masterGroupId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
         }
-        await assignPermission('POOL_CASHIER', mId, { isRead: true, isCreate: true, isUpdate: true, isDelete: false });
+        await assignPermission('POOL_CASHIER', mId, {
+          isRead: true,
+          isCreate: mId === opsGroupId || acl === 'SPJ' ? false : true,
+          isUpdate: true,
+          isDelete: false,
+        });
       }
 
       // 6.7 OPS_MANAGER & OPS_ADMIN
@@ -823,7 +839,7 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
       ) {
         await assignPermission('OPS_MANAGER', mId, { isRead: true, isCreate: true, isUpdate: true, isDelete: true });
         await assignPermission('OPS_ADMIN', mId, { isRead: true, isCreate: true, isUpdate: true, isDelete: false });
-      } else if (acl === 'TripProfitability') {
+      } else if (acl === 'TripProfitability' || acl === 'Finance') {
         await assignPermission('OPS_MANAGER', financeGroupId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
         await assignPermission('OPS_MANAGER', mId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
       } else if (mId === cashierGroupId || isUnderParent(mId, cashierGroupId)) {
@@ -876,6 +892,7 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
       WHERE "url" = '/spjs'
     `);
 
+    // Separation of Duties (SoD): Hanya Kasir Pool & Pengelola Keuangan yang berhak mencairkan UJ
     await queryRunner.query(`
       UPDATE "role-menus" rm
       SET "actions" = COALESCE(rm."actions", '{}'::jsonb) || '{"disburse_uj": true}'::jsonb
@@ -883,7 +900,18 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
       WHERE rm."menuId" = m."id"
         AND rm."roleId" = r."id"
         AND m."url" = '/spjs'
-        AND r."name" IN ('SUPER_ADMIN', 'DIRECTOR', 'FINANCE_MANAGER', 'POOL_CASHIER', 'ACCOUNTANT', 'OPS_ADMIN')
+        AND r."name" IN ('SUPER_ADMIN', 'FINANCE_MANAGER', 'POOL_CASHIER', 'ACCOUNTANT')
+    `);
+
+    // Role operasional (OPS_ADMIN, OPS_MANAGER), Direksi, dan kru lainnya tidak memiliki izin disburse_uj
+    await queryRunner.query(`
+      UPDATE "role-menus" rm
+      SET "actions" = COALESCE(rm."actions", '{}'::jsonb) || '{"disburse_uj": false}'::jsonb
+      FROM "menus" m, "roles" r
+      WHERE rm."menuId" = m."id"
+        AND rm."roleId" = r."id"
+        AND m."url" = '/spjs'
+        AND r."name" NOT IN ('SUPER_ADMIN', 'FINANCE_MANAGER', 'POOL_CASHIER', 'ACCOUNTANT')
     `);
   }
 

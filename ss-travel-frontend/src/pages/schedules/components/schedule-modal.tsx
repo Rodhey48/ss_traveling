@@ -35,8 +35,11 @@ import type {
 } from '@/types';
 import {
   AlertCircle,
+  Bus,
   CheckCircle2,
   Clock,
+  FileText,
+  Lock,
   Route as RouteIcon,
   ShieldAlert,
   Sparkles,
@@ -44,6 +47,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import QuickCustomerModal from './quick-customer-modal';
 
@@ -63,9 +67,20 @@ export default function ScheduleModal({
   onSuccess,
   onGenerateSpj,
 }: ScheduleModalProps) {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [checkingConflict, setCheckingConflict] = useState(false);
   const [quickCustomerModalOpen, setQuickCustomerModalOpen] = useState(false);
+
+  // Status proteksi: jika sudah ada SPJ atau status non-DRAFT, jadwal terkunci mutlak (Read-Only)
+  const hasSpj = Boolean(schedule?.spjId || schedule?.spj);
+  const isLocked = Boolean(
+    hasSpj ||
+    schedule?.status === 'IN_PROGRESS' ||
+    schedule?.status === 'COMPLETED' ||
+    schedule?.status === 'CANCELLED' ||
+    (schedule && schedule.status !== 'DRAFT'),
+  );
 
   // Master Data
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -425,6 +440,11 @@ export default function ScheduleModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (isLocked) {
+      onOpenChange(false);
+      return;
+    }
+
     if (isTimeInvalid) {
       toast.error('Waktu kepulangan harus lebih lama daripada waktu keberangkatan.');
       return;
@@ -505,19 +525,65 @@ export default function ScheduleModal({
         <DialogContent className="max-w-250 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <div className="flex items-center gap-2">
-              <span className="p-2 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                <Clock className="w-5 h-5" />
+              <span
+                className={`p-2 rounded-lg ${
+                  isLocked
+                    ? 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                    : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+                }`}
+              >
+                {isLocked ? <Lock className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
               </span>
               <div>
-                <DialogTitle className="text-xl font-bold">
-                  {schedule ? `Edit Jadwal Dinas: ${schedule.scheduleNo}` : 'Booking / Rencana Jadwal Dinas Bus'}
+                <DialogTitle className="text-xl font-bold flex items-center gap-2 flex-wrap">
+                  <span>
+                    {isLocked
+                      ? `Detail Jadwal Dinas: ${schedule?.scheduleNo}`
+                      : schedule
+                        ? `Edit Jadwal Dinas: ${schedule.scheduleNo}`
+                        : 'Booking / Rencana Jadwal Dinas Bus'}
+                  </span>
+                  {isLocked && schedule?.status && (
+                    <Badge className="text-[10px] h-5 font-mono font-bold bg-amber-600 text-white">
+                      {schedule.status}
+                    </Badge>
+                  )}
+                  {hasSpj && schedule?.spj?.spjNo && (
+                    <Badge className="text-[10px] h-5 font-mono font-bold bg-indigo-600 text-white">
+                      SPJ: {schedule.spj.spjNo}
+                    </Badge>
+                  )}
                 </DialogTitle>
                 <DialogDescription className="text-xs">
-                  Atur penugasan armada dan personil kru dinas sebelum dokumen SPJ diterbitkan.
+                  {isLocked
+                    ? 'Rincian data jadwal dinas terkunci (Read-Only) demi integritas operasional dan akuntansi.'
+                    : 'Atur penugasan armada dan personil kru dinas sebelum dokumen SPJ diterbitkan.'}
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
+
+          {/* Banner Peringatan Jadwal Terkunci */}
+          {isLocked && (
+            <div className="p-3.5 rounded-xl border border-amber-200/80 bg-amber-50/70 dark:border-amber-900/40 dark:bg-amber-950/20 text-xs text-amber-950 dark:text-amber-200 flex items-start gap-2.5 shadow-2xs">
+              <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold text-xs flex items-center gap-2 flex-wrap">
+                  <span>Jadwal Terkunci (Mode Tinjau / Read-Only)</span>
+                  {hasSpj && (
+                    <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                      • SPJ Resmi Telah Diterbitkan
+                    </span>
+                  )}
+                </p>
+                <p className="text-[11px] leading-relaxed">
+                  {hasSpj
+                    ? `Jadwal ini telah menerbitkan dokumen SPJ resmi (${schedule?.spj?.spjNo || 'SPJ Aktif'}) dengan status operasional ${schedule?.status}. Rincian waktu keberangkatan, armada bus, dan personil kru terkunci secara permanen untuk menjaga kepatuhan audit operasional.`
+                    : `Jadwal ini berstatus ${schedule?.status} dan data perencanaan telah terkunci sehingga tidak dapat diubah lagi.`}
+                </p>
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-5 pt-2">
             {/* Layanan & Pilihan Waktu Terpisah 24 Jam */}
@@ -531,6 +597,7 @@ export default function ScheduleModal({
                   <Select
                     value={serviceType}
                     onValueChange={(val) => handleServiceTypeChange(val as TripServiceType)}
+                    disabled={isLocked || loading}
                   >
                     <SelectTrigger className="mt-1.5 h-10 text-xs">
                       <SelectValue placeholder="Pilih Layanan" />
@@ -559,6 +626,7 @@ export default function ScheduleModal({
                       }}
                       className="h-10 text-xs flex-1 px-3 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:mr-1"
                       required
+                      disabled={isLocked || loading}
                     />
                     <Input
                       type="time"
@@ -569,6 +637,7 @@ export default function ScheduleModal({
                       }}
                       className="h-10 text-xs w-28.75 shrink-0 font-medium px-3 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:mr-1"
                       required
+                      disabled={isLocked || loading}
                     />
                   </div>
                 </div>
@@ -590,6 +659,7 @@ export default function ScheduleModal({
                       }}
                       className="h-10 text-xs flex-1 px-3 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:mr-1"
                       required
+                      disabled={isLocked || loading}
                     />
                     <Input
                       type="time"
@@ -600,6 +670,7 @@ export default function ScheduleModal({
                       }}
                       className="h-10 text-xs w-28.75 shrink-0 font-medium px-3 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:mr-1"
                       required
+                      disabled={isLocked || loading}
                     />
                   </div>
                 </div>
@@ -638,6 +709,7 @@ export default function ScheduleModal({
                         variant="secondary"
                         size="sm"
                         onClick={() => handleDurationPreset(1)}
+                        disabled={isLocked || loading}
                         className="h-6 text-[10px] px-2 text-foreground font-medium"
                       >
                         1 Hari (PP)
@@ -647,6 +719,7 @@ export default function ScheduleModal({
                         variant="secondary"
                         size="sm"
                         onClick={() => handleDurationPreset(2)}
+                        disabled={isLocked || loading}
                         className="h-6 text-[10px] px-2 text-foreground font-medium"
                       >
                         2D1N
@@ -656,6 +729,7 @@ export default function ScheduleModal({
                         variant="secondary"
                         size="sm"
                         onClick={() => handleDurationPreset(3)}
+                        disabled={isLocked || loading}
                         className="h-6 text-[10px] px-2 text-foreground font-medium"
                       >
                         3D2N
@@ -665,6 +739,7 @@ export default function ScheduleModal({
                         variant="secondary"
                         size="sm"
                         onClick={() => handleDurationPreset(5)}
+                        disabled={isLocked || loading}
                         className="h-6 text-[10px] px-2 text-foreground font-medium"
                       >
                         5D4N
@@ -693,12 +768,13 @@ export default function ScheduleModal({
                     </p>
                   </div>
                 </div>
-                {routeId && (
+                {routeId && !isLocked && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     onClick={() => handleRouteChange('CUSTOM')}
+                    disabled={isLocked || loading}
                     className="h-7 text-[11px] text-muted-foreground hover:text-foreground self-end sm:self-auto"
                   >
                     Reset ke Input Bebas
@@ -706,7 +782,7 @@ export default function ScheduleModal({
                 )}
               </div>
 
-              <Select value={routeId || 'CUSTOM'} onValueChange={handleRouteChange}>
+              <Select value={routeId || 'CUSTOM'} onValueChange={handleRouteChange} disabled={isLocked || loading}>
                 <SelectTrigger className="h-10 text-xs bg-background">
                   <SelectValue placeholder="-- Pilih Master Trayek Resmi --" />
                 </SelectTrigger>
@@ -768,6 +844,7 @@ export default function ScheduleModal({
                     placeholder="Contoh: Jakarta"
                     className="mt-1.5 h-10 text-xs"
                     required
+                    disabled={isLocked || loading}
                   />
                 </div>
                 <div>
@@ -778,6 +855,7 @@ export default function ScheduleModal({
                     placeholder="Contoh: Yogyakarta"
                     className="mt-1.5 h-10 text-xs"
                     required
+                    disabled={isLocked || loading}
                   />
                 </div>
               </div>
@@ -809,17 +887,20 @@ export default function ScheduleModal({
                   <div>
                     <div className="h-5 flex items-center justify-between">
                       <Label className="text-xs font-semibold">Pelanggan Terdaftar (Leads CRM)</Label>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setQuickCustomerModalOpen(true)}
-                        className="h-5 px-1.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
-                      >
-                        <UserPlus className="w-3 h-3 mr-1" /> + Klien Baru
-                      </Button>
+                      {!isLocked && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setQuickCustomerModalOpen(true)}
+                          disabled={isLocked || loading}
+                          className="h-5 px-1.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
+                        >
+                          <UserPlus className="w-3 h-3 mr-1" /> + Klien Baru
+                        </Button>
+                      )}
                     </div>
-                    <Select value={customerId} onValueChange={handleCustomerChange}>
+                    <Select value={customerId} onValueChange={handleCustomerChange} disabled={isLocked || loading}>
                       <SelectTrigger className="mt-1.5 h-10 text-xs">
                         <SelectValue placeholder="Pilih Instansi / Klien..." />
                       </SelectTrigger>
@@ -850,6 +931,7 @@ export default function ScheduleModal({
                         value={totalPackagePrice > 0 ? totalPackagePrice.toLocaleString('id-ID') : ''}
                         onChange={handlePriceChange}
                         placeholder="0"
+                        disabled={isLocked || loading}
                         className="pl-9 h-10 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
                       />
                     </div>
@@ -872,6 +954,7 @@ export default function ScheduleModal({
                       value={picName}
                       onChange={(e) => setPicName(e.target.value)}
                       placeholder="Contoh: Pak Hendra / Ibu Maya"
+                      disabled={isLocked || loading}
                       className="mt-1.5 h-10 text-xs"
                     />
                   </div>
@@ -881,6 +964,7 @@ export default function ScheduleModal({
                       value={picPhone}
                       onChange={(e) => setPicPhone(e.target.value)}
                       placeholder="Contoh: 081234567890"
+                      disabled={isLocked || loading}
                       className="mt-1.5 h-10 text-xs"
                     />
                   </div>
@@ -892,6 +976,7 @@ export default function ScheduleModal({
                     value={pickupNotes}
                     onChange={(e) => setPickupNotes(e.target.value)}
                     placeholder="Contoh: Depan Lobi Kantor Pusat Jl. Sudirman jam 06:00 WIB"
+                    disabled={isLocked || loading}
                     className="mt-1.5 h-10 text-xs"
                   />
                 </div>
@@ -914,7 +999,7 @@ export default function ScheduleModal({
                   variant="outline"
                   size="sm"
                   onClick={handleCheckConflict}
-                  disabled={checkingConflict || isTimeInvalid}
+                  disabled={isLocked || checkingConflict || isTimeInvalid}
                   className="text-xs h-8 text-indigo-700 border-indigo-200 hover:bg-indigo-50 dark:text-indigo-300 dark:border-indigo-800 shrink-0"
                 >
                   {checkingConflict ? 'Memeriksa...' : '⚡ Cek Bentrok & Buffer Rest'}
@@ -927,7 +1012,7 @@ export default function ScheduleModal({
                 <div className="lg:col-span-4 p-3 rounded-lg border bg-background/60 space-y-2">
                   <div className="h-5 flex items-center justify-between">
                     <Label className="text-xs font-semibold">Armada Bus Ditugaskan *</Label>
-                    {vehicleId && (
+                    {vehicleId && !isLocked && (
                       <button
                         type="button"
                         onClick={() => handleVehicleChange('NONE')}
@@ -938,7 +1023,7 @@ export default function ScheduleModal({
                       </button>
                     )}
                   </div>
-                  <Select value={vehicleId || 'NONE'} onValueChange={handleVehicleChange}>
+                  <Select value={vehicleId || 'NONE'} onValueChange={handleVehicleChange} disabled={isLocked || loading}>
                     <SelectTrigger className="h-10 text-xs">
                       <SelectValue placeholder="Pilih Armada Bus..." />
                     </SelectTrigger>
@@ -973,7 +1058,7 @@ export default function ScheduleModal({
                         <span className="text-[11px] text-muted-foreground">
                           Driver 1 (Utama) *
                         </span>
-                        {plannedDriver1Id && (
+                        {plannedDriver1Id && !isLocked && (
                           <button
                             type="button"
                             onClick={() => handleDriver1Change('NONE')}
@@ -984,7 +1069,7 @@ export default function ScheduleModal({
                           </button>
                         )}
                       </div>
-                      <Select value={plannedDriver1Id || 'NONE'} onValueChange={handleDriver1Change}>
+                      <Select value={plannedDriver1Id || 'NONE'} onValueChange={handleDriver1Change} disabled={isLocked || loading}>
                         <SelectTrigger className="h-10 text-xs">
                           <SelectValue placeholder="Pilih Driver 1..." />
                         </SelectTrigger>
@@ -1007,7 +1092,7 @@ export default function ScheduleModal({
                         <span className="text-[11px] text-muted-foreground">
                           Driver 2 (Cadangan)
                         </span>
-                        {plannedDriver2Id && (
+                        {plannedDriver2Id && !isLocked && (
                           <button
                             type="button"
                             onClick={() => handleDriver2Change('NONE')}
@@ -1018,7 +1103,7 @@ export default function ScheduleModal({
                           </button>
                         )}
                       </div>
-                      <Select value={plannedDriver2Id || 'NONE'} onValueChange={handleDriver2Change}>
+                      <Select value={plannedDriver2Id || 'NONE'} onValueChange={handleDriver2Change} disabled={isLocked || loading}>
                         <SelectTrigger className="h-10 text-xs">
                           <SelectValue placeholder="Pilih Driver 2..." />
                         </SelectTrigger>
@@ -1043,7 +1128,7 @@ export default function ScheduleModal({
                         <span className="text-[11px] text-muted-foreground">
                           Kondektur / Helper
                         </span>
-                        {plannedConductorId && (
+                        {plannedConductorId && !isLocked && (
                           <button
                             type="button"
                             onClick={() => handleConductorChange('NONE')}
@@ -1054,7 +1139,7 @@ export default function ScheduleModal({
                           </button>
                         )}
                       </div>
-                      <Select value={plannedConductorId || 'NONE'} onValueChange={handleConductorChange}>
+                      <Select value={plannedConductorId || 'NONE'} onValueChange={handleConductorChange} disabled={isLocked || loading}>
                         <SelectTrigger className="h-10 text-xs">
                           <SelectValue placeholder="Pilih Kondektur..." />
                         </SelectTrigger>
@@ -1166,13 +1251,42 @@ export default function ScheduleModal({
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Tuliskan rincian itinerary wisata (hari ke-1 s/d selesai), titik henti/transit, permintaan fasilitas armada (bantal, selimut, wireless mic, dispenser), permintaan khusus rombongan, atau catatan rute..."
                 rows={4}
+                disabled={isLocked || loading}
                 className="mt-1.5 text-xs resize-y min-h-22.5 leading-relaxed"
               />
             </div>
 
             <DialogFooter className="pt-4 border-t flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2">
-                {schedule && schedule.status === 'DRAFT' && (
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Tombol Aksi Langsung ke Dokumen SPJ */}
+                {hasSpj && (
+                  <>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        onOpenChange(false);
+                        navigate(`/spjs/${schedule?.spjId || schedule?.spj?.id}/finance`);
+                      }}
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-9 font-semibold gap-1.5 shadow-xs"
+                    >
+                      <FileText className="w-4 h-4" /> Buka Keuangan SPJ ({schedule?.spj?.spjNo || 'SPJ'})
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        onOpenChange(false);
+                        navigate('/spjs');
+                      }}
+                      className="text-xs h-9 font-medium gap-1.5"
+                    >
+                      <Bus className="w-4 h-4" /> Ke Daftar SPJ
+                    </Button>
+                  </>
+                )}
+
+                {/* Tombol Kunci Jadwal jika masih DRAFT */}
+                {!isLocked && schedule && schedule.status === 'DRAFT' && (
                   <Button
                     type="button"
                     variant="outline"
@@ -1184,7 +1298,8 @@ export default function ScheduleModal({
                   </Button>
                 )}
 
-                {schedule && schedule.status === 'CONFIRMED' && !schedule.spjId && onGenerateSpj && (
+                {/* Tombol Review & Terbitkan SPJ jika CONFIRMED tanpa SPJ */}
+                {schedule && schedule.status === 'CONFIRMED' && !hasSpj && onGenerateSpj && (
                   <Button
                     type="button"
                     onClick={() => {
@@ -1206,15 +1321,17 @@ export default function ScheduleModal({
                   disabled={loading}
                   className="text-xs h-9"
                 >
-                  Batal
+                  {isLocked ? 'Tutup' : 'Batal'}
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={loading || isTimeInvalid}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white min-w-32.5 text-xs h-9 font-semibold"
-                >
-                  {loading ? 'Menyimpan...' : schedule ? 'Simpan Perubahan' : 'Buat Rencana Jadwal'}
-                </Button>
+                {!isLocked && (
+                  <Button
+                    type="submit"
+                    disabled={loading || isTimeInvalid}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white min-w-32.5 text-xs h-9 font-semibold"
+                  >
+                    {loading ? 'Menyimpan...' : schedule ? 'Simpan Perubahan' : 'Buat Rencana Jadwal'}
+                  </Button>
+                )}
               </div>
             </DialogFooter>
           </form>

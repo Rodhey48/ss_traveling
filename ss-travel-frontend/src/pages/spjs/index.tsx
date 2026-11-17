@@ -29,6 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useAuth } from '@/hooks/use-auth';
 import { usePermission } from '@/hooks/use-permission';
 import { SpjService } from '@/services/spj.service';
 import type {
@@ -65,7 +66,13 @@ import SpjFinanceModal from './components/spj-finance-modal';
 
 export default function SpjsPage() {
   const navigate = useNavigate();
-  const { isUpdate } = usePermission();
+  const { isUpdate, actions } = usePermission('/spjs');
+  const { user } = useAuth();
+  const isSuperAdmin =
+    user?.role === 'SUPER_ADMIN' ||
+    user?.roles?.some((r: any) => r.name === 'SUPER_ADMIN');
+  const canDisburseUj = isSuperAdmin || Boolean((actions as any)?.disburse_uj);
+
   const [spjs, setSpjs] = useState<Spj[]>([]);
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
@@ -715,15 +722,27 @@ export default function SpjsPage() {
                           <Eye className="w-3.5 h-3.5 mr-1" /> Rincian
                         </Button>
 
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => navigate(`/spjs/${s.id}/finance`)}
-                          className="h-7 text-xs font-semibold px-2 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 border-emerald-300 dark:border-emerald-800 shadow-2xs"
-                          title="Kelola Keuangan SPJ (Uang Jalan, Biaya BBM/Tol, Kas Kru, Tiket Agen)"
-                        >
-                          <Wallet className="w-3.5 h-3.5 mr-1 text-emerald-600 dark:text-emerald-400" /> Keuangan &amp; UJ
-                        </Button>
+                        {canDisburseUj ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => navigate(`/spjs/${s.id}/finance`)}
+                            className="h-7 text-xs font-semibold px-2 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 border-emerald-300 dark:border-emerald-800 shadow-2xs"
+                            title="Kelola Keuangan & UJ SPJ (Pencairan Kasir, Biaya BBM/Tol, Kas Kru)"
+                          >
+                            <Wallet className="w-3.5 h-3.5 mr-1 text-emerald-600 dark:text-emerald-400" /> Keuangan &amp; UJ
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => navigate(`/spjs/${s.id}/finance`)}
+                            className="h-7 text-xs font-semibold px-2 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/50 border-indigo-200 dark:border-indigo-800 shadow-2xs"
+                            title="Pantau Data Keuangan SPJ (Mode Tinjau Operasional / Read-Only)"
+                          >
+                            <Eye className="w-3.5 h-3.5 mr-1 text-indigo-600 dark:text-indigo-400" /> Pantau Keuangan
+                          </Button>
+                        )}
 
                         {s.operationalStatus === 'ISSUED' && isUpdate && (
                           <Button

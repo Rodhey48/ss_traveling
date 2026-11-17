@@ -14,7 +14,10 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions } from '../../@guards/permissions/permissions.decorator';
+import {
+  RequirePermissions,
+  RequireAnyPermissions,
+} from '../../@guards/permissions/permissions.decorator';
 import { RequestInterface } from '../../@interfaces';
 import { CoordinationFeesService } from '../services/coordination-fees.service';
 import {
@@ -125,7 +128,7 @@ export class CoordinationFeesController {
   }
 
   @Post('spj/:spjId/sync')
-  @RequirePermissions('Finance:create')
+  @RequireAnyPermissions('Finance:create', 'Finance:update', 'SPJ:update')
   @ApiOperation({ summary: 'Sinkronkan kalkulasi & akrual beban koordinasi SPJ' })
   async syncSpjFee(
     @Param('spjId') spjId: string,
@@ -143,7 +146,7 @@ export class CoordinationFeesController {
   }
 
   @Get('spj/:spjId')
-  @RequirePermissions('Finance:read')
+  @RequireAnyPermissions('Finance:read', 'SPJ:read')
   @ApiOperation({ summary: 'Rincian uang koordinasi pada 1 SPJ' })
   async getSpjFees(@Param('spjId') spjId: string) {
     const data = await this.coordinationFeesService.getSpjCoordinationFees(spjId);

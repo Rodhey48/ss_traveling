@@ -412,6 +412,13 @@ export class TripSchedulesService {
   async update(id: string, dto: UpdateTripScheduleDto): Promise<{ schedule: TripScheduleEntity; warnings: BufferWarning[] }> {
     const schedule = await this.findOne(id);
 
+    if (schedule.spjId || schedule.status === TripScheduleStatus.IN_PROGRESS) {
+      const spjNo = schedule.spj?.spjNo || 'SPJ Terbit';
+      throw new BadRequestException(
+        `Jadwal '${schedule.scheduleNo}' telah menerbitkan dokumen SPJ resmi (${spjNo}) dan status operasional sedang berjalan, sehingga data perencanaan terkunci dan tidak dapat diubah.`,
+      );
+    }
+
     if (schedule.status === TripScheduleStatus.COMPLETED || schedule.status === TripScheduleStatus.CANCELLED) {
       throw new BadRequestException(`Jadwal dengan status '${schedule.status}' tidak dapat diubah lagi.`);
     }

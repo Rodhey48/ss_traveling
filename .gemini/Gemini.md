@@ -52,4 +52,7 @@ SS Travelink ERP (PT SS Travelink Official) adalah sistem ERP manajemen transpor
 - [x] Dynamic Crew Compensation Standardization (Base Meal = 0, dynamic from DB) & Zero Amount GL Guard.
 - [x] Automatic Uang Jalan (UJ) Disbursement Journal Posting (Debit 13101 vs Kredit Kas/Bank).
 - [x] Menu Custom Action Permission `disburse_uj` & Financial Confirmation Dialog with accounting warning banner.
-- [x] 100% Quality Assurance: 36 backend test suites (279 unit tests) & 6 E2E test suites (43 tests) passed.
+- [x] Schedule Read-Only Protection for Trips with Active SPJs.
+- [x] Separation of Duties (SoD) & RBAC OR Logic (`@RequireAnyPermissions`) for Cross-Functional Ops/Finance Monitoring.
+- [x] SPJ Financial UI State Machine & Operational Lifecycle Status Guard (`/spjs/:id/finance`).
+- [x] 100% Quality Assurance: 36 backend test suites (282 unit tests) & 6 E2E test suites (43 tests) passed.

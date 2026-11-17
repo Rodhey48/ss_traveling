@@ -21,8 +21,8 @@ Transformasi operasional manual (Excel/kertas) menjadi sistem ERP berbasis web y
 2.  **Master Organisasi & Armada:** Multi-Entitas, 5 Cost Center, Kelas Kursi (`seat_classes`), Galeri Multi-Image Bus, CRM Leads.
 3.  **Master Aturan Bisnis & Tarif:** Dynamic Pricing Musiman/Tuslah, Mitra Agen Terminal & OTA, Komisi Berjenjang, Rate Kru Snapshot, RM Mitra & Korlap.
 4.  **Accounting Core Engine & Jurnal:** Single entry posting atomik, proteksi idempotensi, Buku Jurnal GL, Reversal abadi, 11 Preset Jurnal Memorial.
-5.  **Perencanaan Jadwal & Operasional SPJ:** Validasi anti-bentrok armada/kru, buffer istirahat 3 jam, Gantt Chart, Dokumen SPJ resmi, Emergency Breakdown rollover.
-6.  **Keuangan SPJ Full-Page (`/spjs/:id/finance`):** Amplop UJ, biaya solar/odometer & tol, tiket agen 100% bruto, tiket tunai, komisi kargo dinamis, uang perpal kru (`53101`), bonus full seat 100% (`53103`), early payout transfer bank.
+5.  **Perencanaan Jadwal & Operasional SPJ:** Validasi anti-bentrok armada/kru, buffer istirahat 3 jam, Gantt Chart, Dokumen SPJ resmi, Emergency Breakdown rollover, dan proteksi mutlak Read-Only jadwal yang ber-SPJ aktif.
+6.  **Keuangan SPJ Full-Page (`/spjs/:id/finance`):** Amplop UJ, biaya solar/odometer & tol, tiket agen 100% bruto, tiket tunai, komisi kargo dinamis, uang perpal kru (`53101`), bonus full seat 100% (`53103`), early payout transfer bank, UI State Machine alur operasional per fase dinas, serta penegakan Separation of Duties (SoD) dengan RBAC OR Logic.
 7.  **Meja Kasir Pool (`/cashier`):** Rekonsiliasi Dua Kantong Kas Kru (Anti-Netting), Musyawarah Lapis 1 vs Investigasi FM Lapis 2, Dispensasi Perusahaan (`58101`) vs Klaim Kru (`12901`), Kemerdekaan Tutup Buku unblocked via akun `11999`, Voucher BKM/BKK.
 8.  **Utang (AP) & Piutang (AR):** Servis makan restoran berkala anti-double bill, tagihan vendor bengkel/derek, DP wisata 30% (`24101`), pelunasan invoice wisata 70% (`12101`), Bukti Bayar AP & Kwitansi Terima AR.
 9.  **Kas Kecil Pool (`/petty-cash`) & Treasury (`/treasury`):** 8 preset SOP pengeluaran non-SPJ garasi, mutasi dropping antar-rekening ber-approval Maker-Checker, rekening koran digital GL.
@@ -32,12 +32,14 @@ Transformasi operasional manual (Excel/kertas) menjadi sistem ERP berbasis web y
 ---
 
 ## 5. Status Verifikasi Kualitas
-*   **Backend Unit Tests:** 35 Test Suites, 264 Tests Passing 100%.
+*   **Backend Unit Tests:** 36 Test Suites, 282 Tests Passing 100%.
+*   **Backend E2E Tests:** 6 Test Suites, 43 Tests Passing 100%.
 *   **Backend Build:** `yarn build` NestJS sukses 100%.
-*   **Frontend Build:** `yarn build` Vite React sukses.
+*   **Frontend Build:** `yarn build` Vite React sukses 100% (0 errors, 0 warnings).
 
 ---
 
 ## 6. Langkah Eksekusi Berikutnya (Next Steps)
-1.  **Tahap 10: E2E Simulation Testing**: Simulasi alur lengkap Skenario 1 s.d. 4 pada browser secara terintegrasi.
-2.  **Final Polish & User Guide**: Penyempurnaan manual panduan operasional pengguna.
+1.  **Verifikasi Alur Jurnal Otomatis Penjualan Tiket Agen & Kargo**: Audit transaksi tiket agen langsung ke pembukuan GL.
+2.  **Pengujian Skenario 4**: Simulasi Rekonsiliasi Discrepancy Kasir Pool & Kemerdekaan Tutup Buku unblocked via akun 11999.
+

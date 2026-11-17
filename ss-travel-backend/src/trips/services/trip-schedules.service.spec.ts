@@ -273,6 +273,48 @@ describe('TripSchedulesService', () => {
     });
   });
 
+  describe('update', () => {
+    it('harus menolak pembaruan jika jadwal telah memiliki dokumen SPJ', async () => {
+      scheduleRepo.findOne.mockResolvedValue({
+        id: 'sched-with-spj',
+        scheduleNo: 'SCH/AKP/2611/0001',
+        status: TripScheduleStatus.CONFIRMED,
+        spjId: 'spj-123',
+        spj: { spjNo: 'SPJ/AKP/2611/0009' },
+      });
+
+      await expect(
+        service.update('sched-with-spj', { notes: 'Ubah catatan' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('harus menolak pembaruan jika status jadwal IN_PROGRESS', async () => {
+      scheduleRepo.findOne.mockResolvedValue({
+        id: 'sched-in-progress',
+        scheduleNo: 'SCH/AKP/2611/0001',
+        status: TripScheduleStatus.IN_PROGRESS,
+        spjId: null,
+      });
+
+      await expect(
+        service.update('sched-in-progress', { notes: 'Ubah catatan' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('harus menolak pembaruan jika status jadwal COMPLETED atau CANCELLED', async () => {
+      scheduleRepo.findOne.mockResolvedValue({
+        id: 'sched-completed',
+        scheduleNo: 'SCH/AKP/2611/0001',
+        status: TripScheduleStatus.COMPLETED,
+        spjId: null,
+      });
+
+      await expect(
+        service.update('sched-completed', { notes: 'Ubah catatan' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
   describe('delete', () => {
     it('harus menghapus jadwal berstatus DRAFT', async () => {
       scheduleRepo.findOne.mockResolvedValue({

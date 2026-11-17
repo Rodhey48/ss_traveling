@@ -2,6 +2,27 @@
 
 ## Phase 3: Core Implementation (In Progress)
 
+### 2026-11-17: Proteksi Read-Only Jadwal ber-SPJ, Separation of Duties (SoD) dengan RBAC OR Logic & UI State Machine Keuangan SPJ Completed
+- **Proteksi Read-Only Jadwal Perjalanan Ber-SPJ Aktif**:
+  - Menegakkan integritas data operasional: jadwal perjalanan (`trip_schedules`) yang telah diterbitkan SPJ (`ISSUED`, `IN_PROGRESS`, `COMPLETED`, dll.) terkunci (Read-Only) secara mutlak dari pengeditan atau pembatalan tak sengaja.
+  - Memastikan konsistensi penugasan armada bus dan kru awak dinas antara dokumen SPJ fisik/digital dengan master jadwal.
+- **Penerapan Separation of Duties (SoD) & RBAC OR Logic (`@RequireAnyPermissions`)**:
+  - Dibuat decorator `@RequireAnyPermissions` (`src/@guards/permissions/require-any-permissions.decorator.ts`) dan pembaruan `PermissionsGuard` untuk mendukung evaluasi *OR* ("salah satu permission cukup") di samping evaluasi *AND* bawaan.
+  - Penyelarasan visibilitas lintas fungsi: Membuka akses baca data Keuangan SPJ bagi peran Operasional (`OPS_ADMIN`, `OPS_MANAGER`, dll.) via izin `SPJ:read` pada controller biaya dan fee terkait (`CoordinationFeesController`, `RestaurantSettlementsController`), menyelesaikan kendala `403 Forbidden`.
+  - Prinsip SoD tetap terjaga ketat: Hak eksekusi mutasi kas/bank (`disburse_uj`, eksekusi transfer gelondongan, settlement kasir) tetap dibatasi khusus peran berwenang di bagian Keuangan/Kasir.
+- **Implementasi UI State Machine (Status Guard Operasional) pada Detail Keuangan SPJ (`/spjs/:id/finance`)**:
+  - Memetakan siklus hidup SPJ (`DRAFT` $\to$ `ISSUED` $\to$ `IN_PROGRESS` $\to$ `COMPLETED` $\to$ `SETTLED`) ke setiap kontrol interaktif penginputan biaya dan kas:
+    * **Tombol Pengeluaran Operasional (BBM Solar, Tol Trans Jawa, Parkir/Cuci, Kupon Makan Restoran Mitra)**: Hanya aktif ketika perjalanan sedang berjalan (`IN_PROGRESS`). Jika masih `DRAFT` atau `ISSUED`, tombol terkunci (`disabled`) dengan badge tooltip edukatif.
+    * **Tombol Pencairan Uang Jalan (UJ)**: Aktif pada status `ISSUED` dan `IN_PROGRESS`.
+    * **Tombol Pengembalian Sisa UJ**: Aktif ketika armada telah tiba/selesai operasional (`COMPLETED`, `ARRIVED`, atau `CANCELLED`).
+    * **Banner Alur Operasional Visual**: Menampilkan indikator tahapan alur perjalanan, status terkini, dan panduan kontekstual transaksi yang diizinkan pada tahapan tersebut.
+  - Refactoring urutan scoping deklarasi variabel `spj` dan helper status operasional pada komponen `index.tsx`, memastikan kompilasi frontend Vite React 100% clean dan bebas dari runtime reference error.
+- **Verifikasi Kualitas Penuh**:
+  - Seluruh 36 unit test suites backend (282 unit tests) lulus 100%.
+  - Seluruh 6 E2E test suites (43 tests) lulus 100%.
+  - Backend NestJS `yarn build` sukses 100%.
+  - Frontend Vite React `yarn build` sukses 100% tanpa error maupun warning.
+
 ### 2026-11-13: Otomasi Jurnal Pencairan Uang Jalan (UJ), Menu Custom Action Permission & Proteksi Konfirmasi Finansial Completed
 - **Otomasi Jurnal Akuntansi Pengeluaran Modal UJ (Debit 13101 vs Kredit Kas/Bank)**:
   - Mengintegrasikan `AccountingPostingService.postJournal` ke dalam `SpjUjService.disburse`:

@@ -20,8 +20,10 @@ import {
   ChevronRight,
   Clock,
   FileCheck,
+  FileText,
   Sparkles,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 export type GanttViewMode = '7days' | '14days' | 'month';
 
@@ -64,6 +66,7 @@ export default function TimelineGantt({
   vehicleFilter = 'ALL',
   onVehicleFilterChange,
 }: TimelineGanttProps) {
+  const navigate = useNavigate();
   // Hitung jumlah hari berdasarkan viewMode
   let daysCount = 7;
   if (viewMode === '14days') daysCount = 14;
@@ -680,6 +683,19 @@ export default function TimelineGantt({
                                         </Button>
                                       )}
 
+                                      {s.spj && (
+                                        <Button
+                                          size="sm"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            navigate(`/spjs/${s.spj?.id || s.spjId}/finance`);
+                                          }}
+                                          className="w-full h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-xs"
+                                        >
+                                          <FileText className="w-3.5 h-3.5 mr-1.5" /> Buka Keuangan SPJ ({s.spj.spjNo})
+                                        </Button>
+                                      )}
+
                                       <Button
                                         size="sm"
                                         variant="outline"
@@ -689,7 +705,7 @@ export default function TimelineGantt({
                                         }}
                                         className="w-full h-7 text-xs font-medium"
                                       >
-                                        Buka Detail / Edit Jadwal
+                                        {s.status === 'DRAFT' ? 'Buka / Edit Jadwal' : 'Lihat Detail Jadwal (Terkunci)'}
                                       </Button>
                                     </div>
                                   </TooltipContent>

@@ -48,7 +48,9 @@ import {
   ChevronRight,
   Clock,
   Edit,
+  Eye,
   FileCheck,
+  FileText,
   Info,
   Plus,
   RotateCcw,
@@ -58,12 +60,14 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import ReviewPublishSpjModal from './components/review-publish-spj-modal';
 import ScheduleModal from './components/schedule-modal';
 import TimelineGantt, { type GanttViewMode } from './components/timeline-gantt';
 
 export default function SchedulesPage() {
+  const navigate = useNavigate();
   const { isCreate, isUpdate, isDelete } = usePermission();
   const [activeTab, setActiveTab] = useState<'calendar' | 'table'>('calendar');
   const [schedules, setSchedules] = useState<TripSchedule[]>([]);
@@ -706,9 +710,14 @@ export default function SchedulesPage() {
                         <TableCell className="font-bold text-xs">
                           {s.scheduleNo}
                           {s.spj && (
-                            <div className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">
-                              SPJ: {s.spj.spjNo}
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/spjs/${s.spj?.id || s.spjId}/finance`)}
+                              className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5 hover:underline flex items-center gap-0.5 text-left"
+                              title="Buka Dokumen Keuangan SPJ"
+                            >
+                              SPJ: {s.spj.spjNo} ↗
+                            </button>
                           )}
                         </TableCell>
 
@@ -783,6 +792,24 @@ export default function SchedulesPage() {
                         <TableCell>{getStatusBadge(s.status)}</TableCell>
 
                         <TableCell className="text-right space-x-1">
+                          {/* Tombol Lihat Detail (Mode Tinjau) untuk status non-DRAFT atau Edit untuk DRAFT */}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setSelectedSchedule(s);
+                              setModalOpen(true);
+                            }}
+                            className="h-7 w-7 p-0"
+                            title={s.status === 'DRAFT' && isUpdate ? 'Edit Jadwal' : 'Lihat Detail Jadwal'}
+                          >
+                            {s.status === 'DRAFT' && isUpdate ? (
+                              <Edit className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
+                            ) : (
+                              <Eye className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
+                            )}
+                          </Button>
+
                           {s.status === 'DRAFT' && isUpdate && (
                             <Button
                               size="sm"
@@ -806,18 +833,15 @@ export default function SchedulesPage() {
                             </Button>
                           )}
 
-                          {s.status === 'DRAFT' && isUpdate && (
+                          {s.spj && (
                             <Button
                               size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                setSelectedSchedule(s);
-                                setModalOpen(true);
-                              }}
-                              className="h-7 w-7 p-0"
-                              title="Edit Jadwal"
+                              variant="outline"
+                              onClick={() => navigate(`/spjs/${s.spj?.id || s.spjId}/finance`)}
+                              className="h-7 text-xs font-semibold px-2 text-indigo-700 border-indigo-200 hover:bg-indigo-50 dark:text-indigo-300 dark:border-indigo-800"
+                              title="Buka Dokumen Keuangan SPJ"
                             >
-                              <Edit className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
+                              <FileText className="w-3.5 h-3.5 mr-1" /> SPJ
                             </Button>
                           )}
 

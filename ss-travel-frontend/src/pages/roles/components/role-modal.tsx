@@ -3,10 +3,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
 } from '@/components/ui/dialog';
 import {
   Form,
@@ -27,10 +27,10 @@ import {
 } from '@/components/ui/table';
 import { MenuService } from '@/services/menu.service';
 import type { BackendMenu, Role, RoleFormData } from '@/types';
+import { Info, Loader2, Shield } from 'lucide-react';
 import { useEffect } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { Shield, Loader2, Info } from 'lucide-react';
 
 interface RoleModalProps {
   isOpen: boolean;
@@ -231,8 +231,19 @@ export default function RoleModal({
                 </div>
               </div>
 
+              {/* Banner Panduan Separation of Duties (SoD) */}
+              <div className="p-3 rounded-lg border border-indigo-200/80 bg-indigo-50/50 dark:border-indigo-900/40 dark:bg-indigo-950/20 text-xs flex items-start gap-2.5">
+                <Info className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                <div className="text-[11px] leading-relaxed text-indigo-950 dark:text-indigo-200 space-y-0.5">
+                  <span className="font-bold text-xs block">Panduan Pemisahan Wewenang (Separation of Duties / SoD):</span>
+                  <span>
+                    Aksi khusus <strong>Cairkan UJ (Kasir)</strong> pada menu SPJ hanya diperuntukkan bagi peran Kasir Pool (<code>POOL_CASHIER</code>) dan Manajer Keuangan. Peran Operasional (<code>OPS_ADMIN</code> / Dispatcher) bertugas membuat jadwal dan merilis dokumen dinas tanpa akses pencairan kas fisik untuk mencegah potensi manipulasi UJ mandiri.
+                  </span>
+                </div>
+              </div>
+
               <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/50 dark:bg-white/2 overflow-hidden shadow-2xs">
-                <div className="max-h-[380px] overflow-y-auto">
+                <div className="max-h-95 overflow-y-auto">
                   <Table className="text-xs">
                     <TableHeader className="bg-slate-100/90 dark:bg-zinc-900 sticky top-0 z-10 border-b border-slate-200/80 dark:border-white/10">
                       <TableRow>
@@ -321,14 +332,29 @@ export default function RoleModal({
                                   {availableActions.map((action: string) => {
                                     const isChecked =
                                       (form.watch(`permissions.${index}.actions`) || {})[action] ?? false;
+
+                                    const actionLabel =
+                                      action === 'disburse_uj'
+                                        ? 'Cairkan UJ (Kasir)'
+                                        : action === 'approve'
+                                          ? 'Approval Mutasi'
+                                          : action.toUpperCase();
+
+                                    const actionTooltip =
+                                      action === 'disburse_uj'
+                                        ? 'Hak otorisasi pencairan Uang Jalan operasional bus (SoD: Khusus Kasir Pool & Finance)'
+                                        : action === 'approve'
+                                          ? 'Hak persetujuan mutasi kas/bank di meja treasury'
+                                          : `Aksi khusus: ${action}`;
+
                                     return (
                                       <label
                                         key={action}
-                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${
-                                          isChecked
+                                        title={actionTooltip}
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${isChecked
                                             ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/60'
                                             : 'bg-white dark:bg-white/5 text-muted-foreground border-slate-200 dark:border-white/10 hover:border-slate-300'
-                                        }`}
+                                          }`}
                                       >
                                         <Checkbox
                                           className="h-3 w-3 rounded-xs"
@@ -337,7 +363,7 @@ export default function RoleModal({
                                             handleCheckboxChange(index, 'actions', v as boolean, action)
                                           }
                                         />
-                                        <span className="uppercase font-mono">{action}</span>
+                                        <span className="font-mono">{actionLabel}</span>
                                       </label>
                                     );
                                   })}

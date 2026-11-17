@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { RequestInterface } from '../../@interfaces';
-import { PERMISSIONS_KEY } from './permissions.decorator';
+import { PERMISSIONS_KEY, ANY_PERMISSIONS_KEY } from './permissions.decorator';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -17,9 +17,16 @@ export class PermissionsGuard implements CanActivate {
       PERMISSIONS_KEY,
       [context.getHandler(), context.getClass()],
     );
+    const anyPermissions = this.reflector.getAllAndOverride<string[]>(
+      ANY_PERMISSIONS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
-    // Jika endpoint tidak menggunakan @RequirePermissions, izinkan akses
-    if (!requiredPermissions || requiredPermissions.length === 0) {
+    const hasRequired = Boolean(requiredPermissions && requiredPermissions.length > 0);
+    const hasAny = Boolean(anyPermissions && anyPermissions.length > 0);
+
+    // Jika endpoint tidak menggunakan @RequirePermissions atau @RequireAnyPermissions, izinkan akses
+    if (!hasRequired && !hasAny) {
       return true;
     }
 
@@ -30,7 +37,7 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException({
         status: false,
         message: 'Akses ditolak: Data pengguna tidak ditemukan.',
-        required: requiredPermissions,
+        required: requiredPermissions || anyPermissions,
       });
     }
 
@@ -49,8 +56,8 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException({
         status: false,
         message: 'Akses ditolak: Anda tidak memiliki permission apapun.',
-        required: requiredPermissions,
-        missing: requiredPermissions,
+        required: requiredPermissions || anyPermissions,
+        missing: requiredPermissions || anyPermissions,
       });
     }
 
@@ -59,27 +66,55 @@ export class PermissionsGuard implements CanActivate {
       user.permissions.map((p) => p.toLowerCase()),
     );
 
-    const hasPermission = requiredPermissions.every(
-      (perm) =>
-        user.permissions.includes(perm) ||
-        userPermSetLower.has(perm.toLowerCase()),
-    );
-
-    if (!hasPermission) {
-      const missing = requiredPermissions.filter(
-        (p) =>
-          !user.permissions.includes(p) &&
-          !userPermSetLower.has(p.toLowerCase()),
+    // Evaluasi @RequirePermissions (AND logic - seluruh permission wajib terpenuhi)
+    if (hasRequired && requiredPermissions) {
+      const hasPermission = requiredPermissions.every(
+        (perm) =>
+          user.permissions.includes(perm) ||
+          userPermSetLower.has(perm.toLowerCase()),
       );
 
-      throw new ForbiddenException({
-        status: false,
-        message: 'Akses ditolak: Anda tidak memiliki hak akses yang cukup.',
-        required: requiredPermissions,
-        missing: missing,
-      });
+      if (!hasPermission) {
+        const missing = requiredPermissions.filter(
+          (p) =>
+            !user.permissions.includes(p) &&
+            !userPermSetLower.has(p.toLowerCase()),
+        );
+
+        throw new ForbiddenException({
+          status: false,
+          message: 'Akses ditolak: Anda tidak memiliki hak akses yang cukup.',
+          required: requiredPermissions,
+          missing: missing,
+        });
+      }
+    }
+
+    // Evaluasi @RequireAnyPermissions (OR logic - salah satu permission cukup untuk akses)
+    if (hasAny && anyPermissions) {
+      const hasAnyPermission = anyPermissions.some(
+        (perm) =>
+          user.permissions.includes(perm) ||
+          userPermSetLower.has(perm.toLowerCase()),
+      );
+
+      if (!hasAnyPermission) {
+        const missing = anyPermissions.filter(
+          (p) =>
+            !user.permissions.includes(p) &&
+            !userPermSetLower.has(p.toLowerCase()),
+        );
+
+        throw new ForbiddenException({
+          status: false,
+          message: 'Akses ditolak: Anda tidak memiliki hak akses yang cukup.',
+          required: anyPermissions,
+          missing: missing,
+        });
+      }
     }
 
     return true;
   }
 }
+

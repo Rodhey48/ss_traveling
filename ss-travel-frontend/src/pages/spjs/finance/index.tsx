@@ -1,3 +1,4 @@
+import ConfirmDialog from '@/components/shared/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,6 +33,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { useAuth } from '@/hooks/use-auth';
+import { usePermission } from '@/hooks/use-permission';
 import { AgentService } from '@/services/agent.service';
 import { CashBankService } from '@/services/cash-bank.service';
 import { CoordinationFeeService } from '@/services/coordination-fee.service';
@@ -86,9 +89,6 @@ import {
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import ConfirmDialog from '@/components/shared/confirm-dialog';
-import { useAuth } from '@/hooks/use-auth';
-import { usePermission } from '@/hooks/use-permission';
 
 export default function SpjFinancePage() {
   const { id } = useParams<{ id: string }>();
@@ -111,6 +111,13 @@ export default function SpjFinancePage() {
   const [spj, setSpj] = useState<Spj | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Status Operasional SPJ Helpers
+  const isDraft = spj?.operationalStatus === 'DRAFT';
+  const isIssued = spj?.operationalStatus === 'ISSUED';
+  const isTripInProgress = spj?.operationalStatus === 'IN_PROGRESS';
+  const isTripCompleted = spj?.operationalStatus === 'COMPLETED';
+  const isCancelled = spj?.operationalStatus === 'CANCELLED';
 
   // Data states
   const [uj, setUj] = useState<SpjUj | null>(null);
@@ -358,14 +365,17 @@ export default function SpjFinancePage() {
 
   const loadAccounts = async (currentSpjId: string) => {
     try {
-      const [cashRes, bankRes, spjsRes] = await Promise.all([
-        CashBankService.findAllCashAccounts({ includeInactive: false }),
-        CashBankService.findAllBankAccounts({ includeInactive: false }),
-        SpjService.getSpjs({ limit: 50 }),
-      ]);
-      setCashAccounts(cashRes.data || []);
-      setBankAccounts(bankRes.data || []);
+      const spjsRes = await SpjService.getSpjs({ limit: 50 });
       setAvailableSpjs(spjsRes.data?.filter((s) => s.id !== currentSpjId) || []);
+
+      if (canDisburseUj) {
+        const [cashRes, bankRes] = await Promise.all([
+          CashBankService.findAllCashAccounts({ includeInactive: false }),
+          CashBankService.findAllBankAccounts({ includeInactive: false }),
+        ]);
+        setCashAccounts(cashRes.data || []);
+        setBankAccounts(bankRes.data || []);
+      }
     } catch {
       // silent fallback
     }
@@ -1036,6 +1046,60 @@ export default function SpjFinancePage() {
         </div>
       </div>
 
+      {/* Banner Status Operasional SPJ: ISSUED (Bus Masih di Pool) */}
+      {isIssued && (
+        <div className="p-3.5 rounded-xl border border-amber-200/80 bg-amber-50/60 dark:border-amber-900/40 dark:bg-amber-950/20 text-xs text-amber-950 dark:text-amber-200 flex items-start gap-3 shadow-2xs">
+          <Info className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-bold text-xs">Status Operasional SPJ: ISSUED (Armada Menunggu Berangkat di Pool)</span>
+              <Badge variant="outline" className="text-[10px] h-4 bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 border-amber-300">
+                Garasi / Pool Asal
+              </Badge>
+            </div>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              Dokumen SPJ telah resmi terbit. Silakan <strong>cairkan modal Uang Jalan (UJ)</strong> supir di kasir pool sebelum bus keluar garasi. Tombol pencatatan pengeluaran di jalan (BBM &amp; tol), kupon servis makan, dan klaim kru akan <strong>aktif otomatis saat bus diberangkatkan (IN_PROGRESS)</strong> melalui tombol <em>"Berangkatkan Bus"</em> pada menu Jadwal &amp; Operasional.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Banner Status Operasional SPJ: COMPLETED (Bus Telah Tiba Kembali) */}
+      {isTripCompleted && (
+        <div className="p-3.5 rounded-xl border border-blue-200/80 bg-blue-50/60 dark:border-blue-900/40 dark:bg-blue-950/20 text-xs text-blue-950 dark:text-blue-200 flex items-start gap-3 shadow-2xs">
+          <CheckCircle2 className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-bold text-xs">Status Operasional: COMPLETED (Perjalanan Selesai)</span>
+              <Badge variant="outline" className="text-[10px] h-4 bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 border-blue-300">
+                Siap Rekonsiliasi Kasir
+              </Badge>
+            </div>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              Armada bus telah tiba kembali di pool. Silakan supir melakukan <strong>pengembalian fisik sisa UJ</strong> ke kasir pool, dan kasir dapat memproses rekonsiliasi kasir pool di menu <em>Meja Kasir Pool</em>.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Banner Mode Pemantauan Operasional (Separation of Duties / SoD) */}
+      {!canDisburseUj && (
+        <div className="p-3.5 rounded-xl border border-indigo-200/80 bg-indigo-50/60 dark:border-indigo-900/40 dark:bg-indigo-950/20 text-xs text-indigo-950 dark:text-indigo-200 flex items-start gap-3 shadow-2xs">
+          <Info className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-bold text-xs">Mode Pemantauan Operasional (Read-Only)</span>
+              <Badge variant="outline" className="text-[10px] h-4 bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200 border-indigo-300">
+                Separation of Duties (SoD)
+              </Badge>
+            </div>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              Berdasarkan tata kelola pemisahan wewenang operasional &amp; keuangan, hak pencairan fisik UJ, penginputan nota biaya, setoran kas kru, dan settlement rekonsiliasi kasir hanya dapat dilakukan oleh Kasir Pool atau Bagian Keuangan. Anda memiliki akses penuh untuk memantau seluruh rincian keuangan perjalanan ini secara transparan.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* ========================================================= */}
       {/* 5 KARTU METRIK RINGKASAN KEANGAN (CLEAN GLASSMORPHISM) */}
       {/* ========================================================= */}
@@ -1184,43 +1248,92 @@ export default function SpjFinancePage() {
                     }
                     setDisburseOpen(true);
                   }}
-                  disabled={!canDisburseUj}
-                  title={!canDisburseUj ? 'Anda tidak memiliki hak otorisasi untuk mencairkan UJ (memerlukan izin disburse_uj)' : 'Cairkan uang jalan operasional'}
+                  disabled={!canDisburseUj || isDraft || isTripCompleted || isCancelled}
+                  title={
+                    !canDisburseUj
+                      ? 'Anda tidak memiliki hak otorisasi untuk mencairkan UJ (memerlukan izin disburse_uj)'
+                      : isDraft
+                        ? 'SPJ masih berstatus DRAFT, terbitkan SPJ terlebih dahulu'
+                        : isTripCompleted
+                          ? 'Perjalanan telah selesai (Pencairan UJ ditutup)'
+                          : isCancelled
+                            ? 'SPJ telah dibatalkan'
+                            : 'Cairkan uang jalan operasional'
+                  }
                   className="h-8 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <PlusCircle className="w-3.5 h-3.5" /> Cairkan UJ
                 </Button>
+                {canDisburseUj && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={(!isTripCompleted && !isCancelled) || Number(uj?.balance || 0) <= 0}
+                    onClick={() => {
+                      if (!isTripCompleted && !isCancelled) {
+                        toast.info('Pengembalian sisa UJ dilakukan setelah perjalanan selesai (COMPLETED) dan bus tiba kembali di pool.');
+                        return;
+                      }
+                      setReturnAmount(formatNumberWithDots(uj?.balance ? String(uj.balance) : '0'));
+                      setReturnOpen(true);
+                    }}
+                    title={
+                      Number(uj?.balance || 0) <= 0
+                        ? 'Tidak ada sisa saldo UJ untuk dikembalikan'
+                        : !isTripCompleted && !isCancelled
+                          ? 'Pengembalian sisa UJ dilakukan setelah perjalanan selesai (COMPLETED) dan bus tiba kembali di pool'
+                          : 'Kembalikan sisa uang jalan fisik ke kasir pool'
+                    }
+                    className="h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-muted-foreground" /> Kembalikan Sisa
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"
+                  disabled={!isTripInProgress}
                   onClick={() => {
-                    setReturnAmount(formatNumberWithDots(uj?.balance ? String(uj.balance) : '0'));
-                    setReturnOpen(true);
+                    if (!isTripInProgress) {
+                      toast.info('Permintaan tambahan UJ hanya aktif saat armada bus sedang dalam perjalanan (status: IN_PROGRESS).');
+                      return;
+                    }
+                    setAdditionalReqOpen(true);
                   }}
-                  className="h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 text-muted-foreground" /> Kembalikan Sisa
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setAdditionalReqOpen(true)}
-                  className="h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5"
+                  title={
+                    !isTripInProgress
+                      ? 'Permintaan tambahan UJ hanya aktif saat armada bus sedang dalam perjalanan (IN_PROGRESS)'
+                      : 'Kru mengajukan transfer tambahan dana operasional di jalan akibat keperluan darurat'
+                  }
+                  className="h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send className="w-3.5 h-3.5 text-muted-foreground" /> Minta Tambahan UJ
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setRolloverAmount(formatNumberWithDots(uj?.balance ? String(uj.balance) : '0'));
-                    setRolloverOpen(true);
-                  }}
-                  className="h-8 text-xs font-medium text-destructive border-destructive/30 hover:bg-destructive/10 gap-1.5"
-                  title="Estafet UJ saat penggantian armada bus di tol (Skenario 3)"
-                >
-                  <ArrowRightLeft className="w-3.5 h-3.5" /> Estafet Rollover
-                </Button>
+                {canDisburseUj && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!isTripInProgress || Number(uj?.balance || 0) <= 0}
+                    onClick={() => {
+                      if (!isTripInProgress) {
+                        toast.info('Estafet rollover saldo UJ hanya aktif saat armada bus sedang dalam perjalanan (status: IN_PROGRESS).');
+                        return;
+                      }
+                      setRolloverAmount(formatNumberWithDots(uj?.balance ? String(uj.balance) : '0'));
+                      setRolloverOpen(true);
+                    }}
+                    title={
+                      !isTripInProgress
+                        ? 'Estafet rollover saldo UJ hanya aktif saat terjadi penggantian armada di jalan (IN_PROGRESS)'
+                        : Number(uj?.balance || 0) <= 0
+                          ? 'Tidak ada saldo UJ yang dapat diestafetkan'
+                          : 'Estafet UJ saat penggantian armada bus di tol (Skenario 3)'
+                    }
+                    className="h-8 text-xs font-medium text-destructive border-destructive/30 hover:bg-destructive/10 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ArrowRightLeft className="w-3.5 h-3.5" /> Estafet Rollover
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -1341,7 +1454,7 @@ export default function SpjFinancePage() {
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right space-x-1">
-                            {req.status === 'PENDING' && (
+                            {req.status === 'PENDING' && canDisburseUj && (
                               <>
                                 <Button
                                   size="sm"
@@ -1406,13 +1519,27 @@ export default function SpjFinancePage() {
                   Seluruh bukti sah nota fisik BBM solar (liter + odometer), tol Trans-Jawa, retribusi terminal, dan servis makan.
                 </p>
               </div>
-              <Button
-                size="sm"
-                onClick={() => setExpenseFormOpen(true)}
-                className="h-8 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-xs gap-1.5"
-              >
-                <PlusCircle className="w-3.5 h-3.5" /> Catat Pengeluaran
-              </Button>
+              {canDisburseUj && (
+                <Button
+                  size="sm"
+                  disabled={!isTripInProgress}
+                  onClick={() => {
+                    if (!isTripInProgress) {
+                      toast.info('Pencatatan nota pengeluaran (BBM/tol) hanya aktif saat armada bus sedang dalam perjalanan (status: IN_PROGRESS).');
+                      return;
+                    }
+                    setExpenseFormOpen(true);
+                  }}
+                  title={
+                    !isTripInProgress
+                      ? 'Pencatatan nota pengeluaran (BBM/tol/retribusi) hanya aktif saat armada bus sedang dalam perjalanan (IN_PROGRESS)'
+                      : 'Catat nota fisik pengeluaran operasional di jalan'
+                  }
+                  className="h-8 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-xs gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" /> Catat Pengeluaran
+                </Button>
+              )}
             </div>
 
             <div className="border border-slate-200/80 dark:border-white/10 rounded-xl overflow-hidden bg-background">
@@ -1425,13 +1552,13 @@ export default function SpjFinancePage() {
                     <TableHead className="text-xs font-semibold">Rincian Nota (BBM / SPBU / Ref)</TableHead>
                     <TableHead className="text-xs font-semibold text-right">Nominal</TableHead>
                     <TableHead className="text-xs font-semibold">Status</TableHead>
-                    <TableHead className="text-xs font-semibold text-right">Aksi</TableHead>
+                    {canDisburseUj && <TableHead className="text-xs font-semibold text-right">Aksi</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {expenses.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-xs text-muted-foreground">
+                      <TableCell colSpan={canDisburseUj ? 7 : 6} className="text-center py-8 text-xs text-muted-foreground">
                         Belum ada nota pengeluaran operasional yang dicatat pada SPJ ini.
                       </TableCell>
                     </TableRow>
@@ -1478,21 +1605,23 @@ export default function SpjFinancePage() {
                             {exp.status}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-right space-x-1">
-                          {exp.status === 'PENDING' && (
-                            <Button size="sm" onClick={() => handleVerifyExpense(exp.id, 'APPROVED')} className="h-7 text-[11px] font-semibold">
-                              Verifikasi
+                        {canDisburseUj && (
+                          <TableCell className="text-right space-x-1">
+                            {exp.status === 'PENDING' && (
+                              <Button size="sm" onClick={() => handleVerifyExpense(exp.id, 'APPROVED')} className="h-7 text-[11px] font-semibold">
+                                Verifikasi
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleDeleteExpense(exp.id)}
+                              className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
                             </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleDeleteExpense(exp.id)}
-                            className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </TableCell>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))
                   )}
@@ -1537,53 +1666,77 @@ export default function SpjFinancePage() {
                   Pencatatan pendapatan tiket agen terminal, online OTA, tiket langsung, serta kargo motor/kardus dengan kepatuhan 100% Bruto.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  disabled={isWisata}
-                  onClick={() => {
-                    if (filteredAgents.length > 0 && !agentId) {
-                      setAgentId(filteredAgents[0].id);
+              {canDisburseUj && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    disabled={isWisata || isDraft || isTripCompleted || isCancelled}
+                    onClick={() => {
+                      if (filteredAgents.length > 0 && !agentId) {
+                        setAgentId(filteredAgents[0].id);
+                      }
+                      setAgentTicketModalOpen(true);
+                    }}
+                    className={`h-8 text-xs font-semibold gap-1.5 ${isWisata || isDraft || isTripCompleted || isCancelled
+                        ? 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed hover:bg-muted'
+                        : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
+                      }`}
+                    title={
+                      isWisata
+                        ? 'Khusus Layanan AKAP (Layanan Wisata berbasis kontrak charter rombongan)'
+                        : isTripCompleted
+                          ? 'Perjalanan telah selesai (penjualan tiket agen ditutup)'
+                          : isDraft
+                            ? 'SPJ masih berstatus DRAFT'
+                            : isCancelled
+                              ? 'SPJ telah dibatalkan'
+                              : 'Input penjualan tiket agen'
                     }
-                    setAgentTicketModalOpen(true);
-                  }}
-                  className={`h-8 text-xs font-semibold gap-1.5 ${isWisata
-                    ? 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed hover:bg-muted'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
-                    }`}
-                  title={isWisata ? 'Khusus Layanan AKAP (Layanan Wisata berbasis kontrak charter rombongan)' : undefined}
-                >
-                  <Building2 className="w-3.5 h-3.5" /> + Input Tiket Agen
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    if (isWisata) {
-                      setRevType('CHARTER_CASH');
+                  >
+                    <Building2 className="w-3.5 h-3.5" /> + Input Tiket Agen
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isDraft || isTripCompleted || isCancelled}
+                    onClick={() => {
+                      if (isWisata) {
+                        setRevType('CHARTER_CASH');
+                      }
+                      if (spj.crewAssignments && spj.crewAssignments.length > 0 && !revRecipientCrewAssignmentId) {
+                        const defaultDriver = spj.crewAssignments.find((c) => c.role === 'DRIVER') || spj.crewAssignments[0];
+                        if (defaultDriver) setRevRecipientCrewAssignmentId(defaultDriver.id);
+                      }
+                      setRevenueFormOpen(true);
+                    }}
+                    title={
+                      isTripCompleted
+                        ? 'Perjalanan telah selesai (penerimaan kas ditutup)'
+                        : isDraft
+                          ? 'SPJ masih berstatus DRAFT'
+                          : isCancelled
+                            ? 'SPJ telah dibatalkan'
+                            : isWisata
+                              ? 'Terima Pelunasan Tunai (Charter)'
+                              : 'Input Tiket Langsung / Kargo Motor'
                     }
-                    if (spj.crewAssignments && spj.crewAssignments.length > 0 && !revRecipientCrewAssignmentId) {
-                      const defaultDriver = spj.crewAssignments.find((c) => c.role === 'DRIVER') || spj.crewAssignments[0];
-                      if (defaultDriver) setRevRecipientCrewAssignmentId(defaultDriver.id);
-                    }
-                    setRevenueFormOpen(true);
-                  }}
-                  className="h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5"
-                >
-                  <Coins className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />{' '}
-                  {isWisata ? '+ Terima Pelunasan Tunai (Charter)' : '+ Tiket Langsung / Kargo'}
-                </Button>
-              </div>
+                    className="h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Coins className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />{' '}
+                    {isWisata ? '+ Terima Pelunasan Tunai (Charter)' : '+ Tiket Langsung / Kargo'}
+                  </Button>
+                </div>
+              )}
             </div>
 
-            {/* Info Anti-Netting & Otomasi Tiket Agen */}
+            {/* Info Anti-Netting & Otomasi Tiket Agen  (Addendum v1.7 & Skenario 1)*/}
             <div className="p-3.5 bg-slate-50 dark:bg-zinc-900/40 border border-slate-200/80 dark:border-white/10 rounded-xl flex items-start gap-3">
               <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
               <div className="text-xs text-muted-foreground leading-relaxed">
                 <strong className="text-foreground font-semibold">
                   {isWisata
                     ? 'Standar Pendapatan Layanan Wisata (Kontrak Charter):'
-                    : 'Standar Akuntansi Bruto & Komisi Terjadwal (Addendum v1.7 & Skenario 1):'}
+                    : 'Standar Akuntansi Bruto & Komisi Terjadwal :'}
                 </strong>{' '}
                 {isWisata
                   ? 'Pendapatan bus pariwisata diakui secara terpusat dari nilai kontrak sewa paket (Akun 42101) melalui DP 30% dan Pelunasan AR 70%. Kru di lapangan tidak menjual tiket agen atau kargo eceran, namun dapat mencatat penerimaan pelunasan sewa tunai (CHARTER_CASH) jika diserahkan langsung oleh penyewa.'
@@ -1603,13 +1756,13 @@ export default function SpjFinancePage() {
                     <TableHead className="text-xs font-semibold text-right">Hak Komisi</TableHead>
                     <TableHead className="text-xs font-semibold">Metode Setoran</TableHead>
                     <TableHead className="text-xs font-semibold">Status Jurnal</TableHead>
-                    <TableHead className="text-xs font-semibold text-right">Aksi</TableHead>
+                    {canDisburseUj && <TableHead className="text-xs font-semibold text-right">Aksi</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {revenues.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center py-8 text-xs text-muted-foreground">
+                      <TableCell colSpan={canDisburseUj ? 9 : 8} className="text-center py-8 text-xs text-muted-foreground">
                         Belum ada deklarasi tiket agen atau kargo yang dicatat. Klik '+ Input Tiket Agen' di atas.
                       </TableCell>
                     </TableRow>
@@ -1688,21 +1841,23 @@ export default function SpjFinancePage() {
                             </Badge>
                           )}
                         </TableCell>
-                        <TableCell className="text-right space-x-1">
-                          {rev.status === 'DECLARED' && !rev.journalId && (
-                            <Button size="sm" onClick={() => handleVerifyRevenue(rev.id, 'VERIFIED')} className="h-7 text-[11px] font-semibold">
-                              Verifikasi
+                        {canDisburseUj && (
+                          <TableCell className="text-right space-x-1">
+                            {rev.status === 'DECLARED' && !rev.journalId && (
+                              <Button size="sm" onClick={() => handleVerifyRevenue(rev.id, 'VERIFIED')} className="h-7 text-[11px] font-semibold">
+                                Verifikasi
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleDeleteRevenue(rev.id)}
+                              className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
                             </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleDeleteRevenue(rev.id)}
-                            className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </TableCell>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))
                   )}
@@ -1864,8 +2019,12 @@ export default function SpjFinancePage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              disabled={isWisata}
+                              disabled={isWisata || !isTripInProgress}
                               onClick={() => {
+                                if (!isTripInProgress) {
+                                  toast.info('Kupon servis makan restoran mitra hanya dapat dicatat saat bus sedang dalam perjalanan (status: IN_PROGRESS).');
+                                  return;
+                                }
                                 setSelectedLegForMeal(leg);
                                 setInputMealPaxCount(mealCount);
                                 setInputMealDiscrepancyNotes(mealRec?.discrepancyNotes || leg.mealDiscrepancyNotes || '');
@@ -1878,11 +2037,17 @@ export default function SpjFinancePage() {
                                 }
                                 setMealCouponModalOpen(true);
                               }}
-                              className={`h-7 text-[11px] font-medium gap-1 ${isWisata
+                              className={`h-7 text-[11px] font-medium gap-1 ${isWisata || !isTripInProgress
                                 ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
                                 : 'border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
                                 }`}
-                              title={isWisata ? 'Khusus Layanan AKAP (Konsumsi wisata dikelola panitia rombongan)' : undefined}
+                              title={
+                                isWisata
+                                  ? 'Khusus Layanan AKAP (Konsumsi wisata dikelola panitia rombongan)'
+                                  : !isTripInProgress
+                                    ? 'Kupon servis makan restoran mitra hanya dapat dicatat saat bus sedang dalam perjalanan (IN_PROGRESS)'
+                                    : 'Catat kupon servis makan penumpang di restoran mitra'
+                              }
                             >
                               ✏️ {mealRec ? 'Edit Kupon' : 'Catat Kupon'}
                             </Button>
@@ -1945,13 +2110,25 @@ export default function SpjFinancePage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={isWisata}
-                  onClick={handleSyncCoordinationFees}
-                  className={`h-8 text-xs font-medium gap-1.5 ${isWisata
+                  disabled={isWisata || (!isTripInProgress && !isTripCompleted)}
+                  onClick={() => {
+                    if (!isTripInProgress && !isTripCompleted) {
+                      toast.info('Sinkronisasi uang koordinasi aktif setelah bus diberangkatkan (IN_PROGRESS) atau setelah tiba.');
+                      return;
+                    }
+                    handleSyncCoordinationFees();
+                  }}
+                  className={`h-8 text-xs font-medium gap-1.5 ${isWisata || (!isTripInProgress && !isTripCompleted)
                     ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
                     : 'border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
                     }`}
-                  title={isWisata ? 'Khusus Layanan AKAP (Tidak ada biaya koordinasi pengurus jalur terminal pada bus pariwisata)' : undefined}
+                  title={
+                    isWisata
+                      ? 'Khusus Layanan AKAP (Tidak ada biaya koordinasi pengurus jalur terminal pada bus pariwisata)'
+                      : !isTripInProgress && !isTripCompleted
+                        ? 'Uang koordinasi pengurus jalur dihitung proporsional dari tiket penumpang saat bus beroperasi (IN_PROGRESS)'
+                        : 'Sinkronkan kalkulasi uang koordinasi SPJ'
+                  }
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isWisata ? 'text-muted-foreground' : 'text-amber-600'}`} /> Sinkronkan Koordinasi
                 </Button>
@@ -2119,43 +2296,70 @@ export default function SpjFinancePage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    if (spj.crewAssignments && spj.crewAssignments.length > 0) {
-                      setPerpalSelectedCrew(spj.crewAssignments.map((c) => c.id));
-                    }
-                    setPerpalModalOpen(true);
-                  }}
-                  className="h-8 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs gap-1.5"
-                >
-                  <Hotel className="w-3.5 h-3.5" /> + Uang Perpal Kru (Menginap)
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={isWisata}
-                  onClick={() => {
-                    if (spj.crewAssignments && spj.crewAssignments.length > 0) {
-                      setFullSeatSelectedCrew(spj.crewAssignments.map((c) => c.id));
-                    }
-                    setFullSeatModalOpen(true);
-                  }}
-                  className={`h-8 text-xs font-semibold gap-1.5 ${isWisata
-                    ? 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed hover:bg-muted'
-                    : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                    }`}
-                  title={isWisata ? 'Khusus Layanan AKAP (Bonus Full Seat tidak berlaku untuk charter wisata)' : undefined}
-                >
-                  <Sparkles className="w-3.5 h-3.5" /> + Klaim Bonus Full Seat
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleSyncCrewPayments}
-                  className="h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5 hover:bg-slate-100 dark:hover:bg-zinc-800"
-                >
-                  <RefreshCw className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" /> Sinkronkan Hak Kru
-                </Button>
+                {canDisburseUj && (
+                  <>
+                    <Button
+                      size="sm"
+                      disabled={!isTripInProgress && !isTripCompleted}
+                      onClick={() => {
+                        if (!isTripInProgress && !isTripCompleted) {
+                          toast.info('Uang perpal kru (menginap di terminal) dicatat saat bus sedang beroperasi (IN_PROGRESS) atau setelah tiba.');
+                          return;
+                        }
+                        if (spj.crewAssignments && spj.crewAssignments.length > 0) {
+                          setPerpalSelectedCrew(spj.crewAssignments.map((c) => c.id));
+                        }
+                        setPerpalModalOpen(true);
+                      }}
+                      className={`h-8 text-xs font-semibold gap-1.5 ${!isTripInProgress && !isTripCompleted
+                          ? 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed hover:bg-muted'
+                          : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
+                        }`}
+                      title={
+                        !isTripInProgress && !isTripCompleted
+                          ? 'Uang perpal kru (menginap di terminal) dicatat saat armada bus sedang beroperasi (IN_PROGRESS) atau setelah tiba'
+                          : 'Tambah uang perpal kru menginap di terminal'
+                      }
+                    >
+                      <Hotel className="w-3.5 h-3.5" /> + Uang Perpal Kru (Menginap)
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={isWisata || (!isTripInProgress && !isTripCompleted)}
+                      onClick={() => {
+                        if (!isTripInProgress && !isTripCompleted) {
+                          toast.info('Klaim bonus full seat kru dicatat saat bus sedang beroperasi (IN_PROGRESS) atau setelah tiba.');
+                          return;
+                        }
+                        if (spj.crewAssignments && spj.crewAssignments.length > 0) {
+                          setFullSeatSelectedCrew(spj.crewAssignments.map((c) => c.id));
+                        }
+                        setFullSeatModalOpen(true);
+                      }}
+                      className={`h-8 text-xs font-semibold gap-1.5 ${isWisata || (!isTripInProgress && !isTripCompleted)
+                          ? 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed hover:bg-muted'
+                          : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                        }`}
+                      title={
+                        isWisata
+                          ? 'Khusus Layanan AKAP (Bonus Full Seat tidak berlaku untuk charter wisata)'
+                          : !isTripInProgress && !isTripCompleted
+                            ? 'Klaim bonus full seat dilakukan saat armada bus sedang beroperasi (IN_PROGRESS) atau setelah tiba'
+                            : 'Klaim bonus full seat kru (okupansi 100%)'
+                      }
+                    >
+                      <Sparkles className="w-3.5 h-3.5" /> + Klaim Bonus Full Seat
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleSyncCrewPayments}
+                      className="h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" /> Sinkronkan Hak Kru
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
 
@@ -2227,7 +2431,7 @@ export default function SpjFinancePage() {
                           {pay.receiptRef ? <span>Ref: {pay.receiptRef}</span> : <span>{pay.notes || '-'}</span>}
                         </TableCell>
                         <TableCell className="text-right">
-                          {pay.status === 'PENDING' && (
+                          {pay.status === 'PENDING' && canDisburseUj && (
                             <Button
                               size="sm"
                               onClick={() => {
@@ -2811,11 +3015,10 @@ export default function SpjFinancePage() {
         open={confirmDisburseOpen}
         onOpenChange={setConfirmDisburseOpen}
         title="Konfirmasi Pencairan Uang Jalan (UJ)"
-        description={`Anda akan mencairkan modal UJ sebesar Rp ${disburseAmount} untuk ${spj?.spjNo || 'SPJ'} melalui ${
-          disburseMethod === 'BANK_TRANSFER'
+        description={`Anda akan mencairkan modal UJ sebesar Rp ${disburseAmount} untuk ${spj?.spjNo || 'SPJ'} melalui ${disburseMethod === 'BANK_TRANSFER'
             ? 'Transfer ' + (bankAccounts.find((b) => b.id === disburseBankAcc)?.bankName || 'Bank') + ' No. Rek ' + (bankAccounts.find((b) => b.id === disburseBankAcc)?.accountNumber || '') + ' (' + (bankAccounts.find((b) => b.id === disburseBankAcc)?.accountName || '') + ')'
             : 'Kas Tunai ' + (cashAccounts.find((c) => c.id === disburseCashAcc)?.name || 'Pool')
-        }. Tindakan ini akan LANGSUNG MEMOTONG saldo kas/bank terkait dan membukukan mutasi Debit ke akun 13101 (Uang Jalan Kru) di Buku Besar GL.`}
+          }. Tindakan ini akan LANGSUNG MEMOTONG saldo kas/bank terkait dan membukukan mutasi Debit ke akun 13101 (Uang Jalan Kru) di Buku Besar GL.`}
         variant="primary"
         confirmText="Ya, Cairkan & Posting Jurnal"
         cancelText="Periksa Kembali"
