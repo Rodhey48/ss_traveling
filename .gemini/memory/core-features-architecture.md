@@ -792,6 +792,30 @@ Response error autentikasi menggunakan struktur terstandar:
         *   Banner interaktif di bagian atas halaman menyajikan 5 tahapan siklus hidup: `DRAFT` $\to$ `ISSUED` $\to$ `IN_PROGRESS` $\to$ `COMPLETED` $\to$ `SETTLED`.
 
     ---
+
+    ## 31. Integrasi Kelas Kursi Armada & Matriks Tarif Tiket Dinamis SPJ
+
+    ### A. Eager Loading Konfigurasi Kursi Armada Bus (`SpjService.findOne`)
+    *   Query `findOne` pada `SpjService` (`ss-travel-backend/src/trips/services/spj.service.ts`) diperkaya dengan relasi bersarang `'vehicle.seatClasses'` dan `'vehicle.seatClasses.seatClass'`.
+    *   Memungkinkan frontend mengakses konfigurasi riil tata letak kursi bus yang ditugaskan (misal armada SS-01 dengan kombinasi kelas *Luxury Seat 2-1* dan *Executive plus+*).
+
+    ### B. Penyaringan Dropdown Kelas Kursi Sesuai Armada Bus
+    *   Modal penjualan tiket agen di `/spjs/:id/finance` secara otomatis memfilter pilihan kelas kursi hanya untuk kelas yang benar-benar terpasang pada armada bus terkait.
+    *   Menampilkan badge/label nomor lambung bus & plat nomor aktif di atas dropdown kelas kursi.
+    *   Fallback anggun: jika bus belum memiliki konfigurasi spesifik, dropdown tetap menampilkan seluruh kelas kursi aktif secara global.
+
+    ### C. Kalkulasi Dinamis Tarif Tiket (`FareService.calculateFare`) & Komisi Agen
+    *   Mengintegrasikan pemanggilan `FareService.calculateFare` secara reaktif saat modal dibuka, leg rute berganti, atau kelas kursi dipilih.
+    *   Parameter mencakup `routeId`, `origin`, `destination`, `seatClassId`, dan `travelDate` (berdasarkan departure leg atau issued date SPJ).
+    *   Harga satuan tiket (`agentTicketPrice`) otomatis terisi nominal tarif aktif dari database dengan indikator badge tarif musim (Reguler/Lebaran/Tuslah).
+    *   Komisi agen (`AgentService.calculateCommission`) otomatis dihitung ulang secara instan berdasarkan tarif tiket ter-resolve dan volume pax.
+
+    ### D. Optimasi UI/UX Form Modal Manifes Tiket Mitra Agen
+    *   Modal diperluas ke `max-w-4xl` dengan batas tinggi `max-h-[92vh]` dan scroll internal responsif (`overflow-y-auto`).
+    *   Tata letak input diformat menjadi 1 kolom vertikal (`w-full`) di setiap field untuk mencegah antarmuka yang sempit dan bertumpuk.
+    *   Tombol aksi (Batal & Tinjau Jurnal) diberi posisi *sticky bottom* dengan efek `backdrop-blur` untuk alur kerja yang ergonomis.
+
+    ---
     *Gunakan dokumen ini sebagai referensi saat melakukan pengembangan fitur baru atau debugging sistem otorisasi.*
 
 

@@ -2,6 +2,30 @@
 
 ## Phase 3: Core Implementation (In Progress)
 
+### 2026-11-19: Integrasi Kelas Kursi Armada & Matriks Tarif Tiket SPJ Dinamis Completed
+- **Backend: Eager Loading Konfigurasi Kursi Armada Bus pada SPJ (`findOne`)**:
+  - Memperbarui `SpjService.findOne` di `ss-travel-backend/src/trips/services/spj.service.ts` dengan menyertakan relasi bersarang `'vehicle.seatClasses'` dan `'vehicle.seatClasses.seatClass'`.
+  - Memungkinkan sistem mengetahui konfigurasi tata letak dan kelas kursi riil spesifik armada bus yang ditugaskan (contoh bus SS-01: kombinasi *Luxury Seat 2-1* 20 kursi dan *Executive plus+* 4 kursi) tanpa query manual tambahan.
+- **Frontend: Penyaringan Dropdown Kelas Kursi Sesuai Armada Bus**:
+  - Pada modal *Input Penjualan Tiket Mitra Agen* di `ss-travel-frontend/src/pages/spjs/finance/index.tsx`, pilihan kelas kursi otomatis difilter hanya menampilkan kelas kursi yang terpasang pada armada bus terkait (`spj.vehicle.seatClasses`), dengan nama deskriptif beserta kapasitas kursi (misal: "Luxury Seat 2-1 (20 Kursi)").
+  - Fallback anggun: jika bus belum memiliki konfigurasi spesifik, dropdown tetap menampilkan seluruh kelas kursi global.
+  - Menampilkan badge/label nomor lambung & plat nomor armada bus yang sedang aktif bertugas di atas dropdown kelas kursi.
+- **Frontend: Auto-Populate Tarif Tiket Dinamis dari Matriks Tarif (`FareService.calculateFare`)**:
+  - Mengintegrasikan pemanggilan `FareService.calculateFare` secara reaktif saat:
+    1. Modal dibuka pertama kali (`+ Input Tiket Agen`).
+    2. Pengguna mengganti leg perjalanan (rute keberangkatan vs kepulangan).
+    3. Pengguna memilih kelas kursi armada.
+  - Parameter kalkulasi mencakup `routeId`, `origin`, `destination`, `seatClassId`, dan `travelDate` (berdasarkan tanggal departure leg atau tanggal terbit SPJ).
+  - Harga satuan tiket (`agentTicketPrice`) otomatis terisi nominal tarif aktif dari database (misal Rp 275.000 untuk Luxury Jakarta-Yogyakarta), disertai badge visual *"✨ Matriks: Reguler / Lebaran / High Season"*.
+  - Input harga tetap fleksibel (bisa dikoreksi manual jika terdapat dispensasi/tiket promo khusus).
+  - Komisi agen (`AgentService.calculateCommission`) otomatis dihitung ulang secara instan berdasarkan tarif tiket yang baru ter-resolve dan volume tiket (Pax).
+- **Verifikasi Kualitas Penuh**:
+  - Seluruh unit tests `SpjService` backend (11 tests) lulus 100%.
+  - Seluruh unit tests `FaresService` backend (7 tests) lulus 100%.
+  - Seluruh test E2E finansial SPJ `spj-finance-lifecycle.e2e-spec.ts` (13 tests) lulus 100%.
+  - Backend NestJS `yarn build` sukses 100% tanpa error.
+  - Frontend Vite React `yarn build` sukses 100% tanpa error kompilasi.
+
 ### 2026-11-17: Proteksi Read-Only Jadwal ber-SPJ, Separation of Duties (SoD) dengan RBAC OR Logic & UI State Machine Keuangan SPJ Completed
 - **Proteksi Read-Only Jadwal Perjalanan Ber-SPJ Aktif**:
   - Menegakkan integritas data operasional: jadwal perjalanan (`trip_schedules`) yang telah diterbitkan SPJ (`ISSUED`, `IN_PROGRESS`, `COMPLETED`, dll.) terkunci (Read-Only) secara mutlak dari pengeditan atau pembatalan tak sengaja.

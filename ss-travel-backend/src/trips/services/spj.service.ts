@@ -192,6 +192,8 @@ export class SpjService {
       relations: [
         'route',
         'vehicle',
+        'vehicle.seatClasses',
+        'vehicle.seatClasses.seatClass',
         'tripSchedule',
         'tripSchedule.customer',
         'parentSpj',

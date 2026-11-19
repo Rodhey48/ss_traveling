@@ -38,6 +38,7 @@ import { usePermission } from '@/hooks/use-permission';
 import { AgentService } from '@/services/agent.service';
 import { CashBankService } from '@/services/cash-bank.service';
 import { CoordinationFeeService } from '@/services/coordination-fee.service';
+import { FareService } from '@/services/fare.service';
 import { RestaurantSettlementService } from '@/services/restaurant-settlement.service';
 import { SpjFinanceService } from '@/services/spj-finance.service';
 import { SpjService } from '@/services/spj.service';
@@ -228,6 +229,12 @@ export default function SpjFinancePage() {
   const [agentBankAccId, setAgentBankAccId] = useState('');
   const [agentManifestRef, setAgentManifestRef] = useState('');
   const [agentNotes, setAgentNotes] = useState('');
+  const [fareMatrixInfo, setFareMatrixInfo] = useState<{
+    amount: number;
+    seasonName: string;
+    isSeasonal: boolean;
+  } | null>(null);
+  const [isFareLoading, setIsFareLoading] = useState(false);
 
   // Form states - Uang Perpal Kru (Menginap di Terminal / Luar Kota)
   const [perpalModalOpen, setPerpalModalOpen] = useState(false);
@@ -432,6 +439,91 @@ export default function SpjFinancePage() {
     });
   };
 
+  const calculateCommissionForAgent = async (
+    targetAgentId: string,
+    targetSeatClassId: string,
+    count: number,
+    ticketPriceNum: number,
+  ) => {
+    const selAgent = allAgents.find((a) => a.id === targetAgentId) || filteredAgents.find((a) => a.id === targetAgentId);
+    if (selAgent?.settlementType) {
+      setAgentSettlementType(selAgent.settlementType);
+    }
+
+    if (!targetAgentId) return;
+
+    try {
+      const res = await AgentService.calculateCommission({
+        agentId: targetAgentId,
+        seatClassId: targetSeatClassId === 'ALL' ? undefined : targetSeatClassId,
+        ticketPrice: ticketPriceNum,
+      });
+
+      if (res.data) {
+        const commPerTicket = res.data.calculatedCommission || 20000;
+        const totalComm = commPerTicket * (count || 1);
+        setAgentCommissionAmount(String(totalComm));
+      }
+    } catch {
+      const fallbackComm = 20000 * (count || 1);
+      setAgentCommissionAmount(String(fallbackComm));
+    }
+  };
+
+  const fetchFareRate = async (
+    targetLegId?: string,
+    targetSeatClassId?: string,
+    currentAgentId?: string,
+    count?: number,
+    customSpj?: Spj | null,
+  ) => {
+    const activeSpj = customSpj !== undefined ? customSpj : spj;
+    const activeLegId = targetLegId || agentSpjLegId;
+    const activeSeatClassId = targetSeatClassId || agentSeatClassId;
+    const activeAgentId = currentAgentId || agentId;
+    const activeCount = count !== undefined ? count : agentTicketCount;
+
+    if (!activeSeatClassId) return;
+
+    const targetLeg = activeSpj?.legs?.find((l) => l.id === activeLegId) || activeSpj?.legs?.[0];
+    const travelDate = targetLeg?.departureAt
+      ? targetLeg.departureAt.split('T')[0]
+      : (activeSpj?.issuedAt ? activeSpj.issuedAt.split('T')[0] : new Date().toISOString().split('T')[0]);
+
+    setIsFareLoading(true);
+    let resolvedPrice = Number(cleanDots(agentTicketPrice)) || 250000;
+
+    try {
+      const res = await FareService.calculateFare({
+        routeId: activeSpj?.routeId,
+        origin: targetLeg?.origin,
+        destination: targetLeg?.destination,
+        seatClassId: activeSeatClassId,
+        travelDate,
+      });
+
+      if (res.data && res.data.amount > 0) {
+        resolvedPrice = res.data.amount;
+        setAgentTicketPrice(String(res.data.amount));
+        setFareMatrixInfo({
+          amount: res.data.amount,
+          seasonName: res.data.seasonName,
+          isSeasonal: res.data.isSeasonal,
+        });
+      } else {
+        setFareMatrixInfo(null);
+      }
+    } catch {
+      setFareMatrixInfo(null);
+    } finally {
+      setIsFareLoading(false);
+    }
+
+    if (activeAgentId) {
+      await calculateCommissionForAgent(activeAgentId, activeSeatClassId, activeCount, resolvedPrice);
+    }
+  };
+
   const loadAgentsAndSeatClasses = async (currentSpj: Spj) => {
     try {
       const allRes = await AgentService.findAll({ isActive: true });
@@ -447,18 +539,51 @@ export default function SpjFinancePage() {
       const filtered = filterAgentsByRoute(defaultLeg, rawAgents, true);
       setFilteredAgents(filtered);
 
-      if (filtered.length > 0 && !agentId) {
-        setAgentId(filtered[0].id);
+      let initialAgentId = agentId;
+      if (filtered.length > 0 && !initialAgentId) {
+        initialAgentId = filtered[0].id;
+        setAgentId(initialAgentId);
         if (filtered[0].settlementType) {
           setAgentSettlementType(filtered[0].settlementType);
         }
       }
 
       const scRes = await VehicleService.getSeatClasses();
-      setSeatClasses(scRes.data || []);
+      const allGlobalSeatClasses: SeatClass[] = scRes.data || [];
 
-      if (scRes.data?.length > 0 && !agentSeatClassId) {
-        setAgentSeatClassId(scRes.data[0].id);
+      // Saring kelas kursi sesuai armada bus SPJ jika tersedia
+      const busSeatClasses = currentSpj.vehicle?.seatClasses?.filter((vsc) => vsc.isActive !== false) || [];
+      let availableSeatClasses: SeatClass[] = [];
+
+      if (busSeatClasses.length > 0) {
+        availableSeatClasses = busSeatClasses
+          .map((vsc) => {
+            const scId = vsc.seatClassId || vsc.seatClass?.id;
+            const globalSc = allGlobalSeatClasses.find((g) => g.id === scId || g.code === vsc.className);
+            const baseName = vsc.seatClass?.name || globalSc?.name || vsc.className;
+            return {
+              id: scId || globalSc?.id || vsc.id,
+              name: `${baseName} (${vsc.seatCapacity} Kursi)`,
+              code: globalSc?.code || vsc.className,
+              isActive: true,
+            } as SeatClass;
+          })
+          .filter((sc) => !!sc.id);
+      }
+
+      if (availableSeatClasses.length === 0) {
+        availableSeatClasses = allGlobalSeatClasses;
+      }
+      setSeatClasses(availableSeatClasses);
+
+      let initialSeatClassId = agentSeatClassId;
+      if (availableSeatClasses.length > 0 && (!initialSeatClassId || !availableSeatClasses.some((s) => s.id === initialSeatClassId))) {
+        initialSeatClassId = availableSeatClasses[0].id;
+        setAgentSeatClassId(initialSeatClassId);
+      }
+
+      if (initialSeatClassId) {
+        fetchFareRate(defaultLegId, initialSeatClassId, initialAgentId, agentTicketCount, currentSpj);
       }
     } catch {
       // silent fallback
@@ -471,10 +596,13 @@ export default function SpjFinancePage() {
     const filtered = filterAgentsByRoute(targetLeg, allAgents, filterByLeg);
     setFilteredAgents(filtered);
 
-    // Jika agen yang sedang terpilih tidak ada di list leg ini, pilih otomatis agen pertama yang cocok
+    let nextAgentId = agentId;
     if (filtered.length > 0 && !filtered.some((a) => a.id === agentId)) {
-      handleAgentOrSeatClassChange(filtered[0].id, agentSeatClassId, agentTicketCount, agentTicketPrice);
+      nextAgentId = filtered[0].id;
+      setAgentId(nextAgentId);
     }
+
+    fetchFareRate(legId, agentSeatClassId, nextAgentId, agentTicketCount);
   };
 
   const handleToggleFilterByLeg = (enabled: boolean) => {
@@ -483,9 +611,36 @@ export default function SpjFinancePage() {
     const filtered = filterAgentsByRoute(targetLeg, allAgents, enabled);
     setFilteredAgents(filtered);
 
+    let nextAgentId = agentId;
     if (filtered.length > 0 && !filtered.some((a) => a.id === agentId)) {
-      handleAgentOrSeatClassChange(filtered[0].id, agentSeatClassId, agentTicketCount, agentTicketPrice);
+      nextAgentId = filtered[0].id;
+      setAgentId(nextAgentId);
     }
+
+    fetchFareRate(agentSpjLegId, agentSeatClassId, nextAgentId, agentTicketCount);
+  };
+
+  const handleSeatClassChange = (newSeatClassId: string) => {
+    setAgentSeatClassId(newSeatClassId);
+    fetchFareRate(agentSpjLegId, newSeatClassId, agentId, agentTicketCount);
+  };
+
+  const handleAgentChange = (newAgentId: string) => {
+    setAgentId(newAgentId);
+    const currentPriceNum = Number(cleanDots(agentTicketPrice)) || 250000;
+    calculateCommissionForAgent(newAgentId, agentSeatClassId, agentTicketCount, currentPriceNum);
+  };
+
+  const handleTicketCountChange = (count: number) => {
+    setAgentTicketCount(count);
+    const currentPriceNum = Number(cleanDots(agentTicketPrice)) || 250000;
+    calculateCommissionForAgent(agentId, agentSeatClassId, count, currentPriceNum);
+  };
+
+  const handleTicketPriceChange = (priceStr: string) => {
+    setAgentTicketPrice(priceStr);
+    const cleanNum = Number(cleanDots(priceStr)) || 0;
+    calculateCommissionForAgent(agentId, agentSeatClassId, agentTicketCount, cleanNum);
   };
 
   const handleRefresh = async () => {
@@ -494,42 +649,15 @@ export default function SpjFinancePage() {
     try {
       const spjRes = await SpjService.getSpj(id);
       setSpj(spjRes);
-      await loadFinanceData(id);
+      await Promise.all([
+        loadFinanceData(id),
+        loadAgentsAndSeatClasses(spjRes),
+      ]);
       toast.success('Data keuangan SPJ berhasil diperbarui.');
     } catch {
       toast.error('Gagal menyinkronkan data keuangan.');
     } finally {
       setRefreshing(false);
-    }
-  };
-
-  const handleAgentOrSeatClassChange = async (newAgentId: string, newSeatClassId: string, count: number, price: string) => {
-    setAgentId(newAgentId);
-    setAgentSeatClassId(newSeatClassId);
-
-    const selAgent = allAgents.find((a) => a.id === newAgentId) || filteredAgents.find((a) => a.id === newAgentId);
-    if (selAgent?.settlementType) {
-      setAgentSettlementType(selAgent.settlementType);
-    }
-
-    if (!newAgentId || !price) return;
-
-    try {
-      const numPrice = Number(cleanDots(price)) || 250000;
-      const res = await AgentService.calculateCommission({
-        agentId: newAgentId,
-        seatClassId: newSeatClassId === 'ALL' ? undefined : newSeatClassId,
-        ticketPrice: numPrice,
-      });
-
-      if (res.data) {
-        const commPerTicket = res.data.calculatedCommission || 20000;
-        const totalComm = commPerTicket * (count || 1);
-        setAgentCommissionAmount(String(totalComm));
-      }
-    } catch {
-      const fallbackComm = 20000 * (count || 1);
-      setAgentCommissionAmount(String(fallbackComm));
     }
   };
 
@@ -1672,10 +1800,13 @@ export default function SpjFinancePage() {
                     size="sm"
                     disabled={isWisata || isDraft || isTripCompleted || isCancelled}
                     onClick={() => {
-                      if (filteredAgents.length > 0 && !agentId) {
-                        setAgentId(filteredAgents[0].id);
+                      let nextAgentId = agentId;
+                      if (filteredAgents.length > 0 && !nextAgentId) {
+                        nextAgentId = filteredAgents[0].id;
+                        setAgentId(nextAgentId);
                       }
                       setAgentTicketModalOpen(true);
+                      fetchFareRate(agentSpjLegId, agentSeatClassId, nextAgentId, agentTicketCount);
                     }}
                     className={`h-8 text-xs font-semibold gap-1.5 ${isWisata || isDraft || isTripCompleted || isCancelled
                         ? 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed hover:bg-muted'
@@ -2459,13 +2590,13 @@ export default function SpjFinancePage() {
       {/* DIALOG A: INPUT PENJUALAN TIKET MITRA AGENT              */}
       {/* ========================================================= */}
       <Dialog open={agentTicketModalOpen} onOpenChange={setAgentTicketModalOpen}>
-        <DialogContent className="max-w-xl bg-background border border-border/70 rounded-2xl shadow-xl p-0 overflow-hidden">
-          <DialogHeader className="p-5 pb-3 border-b border-border/50 bg-muted/20">
-            <DialogTitle className="text-base font-bold flex items-center gap-2 text-foreground">
+        <DialogContent className="max-w-4xl sm:max-w-4xl w-full max-h-[92vh] bg-background border border-border/70 rounded-2xl shadow-2xl p-0 flex flex-col overflow-hidden">
+          <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20 shrink-0">
+            <DialogTitle className="text-xl font-bold flex items-center gap-2.5 text-foreground">
               <Building2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
               Input Penjualan Tiket Mitra Agen
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-xs text-muted-foreground mt-1">
               Pencatatan manifes tiket agen terminal/loket fisik atau Online OTA dengan perhitungan komisi otomatis &amp; kepatuhan pencatatan bruto.
             </DialogDescription>
           </DialogHeader>
@@ -2476,24 +2607,26 @@ export default function SpjFinancePage() {
               setAgentTicketModalOpen(false);
               setJournalPreviewModalOpen(true);
             }}
-            className="p-5 space-y-4"
+            className="p-6 overflow-y-auto space-y-4"
           >
-            {/* Pilihan Leg Rute Perjalanan */}
+            {/* 1. Pilihan Leg Rute Perjalanan */}
             {spj.legs && spj.legs.length > 0 && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-foreground">Pilih Leg Rute Perjalanan</Label>
+                  <Label className="text-xs font-semibold text-foreground">
+                    Pilih Leg Rute Perjalanan <span className="text-destructive">*</span>
+                  </Label>
                   <span className="text-[11px] text-muted-foreground font-mono">
                     {spj.legs.length} Leg Terjadwal
                   </span>
                 </div>
                 <Select value={agentSpjLegId} onValueChange={handleLegChange}>
-                  <SelectTrigger className="h-9 text-xs font-normal">
+                  <SelectTrigger className="h-10 text-xs font-normal w-full">
                     <SelectValue placeholder="Pilih Leg Perjalanan..." />
                   </SelectTrigger>
                   <SelectContent>
-                    {spj.legs.map((leg, idx) => (
-                      <SelectItem key={leg.id} value={leg.id} className="text-xs py-1.5 font-normal">
+                    {spj.legs?.map((leg, idx) => (
+                      <SelectItem key={leg.id} value={leg.id} className="text-xs py-2 font-normal">
                         Leg #{idx + 1}: {leg.origin} ➔ {leg.destination} ({leg.passengerCount || 0} Pax)
                       </SelectItem>
                     ))}
@@ -2502,7 +2635,7 @@ export default function SpjFinancePage() {
               </div>
             )}
 
-            {/* Pilihan Mitra Agen & Filter Toggle */}
+            {/* 2. Pilihan Mitra Agen & Filter Toggle */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold text-foreground">
@@ -2512,7 +2645,7 @@ export default function SpjFinancePage() {
                   <button
                     type="button"
                     onClick={() => handleToggleFilterByLeg(true)}
-                    className={`text-[10px] px-2.5 py-0.5 rounded-full font-medium transition-colors ${filterByLeg
+                    className={`text-[11px] px-3 py-1 rounded-full font-medium transition-colors ${filterByLeg
                       ? 'bg-emerald-600 text-white font-bold shadow-2xs'
                       : 'bg-muted text-muted-foreground hover:text-foreground'
                       }`}
@@ -2522,7 +2655,7 @@ export default function SpjFinancePage() {
                   <button
                     type="button"
                     onClick={() => handleToggleFilterByLeg(false)}
-                    className={`text-[10px] px-2.5 py-0.5 rounded-full font-medium transition-colors ${!filterByLeg
+                    className={`text-[11px] px-3 py-1 rounded-full font-medium transition-colors ${!filterByLeg
                       ? 'bg-indigo-600 text-white font-bold shadow-2xs'
                       : 'bg-muted text-muted-foreground hover:text-foreground'
                       }`}
@@ -2534,18 +2667,16 @@ export default function SpjFinancePage() {
 
               <Select
                 value={agentId}
-                onValueChange={(val) =>
-                  handleAgentOrSeatClassChange(val, agentSeatClassId, agentTicketCount, agentTicketPrice)
-                }
+                onValueChange={handleAgentChange}
               >
-                <SelectTrigger className="h-9 text-xs font-normal">
+                <SelectTrigger className="h-10 text-xs font-normal w-full">
                   <SelectValue placeholder="Pilih Mitra Agen..." />
                 </SelectTrigger>
                 <SelectContent className="max-h-60">
                   {filteredAgents.map((ag) => (
-                    <SelectItem key={ag.id} value={ag.id} className="text-xs py-1.5 font-normal">
+                    <SelectItem key={ag.id} value={ag.id} className="text-xs py-2 font-normal">
                       <span>{ag.name}</span>{' '}
-                      <span className="text-[10px] text-muted-foreground font-mono">
+                      <span className="text-[11px] text-muted-foreground font-mono">
                         ({ag.city} • {ag.agentType === 'ONLINE_OTA' ? 'OTA' : 'Loket'})
                       </span>
                     </SelectItem>
@@ -2554,7 +2685,7 @@ export default function SpjFinancePage() {
               </Select>
 
               {/* Info Rute yang Aktif */}
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground pt-0.5">
                 {filterByLeg ? (
                   <span>
                     ✨ Menampilkan agen untuk rute{' '}
@@ -2570,162 +2701,195 @@ export default function SpjFinancePage() {
               </p>
             </div>
 
-            {/* Baris Kelas Kursi & Jumlah Tiket */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">Kelas Kursi Armada Bus</Label>
-                <Select
-                  value={agentSeatClassId}
-                  onValueChange={(val) =>
-                    handleAgentOrSeatClassChange(agentId, val, agentTicketCount, agentTicketPrice)
-                  }
-                >
-                  <SelectTrigger className="h-9 text-xs font-normal">
-                    <SelectValue placeholder="Pilih Kelas Kursi" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {seatClasses.map((sc) => (
-                      <SelectItem key={sc.id} value={sc.id} className="text-xs py-1.5 font-normal">
-                        {sc.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
+            {/* 3. Kelas Kursi Bus */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold text-foreground">
-                  Jumlah Lembar Tiket (Pax) <span className="text-destructive">*</span>
+                  Kelas Kursi Armada Bus <span className="text-destructive">*</span>
                 </Label>
+                {spj.vehicle?.code && (
+                  <span className="text-[11px] font-mono text-muted-foreground">
+                    Armada Bus {spj.vehicle.code} ({spj.vehicle.plateNumber})
+                  </span>
+                )}
+              </div>
+              <Select
+                value={agentSeatClassId}
+                onValueChange={handleSeatClassChange}
+              >
+                <SelectTrigger className="h-10 text-xs font-normal w-full">
+                  <SelectValue placeholder="Pilih Kelas Kursi" />
+                </SelectTrigger>
+                <SelectContent>
+                  {seatClasses.map((sc) => (
+                    <SelectItem key={sc.id} value={sc.id} className="text-xs py-2 font-normal">
+                      {sc.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 4. Jumlah Lembar Tiket (Pax) */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground">
+                Jumlah Lembar Tiket (Pax) <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                type="number"
+                min="1"
+                value={agentTicketCount}
+                onChange={(e) => {
+                  const c = Number(e.target.value) || 1;
+                  handleTicketCountChange(c);
+                }}
+                className="h-10 text-xs font-mono font-bold w-full"
+                required
+              />
+            </div>
+
+            {/* 5. Harga Satuan Tiket (Rp) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold text-foreground">
+                  Harga Satuan Tiket (Rp) <span className="text-destructive">*</span>
+                </Label>
+                {fareMatrixInfo ? (
+                  <Badge variant="outline" className="text-[10px] font-mono font-medium text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/30 px-2 py-0.5 h-5">
+                    ✨ Matriks Tarif: {fareMatrixInfo.seasonName}
+                  </Badge>
+                ) : isFareLoading ? (
+                  <span className="text-[10px] text-muted-foreground animate-pulse">Menghitung tarif rute...</span>
+                ) : null}
+              </div>
+              <div className="relative">
+                <span className="absolute left-3.5 top-3 text-xs font-semibold text-muted-foreground select-none">Rp</span>
                 <Input
-                  type="number"
-                  min="1"
-                  value={agentTicketCount}
+                  type="text"
+                  inputMode="numeric"
+                  value={formatNumberWithDots(agentTicketPrice)}
                   onChange={(e) => {
-                    const c = Number(e.target.value) || 1;
-                    setAgentTicketCount(c);
-                    handleAgentOrSeatClassChange(agentId, agentSeatClassId, c, agentTicketPrice);
+                    const clean = cleanDots(e.target.value);
+                    handleTicketPriceChange(clean);
                   }}
-                  className="h-9 text-xs font-mono font-bold"
+                  className="pl-10 h-10 text-xs font-mono font-semibold w-full"
                   required
                 />
               </div>
             </div>
 
-            {/* Baris Harga Satuan & Total Bruto */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">Harga Satuan Tiket (Rp)</Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-xs font-semibold text-muted-foreground select-none">Rp</span>
-                  <Input
-                    type="text"
-                    inputMode="numeric"
-                    value={formatNumberWithDots(agentTicketPrice)}
-                    onChange={(e) => {
-                      const clean = cleanDots(e.target.value);
-                      setAgentTicketPrice(clean);
-                      handleAgentOrSeatClassChange(agentId, agentSeatClassId, agentTicketCount, clean);
-                    }}
-                    className="pl-9 h-9 text-xs font-mono font-semibold"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">Total Penjualan Kotor (Bruto)</Label>
-                <div className="h-9 px-3 flex items-center bg-muted/40 border border-border/60 rounded-md font-mono text-xs font-bold text-foreground">
-                  {formatRupiah(calculatedGrossTicketTotal)}
-                </div>
+            {/* 6. Total Penjualan Kotor (Bruto) */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground">
+                Total Penjualan Kotor (Bruto)
+              </Label>
+              <div className="h-10 px-3.5 flex items-center justify-between bg-muted/40 border border-border/70 rounded-md font-mono text-sm font-bold text-foreground w-full">
+                <span>{formatRupiah(calculatedGrossTicketTotal)}</span>
+                <span className="text-[11px] font-normal text-muted-foreground font-sans">
+                  ({agentTicketCount} Pax x {formatRupiah(cleanDots(agentTicketPrice))})
+                </span>
               </div>
             </div>
 
-            {/* Komisi Agen & Metode Setoran */}
-            <div className="p-3.5 bg-muted/25 border border-border/60 rounded-xl space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                    <span>Total Hak Komisi Agen</span>
-                    <span className="text-[10px] text-muted-foreground font-normal">(Auto-Rule)</span>
-                  </Label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-2.5 text-xs font-semibold text-muted-foreground select-none">Rp</span>
-                    <Input
-                      type="text"
-                      inputMode="numeric"
-                      value={formatNumberWithDots(agentCommissionAmount)}
-                      onChange={(e) => setAgentCommissionAmount(cleanDots(e.target.value))}
-                      className="pl-9 h-9 text-xs font-mono font-bold text-amber-600 dark:text-amber-400"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-foreground">Metode Penyerahan Setoran</Label>
-                  <Select
-                    value={agentSettlementType}
-                    onValueChange={(val: any) => setAgentSettlementType(val)}
-                  >
-                    <SelectTrigger className="h-9 text-xs font-normal">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="CASH_TO_CREW" className="text-xs py-1.5 font-normal">Dititipkan Tunai ke Kru Bus</SelectItem>
-                      <SelectItem value="BANK_TRANSFER" className="text-xs py-1.5 font-normal">Transfer ke Rekening Bank Perusahaan</SelectItem>
-                      <SelectItem value="CASH_TO_OFFICE" className="text-xs py-1.5 font-normal">Disetor Langsung ke Kasir Kantor</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+            {/* 7. Total Hak Komisi Agen */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold text-foreground">
+                  Total Hak Komisi Agen
+                </Label>
+                <span className="text-[11px] text-muted-foreground font-normal">(Auto-Rule Komisi Master Agen)</span>
               </div>
-
-              {agentSettlementType === 'BANK_TRANSFER' && (
-                <div className="space-y-1.5 pt-1">
-                  <Label className="text-xs font-semibold text-foreground">Rekening Bank Tujuan Perusahaan</Label>
-                  <Select value={agentBankAccId} onValueChange={setAgentBankAccId}>
-                    <SelectTrigger className="h-9 text-xs font-normal">
-                      <SelectValue placeholder="Pilih Rekening Bank Penerima..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {bankAccounts.map((b) => (
-                        <SelectItem key={b.id} value={b.id} className="text-xs py-1.5 font-normal">
-                          {b.bankName} - {b.accountNumber} ({b.accountName})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </div>
-
-            {/* Referensi Manifes & Catatan */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">Nomor Resi / Manifes Loket</Label>
+              <div className="relative">
+                <span className="absolute left-3.5 top-3 text-xs font-semibold text-muted-foreground select-none">Rp</span>
                 <Input
-                  value={agentManifestRef}
-                  onChange={(e) => setAgentManifestRef(e.target.value)}
-                  placeholder="Misal: MNF-LBB-08"
-                  className="h-9 text-xs font-mono"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">Catatan Tambahan</Label>
-                <Input
-                  value={agentNotes}
-                  onChange={(e) => setAgentNotes(e.target.value)}
-                  placeholder="Keterangan tiket..."
-                  className="h-9 text-xs"
+                  type="text"
+                  inputMode="numeric"
+                  value={formatNumberWithDots(agentCommissionAmount)}
+                  onChange={(e) => setAgentCommissionAmount(cleanDots(e.target.value))}
+                  className="pl-10 h-10 text-xs font-mono font-bold text-amber-600 dark:text-amber-400 w-full"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-border/50">
+            {/* 8. Metode Penyerahan Setoran */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground">
+                Metode Penyerahan Setoran <span className="text-destructive">*</span>
+              </Label>
+              <Select
+                value={agentSettlementType}
+                onValueChange={(val: any) => setAgentSettlementType(val)}
+              >
+                <SelectTrigger className="h-10 text-xs font-normal w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CASH_TO_CREW" className="text-xs py-2 font-normal">
+                    💵 Dititipkan Tunai ke Kru Bus (Disetor supir saat tiba di pool)
+                  </SelectItem>
+                  <SelectItem value="BANK_TRANSFER" className="text-xs py-2 font-normal">
+                    🏦 Transfer ke Rekening Bank Perusahaan (Otomatis lunas di bank)
+                  </SelectItem>
+                  <SelectItem value="CASH_TO_OFFICE" className="text-xs py-2 font-normal">
+                    🏢 Disetor Langsung ke Kasir Kantor / Pool oleh Agen
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 9. Rekening Bank Tujuan Perusahaan (Hanya jika BANK_TRANSFER) */}
+            {agentSettlementType === 'BANK_TRANSFER' && (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground">
+                  Rekening Bank Tujuan Perusahaan <span className="text-destructive">*</span>
+                </Label>
+                <Select value={agentBankAccId} onValueChange={setAgentBankAccId}>
+                  <SelectTrigger className="h-10 text-xs font-normal w-full">
+                    <SelectValue placeholder="Pilih Rekening Bank Penerima..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {bankAccounts.map((b) => (
+                      <SelectItem key={b.id} value={b.id} className="text-xs py-2 font-normal">
+                        {b.bankName} - {b.accountNumber} ({b.accountName})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {/* 10. Nomor Resi / Manifes Loket */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground">
+                Nomor Resi / Manifes Loket
+              </Label>
+              <Input
+                value={agentManifestRef}
+                onChange={(e) => setAgentManifestRef(e.target.value)}
+                placeholder="Misal: MNF-LBB-08"
+                className="h-10 text-xs font-mono w-full"
+              />
+            </div>
+
+            {/* 11. Catatan Tambahan */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground">
+                Catatan Tambahan
+              </Label>
+              <Input
+                value={agentNotes}
+                onChange={(e) => setAgentNotes(e.target.value)}
+                placeholder="Keterangan tiket, nama penumpang penting, dll..."
+                className="h-10 text-xs w-full"
+              />
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex justify-end gap-3 pt-4 border-t border-border/50 sticky bottom-0 bg-background/95 backdrop-blur-sm pb-1">
               <Button type="button" variant="outline" size="sm" onClick={() => setAgentTicketModalOpen(false)}>
                 Batal
               </Button>
-              <Button type="submit" size="sm" className="font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs">
+              <Button type="submit" size="sm" className="font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs px-5 h-9">
                 Tinjau &amp; Simpan Jurnal
               </Button>
             </div>
@@ -2737,22 +2901,22 @@ export default function SpjFinancePage() {
       {/* DIALOG B: PREVIEW JURNAL AKUNTANSI OTOMATIS (CONFIRMATION) */}
       {/* ========================================================= */}
       <Dialog open={journalPreviewModalOpen} onOpenChange={setJournalPreviewModalOpen}>
-        <DialogContent className="max-w-2xl bg-background border border-border/70 rounded-2xl shadow-2xl p-0 overflow-hidden">
-          <DialogHeader className="p-5 pb-3 border-b border-border/50 bg-muted/20">
+        <DialogContent className="max-w-4xl sm:max-w-4xl w-full max-h-[92vh] bg-background border border-border/70 rounded-2xl shadow-2xl p-0 flex flex-col overflow-hidden">
+          <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20 shrink-0">
             <div className="flex items-center gap-2 text-primary font-bold">
               <FileText className="w-5 h-5 text-indigo-600" />
-              <DialogTitle className="text-base font-bold text-foreground">
+              <DialogTitle className="text-xl font-bold text-foreground">
                 Konfirmasi Penjualan &amp; Preview Jurnal Akuntansi
               </DialogTitle>
             </div>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-xs text-muted-foreground mt-1">
               Verifikasi angka dan simulasi mutasi jurnal otomatis sebelum data disimpan permanen ke buku besar SPJ.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="p-5 space-y-4">
+          <div className="p-6 overflow-y-auto space-y-4">
             {/* Rangkuman Transaksi */}
-            <div className="p-3.5 bg-muted/30 border border-border/60 rounded-xl space-y-1 text-xs">
+            <div className="p-4 bg-muted/30 border border-border/60 rounded-xl space-y-1.5 text-xs">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Mitra Agen:</span>
                 <span className="font-bold text-foreground">{selectedAgentObj?.name || 'Mitra Agen'}</span>
@@ -2864,7 +3028,7 @@ export default function SpjFinancePage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-border/50">
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-border/50">
               <Button
                 type="button"
                 variant="outline"
@@ -2880,7 +3044,7 @@ export default function SpjFinancePage() {
                 type="button"
                 size="sm"
                 onClick={handleExecuteSaveAgentTicket}
-                className="font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs gap-1.5"
+                className="font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs gap-1.5 px-4"
               >
                 <CheckCircle2 className="w-4 h-4" /> Konfirmasi &amp; Simpan Transaksi
               </Button>
