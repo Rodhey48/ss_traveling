@@ -1,0 +1,232 @@
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import type { SpjLeg, SpjMealRecord } from '@/types';
+import { CheckCircle2, Info, Trash2, UtensilsCrossed } from 'lucide-react';
+import { formatRupiah } from '../../utils';
+
+interface SectionMealServicesProps {
+  legs?: SpjLeg[];
+  spjMealRecords: SpjMealRecord[];
+  totalMealCoupons: number;
+  totalManifestPax: number;
+  totalEstimatedMealCost: number;
+  isWisata: boolean;
+  isTripInProgress: boolean;
+  onManageSettlements: () => void;
+  onOpenMealCoupon: (leg: SpjLeg) => void;
+  onDeleteMealRecord: (id: string) => void;
+}
+
+export default function SectionMealServices({
+  legs,
+  spjMealRecords,
+  totalMealCoupons,
+  totalManifestPax,
+  totalEstimatedMealCost,
+  isWisata,
+  isTripInProgress,
+  onManageSettlements,
+  onOpenMealCoupon,
+  onDeleteMealRecord,
+}: SectionMealServicesProps) {
+  return (
+    <div className="space-y-4 pt-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+              <span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                <UtensilsCrossed className="w-4 h-4" />
+              </span>
+              4. Tagihan Servis Makan Restoran Mitra
+            </h3>
+            <div className="flex items-center gap-1.5">
+              <Badge variant="outline" className="font-mono text-[11px] bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-bold">
+                🍽️ Kupon Ditukar: {totalMealCoupons} Pax
+              </Badge>
+              <Badge variant="outline" className="font-mono text-[11px] text-muted-foreground">
+                Manifes: {totalManifestPax} Pax
+              </Badge>
+              <Badge variant="outline" className="font-mono text-[11px] bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 font-semibold">
+                Beban 51102: {formatRupiah(totalEstimatedMealCost)}
+              </Badge>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Rekapitulasi penukaran kupon makan penumpang riil per leg dan status pembayaran transfer gelondongan kantor ke pemilik restoran.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isWisata}
+            onClick={onManageSettlements}
+            className={`h-8 text-xs font-semibold gap-1.5 ${isWisata
+              ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
+              : 'border-amber-500/60 text-amber-700 dark:text-amber-300 bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-100'
+              }`}
+            title={isWisata ? 'Khusus Layanan AKAP (Layanan Wisata tidak menggunakan kupon restoran mitra)' : undefined}
+          >
+            <UtensilsCrossed className="w-3.5 h-3.5" /> Kelola Pembayaran Restoran ➔
+          </Button>
+        </div>
+      </div>
+
+      {/* Info Restoran Mitra Callout */}
+      <div className="p-3.5 bg-slate-50 dark:bg-zinc-900/40 border border-slate-200/80 dark:border-white/10 rounded-xl flex items-start gap-3">
+        <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+        <div className="text-xs text-muted-foreground leading-relaxed">
+          <strong className="text-foreground font-semibold">
+            {isWisata
+              ? 'Catatan Layanan Pariwisata (Non-Kupon Restoran):'
+              : 'Standar Pelayanan Tiket Termasuk Makan (Beban 51102 vs Utang 21101):'}
+          </strong>{' '}
+          {isWisata
+            ? 'Pada layanan sewa bus pariwisata (Wisata/Charter), konsumsi penumpang dan rombongan dikelola mandiri oleh panitia/klien penyewa. Fitur kupon makan restoran mitra (@ Rp 25.000) dinonaktifkan khusus untuk armada pariwisata.'
+            : 'Tiket resmi penumpang bus SS Travelink sudah termasuk 1x makan prasmanan di Rumah Makan Mitra (misal: Subang / Cipali / Gringsing). Tagihan diakumulasi dan ditransfer langsung oleh kantor pusat secara gelondongan tanpa memotong Uang Jalan (UJ) supir.'}
+        </div>
+      </div>
+
+      {/* Tabel Legs & Penukaran Kupon Makan Penumpang */}
+      <div className="border border-slate-200/80 dark:border-white/10 rounded-xl overflow-hidden bg-background">
+        <Table>
+          <TableHeader className="bg-slate-50 dark:bg-zinc-900/60">
+            <TableRow>
+              <TableHead className="text-xs font-semibold">Leg</TableHead>
+              <TableHead className="text-xs font-semibold">Rute Perjalanan</TableHead>
+              <TableHead className="text-xs font-semibold">Restoran Mitra Singgah</TableHead>
+              <TableHead className="text-xs font-semibold text-center">Manifes Penumpang</TableHead>
+              <TableHead className="text-xs font-semibold text-center">Kupon Ditukarkan</TableHead>
+              <TableHead className="text-xs font-semibold text-center">Selisih Kupon</TableHead>
+              <TableHead className="text-xs font-semibold text-right">Tagihan (51102)</TableHead>
+              <TableHead className="text-xs font-semibold text-center">Status Pembayaran</TableHead>
+              <TableHead className="text-xs font-semibold text-right">Aksi</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {!legs || legs.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={9} className="text-center py-6 text-xs text-muted-foreground">
+                  Belum ada data leg perjalanan untuk SPJ ini.
+                </TableCell>
+              </TableRow>
+            ) : (
+              legs.map((leg, idx) => {
+                const mealRec = spjMealRecords.find((r) => r.spjLegId === leg.id);
+                const manifest = leg.passengerCount || 0;
+                const mealCount = mealRec ? mealRec.actualPax : leg.mealPaxCount !== undefined ? leg.mealPaxCount : manifest;
+                const diff = mealCount - manifest;
+                const rate = mealRec ? mealRec.ratePerPax : 25000;
+                const subtotal = mealRec ? mealRec.totalAmount : mealCount * rate;
+
+                return (
+                  <TableRow key={leg.id} className="hover:bg-muted/20">
+                    <TableCell className="text-xs font-bold font-mono">Leg #{idx + 1}</TableCell>
+                    <TableCell className="text-xs font-medium">
+                      {leg.origin} ➔ {leg.destination}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {mealRec?.restaurant ? (
+                        <div>
+                          <div className="font-semibold text-foreground">
+                            🍽️ {mealRec.restaurant.name}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {mealRec.restaurant.city}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground italic">Belum dipilih</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-xs text-center font-mono font-semibold">
+                      {manifest} Pax
+                    </TableCell>
+                    <TableCell className="text-xs text-center font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      {mealCount} Kupon
+                    </TableCell>
+                    <TableCell className="text-xs text-center font-mono">
+                      {diff === 0 ? (
+                        <span className="text-muted-foreground">-</span>
+                      ) : diff < 0 ? (
+                        <span className="text-amber-600 font-bold">{diff} Pax</span>
+                      ) : (
+                        <span className="text-emerald-600 font-bold">+{diff} Pax</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-xs font-mono font-bold text-right text-foreground">
+                      {formatRupiah(subtotal)}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      {mealRec ? (
+                        mealRec.status === 'PAID' ? (
+                          <Badge variant="default" className="text-[10px] bg-emerald-600 font-semibold gap-1">
+                            <CheckCircle2 className="w-3 h-3" /> Lunas pada Batch #{mealRec.settlementBatch?.batchNo || 'BATCH'}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[10px] border-amber-400 text-amber-700 dark:text-amber-300 bg-amber-50/50">
+                            🟡 Menunggu Transfer Kantor
+                          </Badge>
+                        )
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                          Belum Dicatat
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right space-x-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isWisata || !isTripInProgress}
+                        onClick={() => onOpenMealCoupon(leg)}
+                        className={`h-7 text-[11px] font-medium gap-1 ${isWisata || !isTripInProgress
+                          ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
+                          : 'border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                          }`}
+                        title={
+                          isWisata
+                            ? 'Khusus Layanan AKAP (Konsumsi wisata dikelola panitia rombongan)'
+                            : !isTripInProgress
+                              ? 'Kupon servis makan restoran mitra hanya dapat dicatat saat bus sedang dalam perjalanan (IN_PROGRESS)'
+                              : 'Catat kupon servis makan penumpang di restoran mitra'
+                        }
+                      >
+                        ✏️ {mealRec ? 'Edit Kupon' : 'Catat Kupon'}
+                      </Button>
+                      {mealRec && mealRec.status !== 'PAID' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={isWisata}
+                          onClick={() => onDeleteMealRecord(mealRec.id)}
+                          className={`h-7 w-7 p-0 ${isWisata
+                            ? 'text-muted-foreground opacity-40 cursor-not-allowed'
+                            : 'text-muted-foreground hover:text-destructive hover:bg-destructive/10'
+                            }`}
+                          title={isWisata ? 'Khusus Layanan AKAP' : 'Hapus Kupon Makan'}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}

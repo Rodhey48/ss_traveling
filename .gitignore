@@ -23,6 +23,7 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+.codebase-memory/
 
 # Project specific
 /ss-travel-auth-service/node_modules/

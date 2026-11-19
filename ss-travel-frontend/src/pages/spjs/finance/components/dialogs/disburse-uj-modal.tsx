@@ -1,0 +1,237 @@
+import ConfirmDialog from '@/components/shared/confirm-dialog';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { SpjFinanceService } from '@/services/spj-finance.service';
+import type { BankAccount, CashAccount, SpjPaymentMethod } from '@/types';
+import { CheckCircle2, Info, PlusCircle } from 'lucide-react';
+import React, { useState } from 'react';
+import { toast } from 'sonner';
+import { cleanDots, formatNumberWithDots } from '../../utils';
+
+interface DisburseUjModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  spjId?: string;
+  spjNo?: string;
+  cashAccounts: CashAccount[];
+  bankAccounts: BankAccount[];
+  onSuccess: () => void;
+}
+
+export default function DisburseUjModal({
+  open,
+  onOpenChange,
+  spjId,
+  spjNo,
+  cashAccounts,
+  bankAccounts,
+  onSuccess,
+}: DisburseUjModalProps) {
+  const [amount, setAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<SpjPaymentMethod>('CASH');
+  const [cashAccountId, setCashAccountId] = useState('');
+  const [bankAccountId, setBankAccountId] = useState('');
+  const [receiptRef, setReceiptRef] = useState('');
+  const [notes, setNotes] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!spjId) return;
+    const cleanAmount = cleanDots(amount);
+    if (!cleanAmount || Number(cleanAmount) <= 0) {
+      toast.error('Masukkan nominal pencairan UJ yang valid.');
+      return;
+    }
+    if (paymentMethod === 'CASH' && !cashAccountId) {
+      toast.error('Pilih akun kas sumber pencairan.');
+      return;
+    }
+    if (paymentMethod === 'BANK_TRANSFER' && !bankAccountId) {
+      toast.error('Pilih rekening bank sumber pencairan.');
+      return;
+    }
+    setConfirmOpen(true);
+  };
+
+  const executeDisburse = async () => {
+    if (!spjId) return;
+    setLoading(true);
+    try {
+      await SpjFinanceService.disburseUj(spjId, {
+        amount: cleanDots(amount),
+        paymentMethod,
+        cashAccountId: paymentMethod === 'CASH' ? cashAccountId : undefined,
+        bankAccountId: paymentMethod === 'BANK_TRANSFER' ? bankAccountId : undefined,
+        receiptRef,
+        notes,
+      });
+      toast.success('Pencairan dana UJ berhasil dicatat & jurnal GL telah terposting!');
+      setConfirmOpen(false);
+      onOpenChange(false);
+      setAmount('');
+      setReceiptRef('');
+      setNotes('');
+      onSuccess();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Gagal mencairkan UJ.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-md bg-background border border-border/70 rounded-xl shadow-lg">
+          <DialogHeader className="pb-2 border-b border-border/50">
+            <DialogTitle className="text-base font-semibold flex items-center gap-2 text-foreground">
+              <PlusCircle className="w-4 h-4 text-primary" /> Pencairan Dana Uang Jalan (UJ)
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Mencatat pengeluaran uang tunai pool atau transfer bank untuk modal perjalanan supir.
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Informational Banner */}
+          <div className="p-3 mx-1 mt-1 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/60 dark:bg-blue-950/20 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5 leading-relaxed">
+              <span className="font-bold">Informasi Finansial &amp; Akuntansi:</span>
+              <p className="text-[11px] text-blue-800 dark:text-blue-300">
+                Pencairan dana UJ ini akan <strong>langsung memotong saldo kas/bank</strong> sumber dan membukukan mutasi Debit ke akun <strong>13101 (Uang Jalan Kru)</strong> di Buku Besar GL.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-3.5 pt-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-foreground">Nominal Pencairan</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-2.5 text-xs font-semibold text-muted-foreground select-none">Rp</span>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  value={amount}
+                  onChange={(e) => setAmount(formatNumberWithDots(e.target.value))}
+                  placeholder="0"
+                  className="pl-9 h-9 text-xs font-mono font-semibold"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-foreground">Metode Pembayaran</Label>
+              <Select value={paymentMethod} onValueChange={(val: any) => setPaymentMethod(val)}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CASH">Kas Tunai Pool (Kasir)</SelectItem>
+                  <SelectItem value="BANK_TRANSFER">Transfer Rekening Bank</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {paymentMethod === 'CASH' ? (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-foreground">Akun Kas Sumber</Label>
+                <Select value={cashAccountId} onValueChange={setCashAccountId}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Pilih Akun Kas" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {cashAccounts.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name} ({c.code})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-foreground">Rekening Bank Sumber</Label>
+                <Select value={bankAccountId} onValueChange={setBankAccountId}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Pilih Rekening Bank" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {bankAccounts.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.bankName} - {b.accountNumber} ({b.accountName})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-foreground">Nomor Bukti Kas Keluar (BKK) / Ref</Label>
+              <Input
+                value={receiptRef}
+                onChange={(e) => setReceiptRef(e.target.value)}
+                placeholder="Misal: BKK/2611/0001"
+                className="h-9 text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-foreground">Catatan</Label>
+              <Textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Catatan pencairan UJ..."
+                className="text-xs resize-none h-16"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-border/50">
+              <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+                Batal
+              </Button>
+              <Button type="submit" size="sm" className="font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5" /> Lanjut Konfirmasi Pencairan
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* ConfirmDialog for UJ Disbursement */}
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Konfirmasi Pencairan Uang Jalan (UJ)"
+        description={`Anda akan mencairkan modal UJ sebesar Rp ${amount} untuk ${spjNo || 'SPJ'} melalui ${paymentMethod === 'BANK_TRANSFER'
+            ? 'Transfer ' + (bankAccounts.find((b) => b.id === bankAccountId)?.bankName || 'Bank') + ' No. Rek ' + (bankAccounts.find((b) => b.id === bankAccountId)?.accountNumber || '') + ' (' + (bankAccounts.find((b) => b.id === bankAccountId)?.accountName || '') + ')'
+            : 'Kas Tunai ' + (cashAccounts.find((c) => c.id === cashAccountId)?.name || 'Pool')
+          }. Tindakan ini akan LANGSUNG MEMOTONG saldo kas/bank terkait dan membukukan mutasi Debit ke akun 13101 (Uang Jalan Kru) di Buku Besar GL.`}
+        variant="primary"
+        confirmText="Ya, Cairkan & Posting Jurnal"
+        cancelText="Periksa Kembali"
+        isLoading={loading}
+        onConfirm={executeDisburse}
+      />
+    </>
+  );
+}

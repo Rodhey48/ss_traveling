@@ -2,6 +2,34 @@
 
 ## Phase 3: Core Implementation (In Progress)
 
+### 2026-11-19: Refactoring Modular & Dekomposisi Komponen Halaman SPJ Finance (`/spjs/:id/finance`) Completed
+- **Dekomposisi Menyeluruh File Raksasa (`index.tsx` 3.400+ Baris $\to$ ~700 Baris)**:
+  - Berhasil memecah arsitektur monolitik halaman keuangan SPJ menjadi komponen-komponen terisolasi berukuran kecil, fokus, dan mudah di-maintain (*Single Responsibility Principle*).
+- **Ekstraksi 11 Modal Dialog Mandiri (`components/dialogs/`)**:
+  - `additional-uj-modal.tsx`: Modal pengajuan dan persetujuan tambahan UJ di jalan.
+  - `agent-ticket-modal.tsx`: Modal input manifes penjualan tiket mitra agen lengkap dengan filter rute/leg dinamis, snapshot tarif matriks, kalkulasi komisi otomatis, dan dialog konfirmasi/simulasi mutasi jurnal akuntansi.
+  - `disburse-uj-modal.tsx`: Modal pencairan dana UJ bertahap kasir pool.
+  - `early-payout-modal.tsx`: Modal pencairan kompensasi di muka via bank (Early Payout Skenario 2).
+  - `expense-form-modal.tsx`: Modal pencatatan nota pengeluaran fisik operasional (BBM solar, tol, retribusi, dll.).
+  - `full-seat-modal.tsx`: Modal klaim bonus full-seat kru (okupansi 100%).
+  - `meal-coupon-modal.tsx`: Modal penukaran kupon makan penumpang di restoran mitra per leg perjalanan.
+  - `perpal-modal.tsx`: Modal pencatatan uang perpal kru menginap di terminal luar kota.
+  - `return-uj-modal.tsx`: Modal pengembalian fisik sisa saldo UJ ke kasir garasi.
+  - `revenue-form-modal.tsx`: Modal deklarasi penerimaan kas langsung, kargo paket, dan pelunasan charter wisata.
+  - `rollover-uj-modal.tsx`: Modal estafet rollover saldo UJ penggantian armada di jalan (Skenario 3).
+- **Ekstraksi 8 Sub-Komponen Tampilan Utama (`components/sections/`)**:
+  - `finance-header-banners.tsx`: Navigasi breadcrumb, judul halaman, badge status operasional & finansial, serta 3 status banner edukatif (ISSUED, COMPLETED, SoD mode).
+  - `kpi-summary-cards.tsx`: 5 kartu metrik eksekutif (Glassmorphism layout).
+  - `section-uj.tsx`: Bagian 1 Amplop Uang Jalan (UJ), pencairan bertahap kasir, pengembalian sisa, dan estafet rollover.
+  - `section-expenses.tsx`: Bagian 2 Pengeluaran operasional SPJ (nota BBM solar, tol, dll.).
+  - `section-revenues.tsx`: Bagian 3 Deklarasi penerimaan kas & tiket mitra agen loket/OTA.
+  - `section-meal-services.tsx`: Bagian 4 Tagihan servis makan restoran mitra per leg rute.
+  - `section-coordination-fees.tsx`: Bagian 5 Beban koordinasi lapangan & pengurus jalur (Akun 52105).
+  - `section-crew-compensations.tsx`: Bagian 6 Hak kompensasi kru, uang perpal, bonus okupansi, dan early payout.
+- **Verifikasi Kualitas Penuh**:
+  - Frontend Vite React `tsc -b && vite build` lulus 100% tanpa error TypeScript maupun bundler.
+  - Backend NestJS `nest build` lulus 100%.
+
 ### 2026-11-19: Integrasi Kelas Kursi Armada & Matriks Tarif Tiket SPJ Dinamis Completed
 - **Backend: Eager Loading Konfigurasi Kursi Armada Bus pada SPJ (`findOne`)**:
   - Memperbarui `SpjService.findOne` di `ss-travel-backend/src/trips/services/spj.service.ts` dengan menyertakan relasi bersarang `'vehicle.seatClasses'` dan `'vehicle.seatClasses.seatClass'`.
