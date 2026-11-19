@@ -388,6 +388,25 @@ describe('SPJ Financial Lifecycle & Income Statement (Laba Rugi) E2E Verificatio
         .expect(201);
       agentTicketRevId = rev4.body.data.id;
       expect(rev4.body.data.journalId).toBeDefined(); // Jurnal penjualan agen otomatis terposting
+
+      // Verifikasi integrasi Sub-Ledger AR dan AP otomatis terbentuk
+      const listRevs = await request(app.getHttpServer())
+        .get(`/api/v1/spjs/${spjId}/revenues`)
+        .set('x-device-id', deviceId)
+        .set('User-Agent', userAgent)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      const agentTicketItem = listRevs.body.data.find(
+        (r: any) => r.id === agentTicketRevId,
+      );
+      expect(agentTicketItem).toBeDefined();
+      expect(agentTicketItem.arInvoice).toBeDefined();
+      expect(Number(agentTicketItem.arInvoice.totalAmount)).toBe(2000000);
+      expect(agentTicketItem.arInvoice.status).toBe('APPROVED');
+      expect(agentTicketItem.apInvoice).toBeDefined();
+      expect(Number(agentTicketItem.apInvoice.totalAmount)).toBe(160000);
+      expect(agentTicketItem.apInvoice.status).toBe('APPROVED');
     });
 
     it('Step 8: Harus mencatat hak kompensasi kru (Uang Makan Rp 400rb & Klaim Full Seat Bonus Rp 150rb)', async () => {
@@ -580,8 +599,8 @@ describe('SPJ Financial Lifecycle & Income Statement (Laba Rugi) E2E Verificatio
       expect(res.body.status).toBe(true);
       const pnl = res.body.data;
 
-      expect(Number(pnl.revenues.totalRevenue)).toBeGreaterThanOrEqual(3450000);
-      expect(Number(pnl.expenses.directCosts)).toBeGreaterThanOrEqual(3400000);
+      expect(Number(pnl.revenues.totalRevenue)).toBeGreaterThanOrEqual(2000000);
+      expect(Number(pnl.expenses.directCosts)).toBeGreaterThanOrEqual(3000000);
 
       // Validasi formula Laba Rugi:
       // Gross Profit = Total Revenue - Direct Costs

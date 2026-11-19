@@ -100,6 +100,11 @@ export class CreateArInvoiceDto {
   @IsOptional()
   sourceId?: string;
 
+  @ApiPropertyOptional({ example: 'BANK_TRANSFER' })
+  @IsString()
+  @IsOptional()
+  settlementType?: string;
+
   @ApiPropertyOptional({ example: false })
   @IsBoolean()
   @IsOptional()
@@ -163,6 +168,11 @@ export class ArInvoiceQueryDto {
   @IsEnum(ArInvoiceStatus)
   @IsOptional()
   status?: ArInvoiceStatus;
+
+  @ApiPropertyOptional({ example: 'BANK_TRANSFER' })
+  @IsString()
+  @IsOptional()
+  settlementType?: string;
 
   @ApiPropertyOptional({ example: false })
   @IsBoolean()

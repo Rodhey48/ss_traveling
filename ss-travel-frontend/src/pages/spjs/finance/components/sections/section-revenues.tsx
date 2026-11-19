@@ -32,7 +32,7 @@ interface SectionRevenuesProps {
   totalCargoAmount: number;
   onOpenAgentTicket: () => void;
   onOpenRevenueForm: () => void;
-  onVerifyRevenue: (id: string, status: 'VERIFIED' | 'DISCREPANCY') => void;
+  onVerifyRevenue?: (id: string, status: 'VERIFIED' | 'DISCREPANCY') => void;
   onDeleteRevenue: (id: string) => void;
 }
 
@@ -50,7 +50,6 @@ export default function SectionRevenues({
   totalCargoAmount,
   onOpenAgentTicket,
   onOpenRevenueForm,
-  onVerifyRevenue,
   onDeleteRevenue,
 }: SectionRevenuesProps) {
   return (
@@ -162,7 +161,7 @@ export default function SectionRevenues({
               <TableHead className="text-xs font-semibold text-right">Bruto Kas</TableHead>
               <TableHead className="text-xs font-semibold text-right">Hak Komisi</TableHead>
               <TableHead className="text-xs font-semibold">Metode Setoran</TableHead>
-              <TableHead className="text-xs font-semibold">Status Jurnal</TableHead>
+              <TableHead className="text-xs font-semibold">Status Pembayaran Finance</TableHead>
               {canDisburseUj && <TableHead className="text-xs font-semibold text-right">Aksi</TableHead>}
             </TableRow>
           </TableHeader>
@@ -196,6 +195,24 @@ export default function SectionRevenues({
                           {rev.agent.name}
                         </div>
                         <div className="text-[11px] text-muted-foreground">{rev.agent.city} • {rev.agent.agentType}</div>
+                        {rev.arInvoice && (
+                          <div className="text-[10px] font-mono text-blue-600 dark:text-blue-400 font-medium flex items-center gap-1 mt-1">
+                            <span>📄 AR:</span>
+                            <span className="font-bold">{rev.arInvoice.invoiceNo}</span>
+                            <span className="text-[9px] px-1 py-0.2 rounded bg-blue-100 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900">
+                              {rev.arInvoice.status}
+                            </span>
+                          </div>
+                        )}
+                        {rev.apInvoice && (
+                          <div className="text-[10px] font-mono text-purple-600 dark:text-purple-400 font-medium flex items-center gap-1">
+                            <span>📋 AP:</span>
+                            <span className="font-bold">{rev.apInvoice.billNo}</span>
+                            <span className="text-[9px] px-1 py-0.2 rounded bg-purple-100 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-900">
+                              {rev.apInvoice.status}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     ) : rev.cargoSenderName ? (
                       <div>
@@ -238,28 +255,60 @@ export default function SectionRevenues({
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    {rev.journalId ? (
-                      <Badge variant="default" className="text-[10px] bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1 w-fit">
-                        <BadgeCheck className="w-3 h-3" /> Terposting
-                      </Badge>
+                    {rev.status === 'VERIFIED' || rev.arInvoice?.status === 'PAID' ? (
+                      <div>
+                        <Badge variant="default" className="text-[10px] bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1 w-fit font-bold">
+                          <BadgeCheck className="w-3 h-3" /> Sudah Dibayar
+                        </Badge>
+                        <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
+                          {rev.settlementType === 'BANK_TRANSFER'
+                            ? 'Lunas di Bank (AR)'
+                            : rev.settlementType === 'CASH_TO_OFFICE'
+                              ? 'Lunas di Kasir Kantor'
+                              : 'Lunas di Kasir Pool'}
+                        </div>
+                      </div>
+                    ) : rev.settlementType === 'BANK_TRANSFER' ? (
+                      <div>
+                        <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-800 font-bold">
+                          ⏳ Belum Dibayar
+                        </Badge>
+                        <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                          Menunggu Pelunasan Finance (AR)
+                        </div>
+                      </div>
+                    ) : rev.settlementType === 'CASH_TO_OFFICE' ? (
+                      <div>
+                        <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-800 font-bold">
+                          ⏳ Belum Disetor
+                        </Badge>
+                        <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                          Menunggu Kasir Kantor
+                        </div>
+                      </div>
+                    ) : rev.settlementType === 'CASH_TO_CREW' || !rev.settlementType ? (
+                      <div>
+                        <Badge variant="outline" className="text-[10px] bg-muted text-muted-foreground font-mono">
+                          🚚 Dititip Kru
+                        </Badge>
+                        <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                          Menunggu Setor Kasir Pool
+                        </div>
+                      </div>
                     ) : (
-                      <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                      <Badge variant="outline" className="text-[10px] text-muted-foreground font-mono">
                         {rev.status}
                       </Badge>
                     )}
                   </TableCell>
                   {canDisburseUj && (
-                    <TableCell className="text-right space-x-1">
-                      {rev.status === 'DECLARED' && !rev.journalId && (
-                        <Button size="sm" onClick={() => onVerifyRevenue(rev.id, 'VERIFIED')} className="h-7 text-[11px] font-semibold">
-                          Verifikasi
-                        </Button>
-                      )}
+                    <TableCell className="text-right">
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => onDeleteRevenue(rev.id)}
                         className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        title="Hapus deklarasi penerimaan"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>

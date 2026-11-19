@@ -58,6 +58,7 @@ export default function ArInvoicesPage() {
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [settlementFilter, setSettlementFilter] = useState<string>('ALL');
   const [loading, setLoading] = useState(false);
 
   // Pagination states for Tab 1 (Invoices)
@@ -117,6 +118,7 @@ export default function ArInvoicesPage() {
         ArService.getInvoices({
           search: debouncedSearch || undefined,
           status: statusFilter !== 'ALL' ? (statusFilter as ArInvoiceStatus) : undefined,
+          settlementType: settlementFilter !== 'ALL' ? settlementFilter : undefined,
           page: invoicePage,
           limit: invoiceLimit,
         }),
@@ -135,7 +137,7 @@ export default function ArInvoicesPage() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, statusFilter, invoicePage, invoiceLimit, receiptPage, receiptLimit]);
+  }, [debouncedSearch, statusFilter, settlementFilter, invoicePage, invoiceLimit, receiptPage, receiptLimit]);
 
   useEffect(() => {
     fetchData();
@@ -174,13 +176,14 @@ export default function ArInvoicesPage() {
     setSearchInput('');
     setDebouncedSearch('');
     setStatusFilter('ALL');
+    setSettlementFilter('ALL');
     setInvoicePage(1);
     setReceiptPage(1);
   };
 
   const hasActiveFilters = useMemo(() => {
-    return debouncedSearch !== '' || statusFilter !== 'ALL';
-  }, [debouncedSearch, statusFilter]);
+    return debouncedSearch !== '' || statusFilter !== 'ALL' || settlementFilter !== 'ALL';
+  }, [debouncedSearch, statusFilter, settlementFilter]);
 
   // Metrik Ringkasan Header
   const totalOutstanding = invoices
@@ -218,6 +221,77 @@ export default function ArInvoicesPage() {
       default:
         return <Badge variant="outline">{status}</Badge>;
     }
+  };
+
+  const getSettlementBadge = (inv: ArInvoice) => {
+    const st =
+      inv.settlementType ||
+      (inv.notes?.includes('BANK_TRANSFER')
+        ? 'BANK_TRANSFER'
+        : inv.notes?.includes('CASH_TO_OFFICE')
+          ? 'CASH_TO_OFFICE'
+          : inv.notes?.includes('CASH_TO_CREW')
+            ? 'CASH_TO_CREW'
+            : inv.sourceType === 'OTA_SETTLEMENT'
+              ? 'BANK_TRANSFER'
+              : null);
+
+    if (st === 'BANK_TRANSFER') {
+      return (
+        <Badge
+          variant="outline"
+          className="bg-blue-50/90 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-900 font-semibold text-[10px] flex items-center gap-1 w-fit whitespace-nowrap shadow-2xs"
+        >
+          🏦 Transfer Bank
+        </Badge>
+      );
+    }
+
+    if (st === 'CASH_TO_OFFICE') {
+      return (
+        <Badge
+          variant="outline"
+          className="bg-amber-50/90 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900 font-semibold text-[10px] flex items-center gap-1 w-fit whitespace-nowrap shadow-2xs"
+        >
+          🏢 Kas Kantor
+        </Badge>
+      );
+    }
+
+    if (st === 'CASH_TO_CREW') {
+      return (
+        <Badge
+          variant="outline"
+          className="bg-purple-50/90 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-900 font-semibold text-[10px] flex items-center gap-1 w-fit whitespace-nowrap shadow-2xs"
+        >
+          🚚 Titip Kru Bus
+        </Badge>
+      );
+    }
+
+    if (inv.isDownPayment) {
+      return (
+        <Badge
+          variant="outline"
+          className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900 text-[10px] w-fit whitespace-nowrap"
+        >
+          DP Wisata
+        </Badge>
+      );
+    }
+
+    if (inv.sourceType === 'CHARTER_CONTRACT') {
+      return (
+        <Badge
+          variant="outline"
+          className="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900 text-[10px] w-fit whitespace-nowrap"
+        >
+          Sewa Wisata
+        </Badge>
+      );
+    }
+
+    return null;
   };
 
   // Pagination metrics Tab 1
@@ -416,27 +490,50 @@ export default function ArInvoicesPage() {
 
         {activeTab === 'invoices' && (
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-1">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground font-medium">Status:</span>
-              <Select
-                value={statusFilter}
-                onValueChange={(val) => {
-                  setStatusFilter(val);
-                  setInvoicePage(1);
-                }}
-              >
-                <SelectTrigger className="w-48 h-8 text-xs">
-                  <SelectValue placeholder="Status Invoice" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL" className="text-xs">Semua Status</SelectItem>
-                  <SelectItem value="DRAFT" className="text-xs">DRAFT</SelectItem>
-                  <SelectItem value="APPROVED" className="text-xs">APPROVED (Menunggu Pelunasan)</SelectItem>
-                  <SelectItem value="PARTIALLY_PAID" className="text-xs">PARTIALLY PAID</SelectItem>
-                  <SelectItem value="PAID" className="text-xs">PAID (Lunas)</SelectItem>
-                  <SelectItem value="CANCELLED" className="text-xs">CANCELLED</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground font-medium">Status:</span>
+                <Select
+                  value={statusFilter}
+                  onValueChange={(val) => {
+                    setStatusFilter(val);
+                    setInvoicePage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-44 h-8 text-xs">
+                    <SelectValue placeholder="Status Invoice" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL" className="text-xs">Semua Status</SelectItem>
+                    <SelectItem value="DRAFT" className="text-xs">DRAFT</SelectItem>
+                    <SelectItem value="APPROVED" className="text-xs">APPROVED (Menunggu Pelunasan)</SelectItem>
+                    <SelectItem value="PARTIALLY_PAID" className="text-xs">PARTIALLY PAID</SelectItem>
+                    <SelectItem value="PAID" className="text-xs">PAID (Lunas)</SelectItem>
+                    <SelectItem value="CANCELLED" className="text-xs">CANCELLED</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground font-medium">Metode Setoran:</span>
+                <Select
+                  value={settlementFilter}
+                  onValueChange={(val) => {
+                    setSettlementFilter(val);
+                    setInvoicePage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-44 h-8 text-xs">
+                    <SelectValue placeholder="Semua Metode" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL" className="text-xs">Semua Metode</SelectItem>
+                    <SelectItem value="BANK_TRANSFER" className="text-xs">🏦 Transfer Bank</SelectItem>
+                    <SelectItem value="CASH_TO_OFFICE" className="text-xs">🏢 Kas Kantor (Tunai)</SelectItem>
+                    <SelectItem value="CASH_TO_CREW" className="text-xs">🚚 Titip Kru Bus</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             <div className="flex items-center gap-2 self-end sm:self-auto text-xs text-muted-foreground">
@@ -465,11 +562,12 @@ export default function ArInvoicesPage() {
                 <TableRow className="text-xs">
                   <TableHead className="w-36 font-bold">No. Invoice</TableHead>
                   <TableHead className="font-bold">Pelanggan &amp; SPJ</TableHead>
-                  <TableHead className="w-28 font-bold">Tgl. Invoice</TableHead>
-                  <TableHead className="w-28 font-bold">Jatuh Tempo</TableHead>
-                  <TableHead className="text-right w-36 font-bold">Total Piutang</TableHead>
-                  <TableHead className="text-right w-36 font-bold">Diterima</TableHead>
-                  <TableHead className="text-center w-28 font-bold">Status</TableHead>
+                  <TableHead className="w-36 font-bold">Metode Setoran</TableHead>
+                  <TableHead className="w-24 font-bold">Tgl. Invoice</TableHead>
+                  <TableHead className="w-24 font-bold">Jatuh Tempo</TableHead>
+                  <TableHead className="text-right w-32 font-bold">Total Piutang</TableHead>
+                  <TableHead className="text-right w-32 font-bold">Diterima</TableHead>
+                  <TableHead className="text-center w-24 font-bold">Status</TableHead>
                   <TableHead className="text-center w-36 font-bold">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
@@ -481,7 +579,8 @@ export default function ArInvoicesPage() {
                       'w-28',
                       'w-32',
                       'w-24',
-                      'w-24',
+                      'w-20',
+                      'w-20',
                       'w-24 ml-auto',
                       'w-24 ml-auto',
                       'w-20 mx-auto',
@@ -490,7 +589,7 @@ export default function ArInvoicesPage() {
                   />
                 ) : invoices.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
+                    <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
                       <div className="flex flex-col items-center justify-center space-y-2">
                         <div className="p-3 rounded-full bg-primary/10 text-primary">
                           <Receipt className="h-8 w-8 opacity-60" />
@@ -529,6 +628,11 @@ export default function ArInvoicesPage() {
                           <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-mono font-medium">
                             SPJ: {inv.trip.spjNo}
                           </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {getSettlementBadge(inv) || (
+                          <span className="text-[11px] text-muted-foreground font-mono">-</span>
                         )}
                       </TableCell>
                       <TableCell className="text-muted-foreground whitespace-nowrap">

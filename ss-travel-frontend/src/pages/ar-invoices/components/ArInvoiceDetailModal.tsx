@@ -81,30 +81,44 @@ export function ArInvoiceDetailModal({ open, onOpenChange, invoice, onApprove }:
 
           <div className="space-y-6">
             {/* Metadata Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 p-4 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10">
               <div>
-                <div className="text-[11px] text-slate-500 font-semibold uppercase">Tanggal Invoice</div>
-                <div className="text-sm font-bold text-slate-800">
+                <div className="text-[11px] text-muted-foreground font-semibold uppercase">Tanggal Invoice</div>
+                <div className="text-sm font-bold text-foreground">
                   {new Date(invoice.invoiceDate).toLocaleDateString('id-ID')}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-500 font-semibold uppercase">Jatuh Tempo</div>
-                <div className="text-sm font-bold text-slate-800">
+                <div className="text-[11px] text-muted-foreground font-semibold uppercase">Jatuh Tempo</div>
+                <div className="text-sm font-bold text-foreground">
                   {new Date(invoice.dueDate).toLocaleDateString('id-ID')}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-500 font-semibold uppercase">Total Nilai Piutang</div>
-                <div className="text-sm font-extrabold text-slate-900">
+                <div className="text-[11px] text-muted-foreground font-semibold uppercase">Total Nilai Piutang</div>
+                <div className="text-sm font-extrabold text-foreground">
                   Rp {Number(invoice.totalAmount).toLocaleString('id-ID')}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-500 font-semibold uppercase">Terbayar / Sisa</div>
-                <div className="text-sm font-extrabold text-emerald-700">
+                <div className="text-[11px] text-muted-foreground font-semibold uppercase">Terbayar / Sisa</div>
+                <div className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
                   Rp {Number(invoice.paidAmount).toLocaleString('id-ID')} / Rp{' '}
                   {Math.max(0, invoice.totalAmount - invoice.paidAmount).toLocaleString('id-ID')}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-muted-foreground font-semibold uppercase">Metode Setoran</div>
+                <div className="text-xs font-bold mt-0.5">
+                  {invoice.settlementType === 'BANK_TRANSFER' || invoice.notes?.includes('BANK_TRANSFER') || invoice.sourceType === 'OTA_SETTLEMENT' ? (
+                    <span className="text-blue-600 dark:text-blue-400 font-bold">🏦 Transfer Bank</span>
+                  ) : invoice.settlementType === 'CASH_TO_OFFICE' || invoice.notes?.includes('CASH_TO_OFFICE') ? (
+                    <span className="text-amber-600 dark:text-amber-400 font-bold">🏢 Kas Kantor (Tunai)</span>
+                  ) : invoice.settlementType === 'CASH_TO_CREW' || invoice.notes?.includes('CASH_TO_CREW') ? (
+                    <span className="text-purple-600 dark:text-purple-400 font-bold">🚚 Titip Kru Bus</span>
+                  ) : (
+                    <span className="text-muted-foreground">-</span>
+                  )}
                 </div>
               </div>
             </div>

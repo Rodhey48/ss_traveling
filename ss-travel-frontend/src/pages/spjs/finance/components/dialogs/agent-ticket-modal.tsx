@@ -74,9 +74,9 @@ export default function AgentTicketModal({
   const [filteredAgents, setFilteredAgents] = useState<Agent[]>([]);
   const [agentId, setAgentId] = useState('');
   const [agentSeatClassId, setAgentSeatClassId] = useState('');
-  const [agentTicketCount, setAgentTicketCount] = useState<number>(5);
+  const [agentTicketCount, setAgentTicketCount] = useState<number>(1);
   const [agentTicketPrice, setAgentTicketPrice] = useState<string>('250000');
-  const [agentCommissionAmount, setAgentCommissionAmount] = useState<string>('100000');
+  const [agentCommissionAmount, setAgentCommissionAmount] = useState<string>('20000');
   const [agentSettlementType, setAgentSettlementType] = useState<AgentSettlementType>('CASH_TO_CREW');
   const [agentBankAccId, setAgentBankAccId] = useState('');
   const [agentManifestRef, setAgentManifestRef] = useState('');
@@ -226,30 +226,40 @@ export default function AgentTicketModal({
   useEffect(() => {
     if (open && spj) {
       setIsPreviewOpen(false);
+      setFilterByLeg(true);
+      setAgentManifestRef('');
+      setAgentNotes('');
+      setSubmitting(false);
+      setFareMatrixInfo(null);
+
       const defaultLeg = spj.legs?.[0];
       const defaultLegId = defaultLeg?.id || '';
       setAgentSpjLegId(defaultLegId);
 
-      const filtered = filterAgentsByRoute(defaultLeg, allAgents, filterByLeg);
+      const filtered = filterAgentsByRoute(defaultLeg, allAgents, true);
       setFilteredAgents(filtered);
 
-      let initialAgentId = agentId;
-      if (filtered.length > 0 && (!initialAgentId || !filtered.some((a) => a.id === initialAgentId))) {
-        initialAgentId = filtered[0].id;
-        setAgentId(initialAgentId);
-        if (filtered[0].settlementType) {
-          setAgentSettlementType(filtered[0].settlementType);
-        }
-      }
+      const initialAgent = filtered.length > 0 ? filtered[0] : (allAgents.length > 0 ? allAgents[0] : null);
+      const initialAgentId = initialAgent?.id || '';
+      setAgentId(initialAgentId);
 
-      let initialSeatClassId = agentSeatClassId;
-      if (seatClasses.length > 0 && (!initialSeatClassId || !seatClasses.some((s) => s.id === initialSeatClassId))) {
-        initialSeatClassId = seatClasses[0].id;
-        setAgentSeatClassId(initialSeatClassId);
-      }
+      const initialSettlement = initialAgent?.settlementType || 'CASH_TO_CREW';
+      setAgentSettlementType(initialSettlement);
+
+      const defaultBankId = bankAccounts.length > 0 ? bankAccounts[0].id : '';
+      setAgentBankAccId(defaultBankId);
+
+      const initialSeatClassId = seatClasses.length > 0 ? seatClasses[0].id : '';
+      setAgentSeatClassId(initialSeatClassId);
+
+      const initialTicketCount = 1;
+      setAgentTicketCount(initialTicketCount);
 
       if (initialSeatClassId) {
-        fetchFareRate(defaultLegId, initialSeatClassId, initialAgentId, agentTicketCount);
+        fetchFareRate(defaultLegId, initialSeatClassId, initialAgentId, initialTicketCount);
+      } else {
+        setAgentTicketPrice('250000');
+        setAgentCommissionAmount('20000');
       }
     }
   }, [open, spj]);
@@ -312,6 +322,10 @@ export default function AgentTicketModal({
       toast.error('Harap pilih Mitra Agen Penjual Tiket.');
       return;
     }
+    if (agentSettlementType === 'BANK_TRANSFER' && !agentBankAccId) {
+      toast.error('Harap pilih Rekening Bank Tujuan Perusahaan untuk transfer agen.');
+      return;
+    }
     const cleanPrice = cleanDots(agentTicketPrice);
     const count = Number(agentTicketCount) || 1;
     const grossTotal = String(Number(cleanPrice) * count);
@@ -321,6 +335,7 @@ export default function AgentTicketModal({
       await SpjFinanceService.createRevenue(spj.id, {
         declarationType: 'TICKET_AGENT' as SpjRevenueDeclarationType,
         amount: grossTotal,
+        spjLegId: agentSpjLegId || undefined,
         agentId,
         seatClassId: agentSeatClassId || undefined,
         ticketCount: count,
@@ -374,6 +389,10 @@ export default function AgentTicketModal({
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (agentSettlementType === 'BANK_TRANSFER' && !agentBankAccId) {
+                toast.error('Harap pilih Rekening Bank Tujuan Perusahaan untuk transfer agen.');
+                return;
+              }
               setIsPreviewOpen(true);
             }}
             className="p-6 overflow-y-auto space-y-4"
@@ -606,13 +625,14 @@ export default function AgentTicketModal({
 
             {/* 8. Rekening Bank Tujuan Perusahaan (Hanya jika BANK_TRANSFER) */}
             {agentSettlementType === 'BANK_TRANSFER' && (
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">
-                  Rekening Bank Tujuan Perusahaan <span className="text-destructive">*</span>
+              <div className="space-y-1.5 p-3.5 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/40 text-xs">
+                <Label className="text-xs font-semibold text-foreground flex items-center justify-between">
+                  <span>Rekening Bank Tujuan Perusahaan (Rencana Setoran)</span>
+                  <span className="text-[10px] text-blue-600 dark:text-blue-400 font-mono">Verifikasi Finance</span>
                 </Label>
-                <Select value={agentBankAccId} onValueChange={setAgentBankAccId} required>
-                  <SelectTrigger className="h-10 text-xs font-normal w-full">
-                    <SelectValue placeholder="Pilih Rekening Bank Penerima..." />
+                <Select value={agentBankAccId} onValueChange={setAgentBankAccId}>
+                  <SelectTrigger className="h-10 text-xs font-normal w-full bg-background">
+                    <SelectValue placeholder="Pilih Rekening Bank Tujuan..." />
                   </SelectTrigger>
                   <SelectContent>
                     {bankAccounts.map((b) => (
@@ -622,6 +642,9 @@ export default function AgentTicketModal({
                     ))}
                   </SelectContent>
                 </Select>
+                <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
+                  🔒 <strong>Pemisahan Tugas Finance:</strong> Saldo rekening bank belum akan bertambah sekarang. Setelah manifes tiket disimpan, Tim Finance akan memverifikasi mutasi bank riil sebelum mutasi pelunasan dibukukan.
+                </p>
               </div>
             )}
 
@@ -767,32 +790,28 @@ export default function AgentTicketModal({
                         </TableCell>
                       </TableRow>
                     )}
-
-                    {agentSettlementType === 'BANK_TRANSFER' && (
-                      <>
-                        <TableRow className="border-t border-dashed border-border/60">
-                          <TableCell className="font-bold text-blue-600">11121</TableCell>
-                          <TableCell className="font-sans font-semibold">
-                            Rekening Bank Perusahaan (Pelunasan Setoran Agen)
-                          </TableCell>
-                          <TableCell className="text-right font-bold text-blue-600">{formatRupiah(calculatedGrossTicketTotal)}</TableCell>
-                          <TableCell className="text-right text-muted-foreground">-</TableCell>
-                        </TableRow>
-                        <TableRow>
-                          <TableCell className="font-bold text-primary">
-                            {selectedAgentObj?.agentType === 'ONLINE_OTA' ? '12102' : '12103'}
-                          </TableCell>
-                          <TableCell className="font-sans pl-4">
-                            ➔ Piutang Agen Penjualan Tiket (Lunas via Bank)
-                          </TableCell>
-                          <TableCell className="text-right text-muted-foreground">-</TableCell>
-                          <TableCell className="text-right font-bold">{formatRupiah(calculatedGrossTicketTotal)}</TableCell>
-                        </TableRow>
-                      </>
-                    )}
                   </TableBody>
                 </Table>
               </div>
+            </div>
+
+            {/* Catatan Alur Verifikasi Kasir / Finance (Anti-Pencatatan Ganda) */}
+            <div className="p-3.5 bg-muted/40 rounded-xl border border-border/60 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+              <p className="font-bold text-foreground flex items-center gap-1.5">
+                <span>🛡️ Tata Kelola Verifikasi &amp; Anti-Pencatatan Ganda:</span>
+              </p>
+              <ul className="list-disc list-inside space-y-1 text-[11px]">
+                <li>Transaksi ini murni mencatat <strong>Omzet Bruto</strong>, <strong>Piutang Agen</strong>, dan <strong>Utang Komisi</strong> ke Buku Besar.</li>
+                {agentSettlementType === 'CASH_TO_CREW' && (
+                  <li>Uang kas fisik dititipkan kepada supir dan akan ditagihkan secara resmi oleh <strong>Kasir Pool</strong> saat proses Settlement SPJ kedatangan bus.</li>
+                )}
+                {agentSettlementType === 'BANK_TRANSFER' && (
+                  <li>Saldo rekening bank belum bertambah. <strong>Tim Finance</strong> akan memverifikasi mutasi bank riil terlebih dahulu sebelum membukukan pelunasan.</li>
+                )}
+                {agentSettlementType === 'CASH_TO_OFFICE' && (
+                  <li>Pelunasan kas kantor akan diverifikasi dan dibukukan saat agen menyetorkan uang langsung ke kasir kantor.</li>
+                )}
+              </ul>
             </div>
 
             <div className="flex justify-end gap-2.5 pt-4 border-t border-border/50">

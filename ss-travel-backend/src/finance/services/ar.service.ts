@@ -700,6 +700,12 @@ export class ArService {
       qb.andWhere('inv.status = :status', { status: query.status });
     }
 
+    if (query.settlementType) {
+      qb.andWhere('inv.settlementType = :settlementType', {
+        settlementType: query.settlementType,
+      });
+    }
+
     if (query.isDownPayment !== undefined) {
       qb.andWhere('inv.isDownPayment = :isDownPayment', {
         isDownPayment: query.isDownPayment,
@@ -708,7 +714,7 @@ export class ArService {
 
     if (query.search) {
       qb.andWhere(
-        '(inv.invoiceNo ILIKE :search OR inv.customerName ILIKE :search)',
+        '(inv.invoiceNo ILIKE :search OR inv.customerName ILIKE :search OR inv.notes ILIKE :search OR inv.settlementType ILIKE :search)',
         { search: `%${query.search}%` },
       );
     }

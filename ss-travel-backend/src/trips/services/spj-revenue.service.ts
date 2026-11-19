@@ -23,10 +23,23 @@ import {
 } from '../../@dto/trips/spj-revenue.dto';
 import { MoneyHelper } from '../../@common/helpers/money.helper';
 import { AccountingPostingService } from '../../finance/services/accounting-posting.service';
+import { JournalReversalService } from '../../finance/services/journal-reversal.service';
+import { DocumentSequenceService } from '../../finance/services/document-sequence.service';
 import { AccountEntity } from '../../@models/finance/account.entity';
 import { AgentEntity, AgentType, AgentSettlementType } from '../../@models/master-rules/agent.entity';
 import { BankAccountEntity } from '../../@models/finance/bank-account.entity';
 import { JournalSourceType } from '../../@models/finance/journal-entry.entity';
+import { ArInvoiceEntity } from '../../@models/finance/ar-invoice.entity';
+import { ArInvoiceLineEntity } from '../../@models/finance/ar-invoice-line.entity';
+import { ApInvoiceEntity } from '../../@models/finance/ap-invoice.entity';
+import { ApInvoiceLineEntity } from '../../@models/finance/ap-invoice-line.entity';
+import {
+  ArInvoiceStatus,
+  ArSourceType,
+  ApInvoiceStatus,
+  ApSourceType,
+  ApVendorType,
+} from '../../@models/finance/finance.enums';
 
 @Injectable()
 export class SpjRevenueService {
@@ -45,14 +58,25 @@ export class SpjRevenueService {
     private readonly agentRepo: Repository<AgentEntity>,
     @InjectRepository(BankAccountEntity)
     private readonly bankAccountRepo: Repository<BankAccountEntity>,
+    @InjectRepository(ArInvoiceEntity)
+    private readonly arInvoiceRepo: Repository<ArInvoiceEntity>,
+    @InjectRepository(ArInvoiceLineEntity)
+    private readonly arLineRepo: Repository<ArInvoiceLineEntity>,
+    @InjectRepository(ApInvoiceEntity)
+    private readonly apInvoiceRepo: Repository<ApInvoiceEntity>,
+    @InjectRepository(ApInvoiceLineEntity)
+    private readonly apLineRepo: Repository<ApInvoiceLineEntity>,
+    private readonly documentSequenceService: DocumentSequenceService,
     private readonly accountingPostingService: AccountingPostingService,
+    private readonly journalReversalService: JournalReversalService,
   ) {}
 
   /**
    * Menampilkan seluruh deklarasi penerimaan tiket/kargo pada SPJ terkait
+   * Lengkap dengan relasi dokumen sub-ledger AR Invoice & AP Bill jika ada
    */
   async findBySpjId(spjId: string): Promise<SpjRevenueDeclarationEntity[]> {
-    return this.revRepo.find({
+    const declarations = await this.revRepo.find({
       where: { spjId },
       relations: [
         'declarer',
@@ -68,6 +92,21 @@ export class SpjRevenueService {
         createdAt: 'ASC',
       },
     });
+
+    if (declarations.length === 0) return [];
+
+    const declIds = declarations.map((d) => d.id);
+    const [arInvoices, apInvoices] = await Promise.all([
+      this.arInvoiceRepo.find({ where: { sourceId: In(declIds) } }),
+      this.apInvoiceRepo.find({ where: { sourceId: In(declIds) } }),
+    ]);
+
+    for (const d of declarations) {
+      (d as any).arInvoice = arInvoices.find((ar) => ar.sourceId === d.id) || null;
+      (d as any).apInvoice = apInvoices.find((ap) => ap.sourceId === d.id) || null;
+    }
+
+    return declarations;
   }
 
   /**
@@ -139,10 +178,8 @@ export class SpjRevenueService {
       agentEntity?.settlementType ||
       AgentSettlementType.CASH_TO_CREW;
 
-    const initialStatus =
-      settlementType === AgentSettlementType.BANK_TRANSFER
-        ? SpjRevenueDeclarationStatus.VERIFIED
-        : SpjRevenueDeclarationStatus.DECLARED;
+    // Seluruh deklarasi penerimaan berstatus awal DECLARED (menunggu verifikasi kasir/finance)
+    const initialStatus = SpjRevenueDeclarationStatus.DECLARED;
 
     const declaration = this.revRepo.create({
       companyId: spj.companyId,
@@ -293,56 +330,116 @@ export class SpjRevenueService {
           );
 
           savedDeclaration.journalId = jv.id;
+          await this.revRepo.save(savedDeclaration);
 
-          // Jika Agen langsung transfer bank (BANK_TRANSFER), buat Jurnal 2 Pelunasan Piutang via Bank
-          if (
-            settlementType === AgentSettlementType.BANK_TRANSFER &&
-            dto.bankAccountId
-          ) {
-            const bankAcc = await this.bankAccountRepo.findOne({
-              where: { id: dto.bankAccountId },
+          // === OTOMASI PEMBUATAN SUB-LEDGER FINANCE (AR INVOICE & AP INVOICE) ===
+          const yearMonth = `${String(new Date().getFullYear()).slice(-2)}${String(
+            new Date().getMonth() + 1,
+          ).padStart(2, '0')}`;
+
+          // 1. Dokumen AR Invoice (Tagihan Penjualan Tiket ke Agen - Omzet Bruto)
+          try {
+            const invoiceNo = await this.documentSequenceService.getNextDocumentNumber(
+              'AR_INVOICE',
+              yearMonth,
+              `INV/AR/${yearMonth}`,
+              4,
+              spj.companyId,
+            );
+
+            const arInvoice = this.arInvoiceRepo.create({
+              companyId: spj.companyId,
+              invoiceNo,
+              customerName: agentEntity?.name || 'Mitra Agen',
+              invoiceDate: new Date(),
+              dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // Tempo 7 hari
+              status: ArInvoiceStatus.APPROVED,
+              currency: 'IDR',
+              subtotal: Number(amount),
+              taxAmount: 0,
+              totalAmount: Number(amount),
+              paidAmount: 0,
+              sourceType: isOnlineOta ? ArSourceType.OTA_SETTLEMENT : ArSourceType.OTHER,
+              sourceId: savedDeclaration.id,
+              settlementType: settlementType,
+              tripId: spj.id,
+              arAccountId: piutangAcc.id,
+              isDownPayment: false,
+              notes: `Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} (${dto.ticketCount || 1} Pax) SPJ ${spj.spjNo} [${settlementType}]`,
+              journalEntryId: jv.id,
             });
-            const bankGlId = bankAcc?.accountId || accMap.get('11121')?.id;
+            const savedAr = await this.arInvoiceRepo.save(arInvoice);
 
-            if (bankGlId) {
-              await this.accountingPostingService.postJournal(
-                {
-                  journalDate: new Date().toISOString().split('T')[0],
-                  sourceType: JournalSourceType.BANK_TRANSACTION,
-                  sourceId: savedDeclaration.id,
-                  description: `Pelunasan Transfer Bank Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} SPJ ${spj.spjNo}`,
-                  lines: [
-                    {
-                      accountId: bankGlId,
-                      debit: Number(amount),
-                      credit: 0,
-                      description: `Penerimaan Rekening Bank dari Agen: ${agentEntity?.name || 'Mitra Agen'}`,
-                      tripId: spj.id,
-                      vehicleId: spj.vehicleId,
-                      costCenterId: spj.costCenterId,
-                      businessUnitId: spj.businessUnitId,
-                      profitCenterId: spj.profitCenterId,
-                    },
-                    {
-                      accountId: piutangAcc.id,
-                      debit: 0,
-                      credit: Number(amount),
-                      description: `Pelunasan Piutang Tiket Agen via Bank: ${agentEntity?.name || 'Mitra Agen'}`,
-                      tripId: spj.id,
-                      vehicleId: spj.vehicleId,
-                      costCenterId: spj.costCenterId,
-                      businessUnitId: spj.businessUnitId,
-                      profitCenterId: spj.profitCenterId,
-                    },
-                  ],
-                  idempotencyKey: `SPJ-AGENT-BANK-SETTLE-${savedDeclaration.id}`,
-                },
-                userId,
-              );
-            }
+            const arLine = this.arLineRepo.create({
+              invoiceId: savedAr.id,
+              lineNo: 1,
+              description: `Penjualan ${dto.ticketCount || 1} Tiket AKAP - ${agentEntity?.name || 'Mitra Agen'} (${spj.spjNo})`,
+              accountId: revenueAcc.id,
+              qty: dto.ticketCount || 1,
+              unitPrice: Number(dto.ticketPrice || 0) || Number(amount) / (dto.ticketCount || 1),
+              amount: Number(amount),
+              tripId: spj.id,
+              vehicleId: spj.vehicleId,
+            });
+            await this.arLineRepo.save(arLine);
+          } catch (arErr) {
+            console.error('Error generating AR Invoice for agent ticket:', arErr);
           }
 
-          await this.revRepo.save(savedDeclaration);
+          // 2. Dokumen AP Invoice (Tagihan Utang Komisi Agen) jika ada komisi
+          if (
+            MoneyHelper.toDecimal(agentCommission).gt(0) &&
+            commPayableAcc &&
+            commExpenseAcc
+          ) {
+            try {
+              const billNo = await this.documentSequenceService.getNextDocumentNumber(
+                'AP_INVOICE',
+                yearMonth,
+                `BILL/${yearMonth}`,
+                4,
+                spj.companyId,
+              );
+
+              const apInvoice = this.apInvoiceRepo.create({
+                companyId: spj.companyId,
+                billNo,
+                vendorInvoiceNo: dto.sourceReference || undefined,
+                vendorType: ApVendorType.AGENT,
+                vendorId: agentEntity?.id,
+                vendorName: agentEntity?.name || 'Mitra Agen',
+                invoiceDate: new Date(),
+                dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // Tempo 30 hari
+                status: ApInvoiceStatus.APPROVED,
+                currency: 'IDR',
+                subtotal: Number(agentCommission),
+                taxAmount: 0,
+                totalAmount: Number(agentCommission),
+                paidAmount: 0,
+                sourceType: ApSourceType.AGENT_COMMISSION,
+                sourceId: savedDeclaration.id,
+                apAccountId: commPayableAcc.id,
+                notes: `Hak Komisi Agen: ${agentEntity?.name || 'Mitra Agen'} (${dto.ticketCount || 1} Pax) SPJ ${spj.spjNo}`,
+                journalEntryId: jv.id,
+              });
+              const savedAp = await this.apInvoiceRepo.save(apInvoice);
+
+              const apLine = this.apLineRepo.create({
+                invoiceId: savedAp.id,
+                lineNo: 1,
+                description: `Hak Komisi ${dto.ticketCount || 1} Tiket AKAP - ${agentEntity?.name || 'Mitra Agen'} (${spj.spjNo})`,
+                accountId: commExpenseAcc.id,
+                qty: dto.ticketCount || 1,
+                unitPrice: Number(agentCommission) / (dto.ticketCount || 1),
+                amount: Number(agentCommission),
+                tripId: spj.id,
+                vehicleId: spj.vehicleId,
+              });
+              await this.apLineRepo.save(apLine);
+            } catch (apErr) {
+              console.error('Error generating AP Invoice for agent commission:', apErr);
+            }
+          }
         }
       } catch (err) {
         // Log jurnal error tanpa membatalkan simpan data deklarasi agar operasional tidak crash
@@ -354,7 +451,8 @@ export class SpjRevenueService {
   }
 
   /**
-   * Verifikasi kesesuaian deklarasi penerimaan oleh Kasir Pool
+   * Verifikasi kesesuaian deklarasi penerimaan oleh Tim Finance / Kasir Pool
+   * Memastikan mutasi fisik kas / transfer bank benar-benar masuk sebelum jurnal pelunasan dibukukan (Anti-Double-Entry)
    */
   async verify(
     declarationId: string,
@@ -363,19 +461,179 @@ export class SpjRevenueService {
   ): Promise<SpjRevenueDeclarationEntity> {
     const declaration = await this.revRepo.findOne({
       where: { id: declarationId },
+      relations: ['spj', 'agent', 'bankAccount'],
     });
 
     if (!declaration) {
       throw new NotFoundException(`Deklarasi penerimaan ID '${declarationId}' tidak ditemukan.`);
     }
 
+    if (declaration.status === SpjRevenueDeclarationStatus.VERIFIED) {
+      throw new BadRequestException('Deklarasi penerimaan ini sudah diverifikasi sebelumnya.');
+    }
+
+    // PENTING (Anti-Double-Counting): Untuk CASH_TO_CREW, uang tunai dibawa oleh kru dan ditagih
+    // secara eksklusif oleh Kasir Pool pada saat proses Settlement SPJ.
+    if (
+      dto.status === SpjRevenueDeclarationStatus.VERIFIED &&
+      declaration.settlementType === AgentSettlementType.CASH_TO_CREW
+    ) {
+      throw new BadRequestException(
+        'Setoran tunai kru (CASH_TO_CREW) ditagihkan dan diverifikasi oleh Kasir Pool pada saat supir menyelesaikan SPJ di meja kasir.',
+      );
+    }
+
     declaration.status = dto.status;
     declaration.verifiedBy = userId;
     declaration.verifiedAt = new Date();
+    if (dto.bankAccountId) {
+      declaration.bankAccountId = dto.bankAccountId;
+    }
     if (dto.notes) {
       declaration.notes = declaration.notes
         ? `${declaration.notes} | ${dto.notes}`
         : dto.notes;
+    }
+
+    // --- OTOMASI JURNAL PELUNASAN KETIKA DIVERIFIKASI FINANCE (Dual-Stage Anti-Netting) ---
+    if (dto.status === SpjRevenueDeclarationStatus.VERIFIED) {
+      const isOnlineOta = declaration.agent?.agentType === AgentType.ONLINE_OTA;
+      const piutangCode = isOnlineOta ? '12102' : '12103';
+
+      // 1. Jika verifikasi pelunasan via TRANSFER BANK
+      if (
+        declaration.settlementType === AgentSettlementType.BANK_TRANSFER ||
+        dto.bankAccountId
+      ) {
+        const targetBankAccountId = dto.bankAccountId || declaration.bankAccountId;
+        if (!targetBankAccountId) {
+          throw new BadRequestException('Rekening bank tujuan penerimaan harus dipilih untuk verifikasi transfer bank.');
+        }
+
+        const bankAcc = await this.bankAccountRepo.findOne({
+          where: { id: targetBankAccountId },
+        });
+        if (!bankAcc) {
+          throw new NotFoundException('Rekening bank tujuan tidak ditemukan.');
+        }
+
+        const accounts = await this.accountRepo.find({
+          where: {
+            code: In([piutangCode, '11121']),
+          },
+        });
+        const accMap = new Map<string, AccountEntity>();
+        for (const a of accounts) {
+          accMap.set(a.code, a);
+        }
+
+        const bankGlId = bankAcc.accountId || accMap.get('11121')?.id;
+        const piutangAcc = accMap.get(piutangCode);
+
+        if (bankGlId && piutangAcc) {
+          await this.accountingPostingService.postJournal(
+            {
+              journalDate: new Date().toISOString().split('T')[0],
+              sourceType: JournalSourceType.BANK_TRANSACTION,
+              sourceId: declaration.id,
+              description: `Pelunasan Transfer Bank Tiket Agen: ${declaration.agent?.name || 'Mitra Agen'} SPJ ${declaration.spj?.spjNo || '-'}`,
+              lines: [
+                {
+                  accountId: bankGlId,
+                  debit: Number(declaration.amount),
+                  credit: 0,
+                  description: `Penerimaan Rekening Bank dari Agen: ${declaration.agent?.name || 'Mitra Agen'} (Verifikasi Finance)`,
+                  tripId: declaration.spjId,
+                  vehicleId: declaration.spj?.vehicleId,
+                  costCenterId: declaration.spj?.costCenterId,
+                  businessUnitId: declaration.spj?.businessUnitId,
+                  profitCenterId: declaration.spj?.profitCenterId,
+                },
+                {
+                  accountId: piutangAcc.id,
+                  debit: 0,
+                  credit: Number(declaration.amount),
+                  description: `Pelunasan Piutang Tiket Agen via Bank: ${declaration.agent?.name || 'Mitra Agen'}`,
+                  tripId: declaration.spjId,
+                  vehicleId: declaration.spj?.vehicleId,
+                  costCenterId: declaration.spj?.costCenterId,
+                  businessUnitId: declaration.spj?.businessUnitId,
+                  profitCenterId: declaration.spj?.profitCenterId,
+                },
+              ],
+              idempotencyKey: `SPJ-AGENT-BANK-SETTLE-${declaration.id}`,
+            },
+            userId,
+          );
+        }
+      }
+
+      // 2. Jika verifikasi pelunasan tunai langsung ke KASIR KANTOR (CASH_TO_OFFICE)
+      if (declaration.settlementType === AgentSettlementType.CASH_TO_OFFICE) {
+        const accounts = await this.accountRepo.find({
+          where: {
+            code: In([piutangCode, '11101']),
+          },
+        });
+        const accMap = new Map<string, AccountEntity>();
+        for (const a of accounts) {
+          accMap.set(a.code, a);
+        }
+
+        const kasGlId = accMap.get('11101')?.id;
+        const piutangAcc = accMap.get(piutangCode);
+
+        if (kasGlId && piutangAcc) {
+          await this.accountingPostingService.postJournal(
+            {
+              journalDate: new Date().toISOString().split('T')[0],
+              sourceType: JournalSourceType.CASH_TRANSACTION,
+              sourceId: declaration.id,
+              description: `Pelunasan Kas Kantor Tiket Agen: ${declaration.agent?.name || 'Mitra Agen'} SPJ ${declaration.spj?.spjNo || '-'}`,
+              lines: [
+                {
+                  accountId: kasGlId,
+                  debit: Number(declaration.amount),
+                  credit: 0,
+                  description: `Penerimaan Kas Kantor dari Agen: ${declaration.agent?.name || 'Mitra Agen'} (Verifikasi Kasir/Finance)`,
+                  tripId: declaration.spjId,
+                  vehicleId: declaration.spj?.vehicleId,
+                  costCenterId: declaration.spj?.costCenterId,
+                  businessUnitId: declaration.spj?.businessUnitId,
+                  profitCenterId: declaration.spj?.profitCenterId,
+                },
+                {
+                  accountId: piutangAcc.id,
+                  debit: 0,
+                  credit: Number(declaration.amount),
+                  description: `Pelunasan Piutang Tiket Agen via Kas Kantor: ${declaration.agent?.name || 'Mitra Agen'}`,
+                  tripId: declaration.spjId,
+                  vehicleId: declaration.spj?.vehicleId,
+                  costCenterId: declaration.spj?.costCenterId,
+                  businessUnitId: declaration.spj?.businessUnitId,
+                  profitCenterId: declaration.spj?.profitCenterId,
+                },
+              ],
+              idempotencyKey: `SPJ-AGENT-CASH-SETTLE-${declaration.id}`,
+            },
+            userId,
+          );
+        }
+      }
+
+      // 3. Sinkronisasi status pelunasan ke dokumen AR Invoice (Sub-Ledger Finance)
+      try {
+        const linkedAr = await this.arInvoiceRepo.findOne({
+          where: { sourceId: declaration.id },
+        });
+        if (linkedAr) {
+          linkedAr.paidAmount = linkedAr.totalAmount;
+          linkedAr.status = ArInvoiceStatus.PAID;
+          await this.arInvoiceRepo.save(linkedAr);
+        }
+      } catch (syncErr) {
+        console.error('Error syncing AR Invoice on revenue verification:', syncErr);
+      }
     }
 
     return this.revRepo.save(declaration);
@@ -387,10 +645,51 @@ export class SpjRevenueService {
   async delete(declarationId: string, userId: string): Promise<{ success: boolean }> {
     const declaration = await this.revRepo.findOne({
       where: { id: declarationId },
+      relations: ['spj'],
     });
 
     if (!declaration) {
       throw new NotFoundException(`Deklarasi penerimaan ID '${declarationId}' tidak ditemukan.`);
+    }
+
+    if (declaration.status === SpjRevenueDeclarationStatus.VERIFIED) {
+      throw new BadRequestException('Tidak dapat menghapus penerimaan yang sudah diverifikasi oleh Finance / Kasir Pool.');
+    }
+
+    const [linkedAr, linkedAp] = await Promise.all([
+      this.arInvoiceRepo.findOne({ where: { sourceId: declaration.id } }),
+      this.apInvoiceRepo.findOne({ where: { sourceId: declaration.id } }),
+    ]);
+
+    if (linkedAr && MoneyHelper.isGreaterThan(linkedAr.paidAmount, 0)) {
+      throw new BadRequestException('Tidak dapat menghapus tiket agen yang invoice AR-nya sudah memiliki pelunasan pembayaran.');
+    }
+    if (linkedAp && MoneyHelper.isGreaterThan(linkedAp.paidAmount, 0)) {
+      throw new BadRequestException('Tidak dapat menghapus tiket agen yang komisi AP-nya sudah dibayarkan.');
+    }
+
+    if (linkedAr) {
+      await this.arLineRepo.delete({ invoiceId: linkedAr.id });
+      await this.arInvoiceRepo.delete({ id: linkedAr.id });
+    }
+    if (linkedAp) {
+      await this.apLineRepo.delete({ invoiceId: linkedAp.id });
+      await this.apInvoiceRepo.delete({ id: linkedAp.id });
+    }
+
+    // Pembalikan Jurnal Akrual Penjualan Tiket Agen (jika ada) agar Buku Besar GL seimbang
+    if (declaration.journalId) {
+      try {
+        await this.journalReversalService.reverseJournal(
+          declaration.journalId,
+          { reason: `Penghapusan Deklarasi Tiket Agen SPJ ${declaration.spj?.spjNo || '-'}` },
+          userId,
+          undefined,
+          true,
+        );
+      } catch (err) {
+        console.error('Error reversing agent ticket journal on delete:', err);
+      }
     }
 
     await this.revRepo.remove(declaration);

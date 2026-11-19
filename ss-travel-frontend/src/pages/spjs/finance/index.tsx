@@ -1,3 +1,4 @@
+import ConfirmDialog from '@/components/shared/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,6 +35,7 @@ import { ArrowLeft, FileText, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { formatRupiah } from './utils';
 
 // Sub-components: Dialog Modals
 import AdditionalUjModal from './components/dialogs/additional-uj-modal';
@@ -111,6 +113,11 @@ export default function SpjFinancePage() {
   const [selectedLegForMeal, setSelectedLegForMeal] = useState<any>(null);
   const [perpalModalOpen, setPerpalModalOpen] = useState(false);
   const [fullSeatModalOpen, setFullSeatModalOpen] = useState(false);
+
+  // Konfirmasi Pembatalan/Hapus Deklarasi Penerimaan
+  const [revenueToDelete, setRevenueToDelete] = useState<SpjRevenueDeclaration | null>(null);
+  const [isDeletingRevenue, setIsDeletingRevenue] = useState(false);
+
 
   // Operational related data
   const [spjMealRecords, setSpjMealRecords] = useState<SpjMealRecord[]>([]);
@@ -308,23 +315,24 @@ export default function SpjFinancePage() {
     }
   };
 
-  const handleVerifyRevenue = async (revenueId: string, status: 'VERIFIED' | 'DISCREPANCY') => {
-    try {
-      await SpjFinanceService.verifyRevenue(revenueId, status);
-      toast.success('Status verifikasi penerimaan berhasil diperbarui!');
-      if (id) loadFinanceData(id);
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Gagal memverifikasi penerimaan.');
-    }
+  const requestDeleteRevenue = (revenueId: string) => {
+    const rev = revenues.find((r) => r.id === revenueId);
+    if (!rev) return;
+    setRevenueToDelete(rev);
   };
 
-  const handleDeleteRevenue = async (revenueId: string) => {
+  const executeDeleteRevenue = async () => {
+    if (!revenueToDelete) return;
+    setIsDeletingRevenue(true);
     try {
-      await SpjFinanceService.deleteRevenue(revenueId);
-      toast.success('Deklarasi penerimaan berhasil dihapus.');
+      await SpjFinanceService.deleteRevenue(revenueToDelete.id);
+      toast.success('Deklarasi penerimaan beserta dokumen AR/AP terkait berhasil dihapus.');
+      setRevenueToDelete(null);
       if (id) loadFinanceData(id);
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Gagal menghapus deklarasi.');
+      toast.error(err.response?.data?.message || 'Gagal menghapus deklarasi penerimaan.');
+    } finally {
+      setIsDeletingRevenue(false);
     }
   };
 
@@ -534,8 +542,7 @@ export default function SpjFinancePage() {
               setAgentTicketModalOpen(true);
             }}
             onOpenRevenueForm={() => setRevenueFormOpen(true)}
-            onVerifyRevenue={handleVerifyRevenue}
-            onDeleteRevenue={handleDeleteRevenue}
+            onDeleteRevenue={requestDeleteRevenue}
           />
 
           {/* Bagian 4: Tagihan Servis Makan Restoran Mitra */}
@@ -733,6 +740,29 @@ export default function SpjFinancePage() {
         onSuccess={() => {
           if (id) loadFinanceData(id);
         }}
+      />
+
+      {/* ConfirmDialog Konfirmasi Hapus Penerimaan / Tiket Agen (Anti-Salah Klik) */}
+      <ConfirmDialog
+        open={Boolean(revenueToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setRevenueToDelete(null);
+        }}
+        title="Konfirmasi Hapus Penerimaan / Tiket Agen"
+        description={
+          revenueToDelete
+            ? `Apakah Anda yakin ingin menghapus penerimaan ini?\n\n` +
+              `• Jenis: ${revenueToDelete.declarationType}\n` +
+              `• Mitra / Pengirim: ${revenueToDelete.agent?.name || revenueToDelete.cargoSenderName || revenueToDelete.sourceReference || '-'}\n` +
+              `• Nominal Bruto: ${formatRupiah(revenueToDelete.amount)}\n\n` +
+              `Perhatian: Tindakan ini akan menghapus dokumen faktur piutang (AR Invoice) dan tagihan komisi (AP Bill) yang belum lunas, serta membalikkan pencatatan jurnal di Buku Besar GL.`
+            : ''
+        }
+        variant="danger"
+        confirmText="Ya, Hapus Penerimaan"
+        cancelText="Batal"
+        isLoading={isDeletingRevenue}
+        onConfirm={executeDeleteRevenue}
       />
     </div>
   );

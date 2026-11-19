@@ -25,7 +25,10 @@ import { BankAccountEntity } from '../@models/finance/bank-account.entity';
 import { AccountEntity } from '../@models/finance/account.entity';
 import { AgentEntity } from '../@models/master-rules/agent.entity';
 import { SeatClassEntity } from '../@models/fleet/seat-class.entity';
+import { ApInvoiceEntity } from '../@models/finance/ap-invoice.entity';
 import { ApInvoiceLineEntity } from '../@models/finance/ap-invoice-line.entity';
+import { ArInvoiceEntity } from '../@models/finance/ar-invoice.entity';
+import { ArInvoiceLineEntity } from '../@models/finance/ar-invoice-line.entity';
 import { RestaurantEntity } from '../@models/master-rules/restaurant.entity';
 
 import { FinanceModule } from '../finance/finance.module';
@@ -67,7 +70,10 @@ import { JWTService } from '../@services/jwt/jwt.service';
       AccountEntity,
       AgentEntity,
       SeatClassEntity,
+      ApInvoiceEntity,
       ApInvoiceLineEntity,
+      ArInvoiceEntity,
+      ArInvoiceLineEntity,
       RestaurantEntity,
     ]),
     FinanceModule,

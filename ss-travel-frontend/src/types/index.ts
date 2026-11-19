@@ -1393,6 +1393,20 @@ export interface SpjRevenueDeclaration {
   verifier?: User;
   verifiedAt?: string;
   notes?: string;
+  arInvoice?: {
+    id: string;
+    invoiceNo: string;
+    status: string;
+    totalAmount: number;
+    paidAmount: number;
+  };
+  apInvoice?: {
+    id: string;
+    billNo: string;
+    status: string;
+    totalAmount: number;
+    paidAmount: number;
+  };
   createdAt: string;
 }
 
@@ -2081,6 +2095,7 @@ export interface ArInvoice {
   paidAmount: number;
   sourceType: string;
   sourceId?: string;
+  settlementType?: 'BANK_TRANSFER' | 'CASH_TO_OFFICE' | 'CASH_TO_CREW' | string;
   tripId?: string;
   trip?: Spj;
   arAccountId: string;
@@ -2188,6 +2203,7 @@ export interface CreateArReceiptFormData {
 export interface ArInvoiceFilterParams {
   customerId?: string;
   status?: ArInvoiceStatus;
+  settlementType?: string;
   isDownPayment?: boolean;
   search?: string;
   startDate?: string;

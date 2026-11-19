@@ -128,6 +128,9 @@ export class ArInvoiceEntity extends BaseEntity {
   @Column({ type: 'uuid', nullable: true, name: 'source_id' })
   sourceId?: string;
 
+  @Column({ type: 'varchar', length: 50, nullable: true, name: 'settlement_type' })
+  settlementType?: string; // BANK_TRANSFER, CASH_TO_OFFICE, CASH_TO_CREW
+
   @Column({ type: 'uuid', nullable: true, name: 'trip_id' })
   tripId?: string;
 

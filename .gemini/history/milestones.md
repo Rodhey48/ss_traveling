@@ -2,6 +2,27 @@
 
 ## Phase 3: Core Implementation (In Progress)
 
+### 2026-11-19: Integrasi AR/AP Settlement Type, Otomasi Jurnal Reversal, dan Guardrail Penghapusan Pendapatan Tiket SPJ
+- **Pelacakan Metode Setoran AR Invoice (`settlementType`)**:
+  - Menambahkan kolom `settlement_type` (`BANK_TRANSFER`, `CASH_TO_OFFICE`, `CASH_TO_CREW`) pada entity `ArInvoiceEntity` dan migration database TypeORM.
+  - Menambahkan query filter dan search `settlementType` pada `ArService.findAllInvoices` backend.
+  - Memperbarui tabel Faktur Piutang di frontend (`/finance/ar-invoices`) dengan kolom dan dropdown filter "Metode Setoran".
+  - Memvisualisasikan metode setoran pada modal detail piutang (`ArInvoiceDetailModal`) dan auto-select metode pembayaran pada modal pelunasan (`CreateArReceiptModal`).
+- **Pemisahan Wewenang (Separation of Duties - SoD) Tiket Agen**:
+  - Menghilangkan tombol verifikasi penerimaan ganda dari halaman SPJ Finance (`SectionRevenues`), memusatkan verifikasi fisik pelunasan bank/kasir di modul AR (*Accounts Receivable*).
+  - Mengganti tombol verifikasi dengan status pelunasan terpadu *"Sudah Dibayar"* vs *"Belum Dibayar"*.
+- **Guardrail dan Otomasi Jurnal Pembalik (*Reversal*) saat Pembatalan Pendapatan**:
+  - Memperketat validasi `SpjRevenueService.delete`: menolak penghapusan penerimaan tiket jika faktur AR sudah memiliki pembayaran (`paidAmount > 0`) atau tagihan komisi AP sudah dibayar.
+  - Menghapus dokumen sub-ledger `ar_invoices` dan `ap_invoices` terkait secara bersih dan atomik.
+  - Mengintegrasikan `JournalReversalService.reverseJournal` dengan flag `allowOperationalReversal = true` saat menghapus deklarasi tiket agen, memastikan jurnal akrual GL dibalikkan secara otomatis ke status `REVERSED` dan jurnal pembalik `[REVERSAL JV/...]` terbit seketika.
+  - Menerbitkan jurnal pembalik untuk transaksi historis pada database sehingga Laba Rugi dan Neraca Saldo tetap seimbang.
+- **Dialog Konfirmasi Interaktif Anti-Salah Klik (ConfirmDialog)**:
+  - Menerapkan komponen modal internal `ConfirmDialog` (dengan variant `danger`) pada tombol hapus deklarasi penerimaan SPJ untuk mencegah klik tidak sengaja, menampilkan ringkasan data mitra, nominal bruto, dan peringatan dampak akuntansi.
+- **Verifikasi Kualitas Penuh**:
+  - Frontend Vite React `tsc -b && vite build` lulus 100%.
+  - Backend NestJS `nest build` lulus 100%.
+  - Seluruh skenario E2E lifecycle test `spj-finance-lifecycle.e2e-spec.ts` (13/13 test) lulus 100%.
+
 ### 2026-11-19: Refactoring Modular & Dekomposisi Komponen Halaman SPJ Finance (`/spjs/:id/finance`) Completed
 - **Dekomposisi Menyeluruh File Raksasa (`index.tsx` 3.400+ Baris $\to$ ~700 Baris)**:
   - Berhasil memecah arsitektur monolitik halaman keuangan SPJ menjadi komponen-komponen terisolasi berukuran kecil, fokus, dan mudah di-maintain (*Single Responsibility Principle*).

@@ -147,6 +147,11 @@ export class VerifySpjRevenueDeclarationDto {
   @IsEnum(SpjRevenueDeclarationStatus)
   status!: SpjRevenueDeclarationStatus;
 
+  @ApiPropertyOptional({ description: 'ID Rekening Bank jika verifikasi pelunasan transfer bank' })
+  @IsOptional()
+  @IsUUID()
+  bankAccountId?: string;
+
   @ApiPropertyOptional({ description: 'Catatan verifikasi kasir' })
   @IsOptional()
   @IsString()

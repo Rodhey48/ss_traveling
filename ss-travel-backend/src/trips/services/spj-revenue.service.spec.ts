@@ -7,6 +7,7 @@ import {
   CrewMealPaymentEntity,
   SpjCrewAssignmentEntity,
   SpjRevenueDeclarationType,
+  SpjRevenueDeclarationStatus,
   CrewMealPaymentCategory,
   CrewAssignmentRole,
 } from '../../@models/trips';
@@ -14,6 +15,12 @@ import { AccountEntity } from '../../@models/finance/account.entity';
 import { AgentEntity, AgentType, AgentSettlementType } from '../../@models/master-rules/agent.entity';
 import { BankAccountEntity } from '../../@models/finance/bank-account.entity';
 import { AccountingPostingService } from '../../finance/services/accounting-posting.service';
+import { JournalReversalService } from '../../finance/services/journal-reversal.service';
+import { DocumentSequenceService } from '../../finance/services/document-sequence.service';
+import { ArInvoiceEntity } from '../../@models/finance/ar-invoice.entity';
+import { ArInvoiceLineEntity } from '../../@models/finance/ar-invoice-line.entity';
+import { ApInvoiceEntity } from '../../@models/finance/ap-invoice.entity';
+import { ApInvoiceLineEntity } from '../../@models/finance/ap-invoice-line.entity';
 
 describe('SpjRevenueService', () => {
   let service: SpjRevenueService;
@@ -24,6 +31,11 @@ describe('SpjRevenueService', () => {
   let accountRepo: any;
   let agentRepo: any;
   let bankAccountRepo: any;
+  let arInvoiceRepo: any;
+  let arLineRepo: any;
+  let apInvoiceRepo: any;
+  let apLineRepo: any;
+  let documentSequenceService: any;
   let postingService: any;
 
   beforeEach(async () => {
@@ -72,6 +84,40 @@ describe('SpjRevenueService', () => {
       findOne: jest.fn(),
     };
 
+    arInvoiceRepo = {
+      create: jest.fn((dto) => ({ id: 'mock-ar-id', ...dto })),
+      save: jest.fn((entity) => Promise.resolve({ id: entity.id || 'mock-ar-id', ...entity })),
+      findOne: jest.fn(),
+      find: jest.fn().mockResolvedValue([]),
+      delete: jest.fn(),
+    };
+
+    arLineRepo = {
+      create: jest.fn((dto) => ({ id: 'mock-ar-line-id', ...dto })),
+      save: jest.fn((entity) => Promise.resolve({ id: entity.id || 'mock-ar-line-id', ...entity })),
+      delete: jest.fn(),
+    };
+
+    apInvoiceRepo = {
+      create: jest.fn((dto) => ({ id: 'mock-ap-id', ...dto })),
+      save: jest.fn((entity) => Promise.resolve({ id: entity.id || 'mock-ap-id', ...entity })),
+      findOne: jest.fn(),
+      find: jest.fn().mockResolvedValue([]),
+      delete: jest.fn(),
+    };
+
+    apLineRepo = {
+      create: jest.fn((dto) => ({ id: 'mock-ap-line-id', ...dto })),
+      save: jest.fn((entity) => Promise.resolve({ id: entity.id || 'mock-ap-line-id', ...entity })),
+      delete: jest.fn(),
+    };
+
+    documentSequenceService = {
+      getNextDocumentNumber: jest.fn().mockImplementation((type, period, prefix) =>
+        Promise.resolve(`${prefix}/0001`),
+      ),
+    };
+
     postingService = {
       postJournal: jest.fn().mockResolvedValue({ id: 'journal-uuid-1', journalNo: 'JV/2611/0001' }),
     };
@@ -86,7 +132,16 @@ describe('SpjRevenueService', () => {
         { provide: getRepositoryToken(AccountEntity), useValue: accountRepo },
         { provide: getRepositoryToken(AgentEntity), useValue: agentRepo },
         { provide: getRepositoryToken(BankAccountEntity), useValue: bankAccountRepo },
+        { provide: getRepositoryToken(ArInvoiceEntity), useValue: arInvoiceRepo },
+        { provide: getRepositoryToken(ArInvoiceLineEntity), useValue: arLineRepo },
+        { provide: getRepositoryToken(ApInvoiceEntity), useValue: apInvoiceRepo },
+        { provide: getRepositoryToken(ApInvoiceLineEntity), useValue: apLineRepo },
+        { provide: DocumentSequenceService, useValue: documentSequenceService },
         { provide: AccountingPostingService, useValue: postingService },
+        {
+          provide: JournalReversalService,
+          useValue: { reverseJournal: jest.fn().mockResolvedValue({ id: 'rev-jnl-1' }) },
+        },
       ],
     }).compile();
 
@@ -170,6 +225,80 @@ describe('SpjRevenueService', () => {
       expect(postingService.postJournal).toHaveBeenCalled();
       expect(revRepo.save).toHaveBeenCalled();
       expect(result).toBeDefined();
+    });
+  });
+
+  describe('verify', () => {
+    it('harus menolak verifikasi manual untuk CASH_TO_CREW untuk mencegah double counting dengan Kasir Pool', async () => {
+      revRepo.findOne.mockResolvedValue({
+        id: 'rev-cash-crew',
+        settlementType: AgentSettlementType.CASH_TO_CREW,
+        status: SpjRevenueDeclarationStatus.DECLARED,
+      });
+
+      await expect(
+        service.verify(
+          'rev-cash-crew',
+          { status: SpjRevenueDeclarationStatus.VERIFIED },
+          'finance-1',
+        ),
+      ).rejects.toThrow('Setoran tunai kru (CASH_TO_CREW) ditagihkan dan diverifikasi oleh Kasir Pool');
+    });
+
+    it('harus memposting jurnal pelunasan bank saat verifikasi BANK_TRANSFER disetujui Finance', async () => {
+      revRepo.findOne.mockResolvedValue({
+        id: 'rev-bank',
+        settlementType: AgentSettlementType.BANK_TRANSFER,
+        amount: '1250000.00',
+        spjId: 'spj-1',
+        status: SpjRevenueDeclarationStatus.DECLARED,
+        agent: { name: 'Agen Tiket.com', agentType: AgentType.ONLINE_OTA },
+        spj: { spjNo: 'SPJ/001' },
+      });
+
+      bankAccountRepo.findOne.mockResolvedValue({
+        id: 'bank-bca-id',
+        bankName: 'BCA',
+        accountId: 'gl-bank-bca-id',
+      });
+
+      accountRepo.find.mockResolvedValue([
+        { id: 'gl-piutang-ota', code: '12102' },
+        { id: 'gl-bank-bca-id', code: '11121' },
+      ]);
+
+      const result = await service.verify(
+        'rev-bank',
+        {
+          status: SpjRevenueDeclarationStatus.VERIFIED,
+          bankAccountId: 'bank-bca-id',
+        },
+        'finance-1',
+      );
+
+      expect(postingService.postJournal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sourceType: 'BANK_TRANSACTION',
+          idempotencyKey: 'SPJ-AGENT-BANK-SETTLE-rev-bank',
+        }),
+        'finance-1',
+      );
+      expect(result.status).toBe(SpjRevenueDeclarationStatus.VERIFIED);
+    });
+
+    it('harus menolak jika deklarasi penerimaan sudah pernah diverifikasi sebelumnya', async () => {
+      revRepo.findOne.mockResolvedValue({
+        id: 'rev-already-verified',
+        status: SpjRevenueDeclarationStatus.VERIFIED,
+      });
+
+      await expect(
+        service.verify(
+          'rev-already-verified',
+          { status: SpjRevenueDeclarationStatus.VERIFIED },
+          'finance-1',
+        ),
+      ).rejects.toThrow('Deklarasi penerimaan ini sudah diverifikasi sebelumnya.');
     });
   });
 });

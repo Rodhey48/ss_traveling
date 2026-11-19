@@ -120,11 +120,12 @@ export const SpjFinanceService = {
   verifyRevenue: async (
     revenueId: string,
     status: 'VERIFIED' | 'DISCREPANCY',
-    notes?: string,
+    data?: { bankAccountId?: string; notes?: string },
   ): Promise<SpjRevenueDeclaration> => {
     const response = await api.put(`api/v1/spjs/revenues/${revenueId}/verify`, {
       status,
-      notes,
+      bankAccountId: data?.bankAccountId,
+      notes: data?.notes,
     });
     return response.data.data;
   },

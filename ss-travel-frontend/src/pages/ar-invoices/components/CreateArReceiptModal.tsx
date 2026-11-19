@@ -51,6 +51,23 @@ export function CreateArReceiptModal({ open, onOpenChange, invoice, onSuccess }:
       setNotes('');
       setReceiptDate(new Date().toISOString().split('T')[0]);
 
+      // Otomatis pilih metode pembayaran berdasarkan deklarasi setoran agen
+      const st =
+        invoice.settlementType ||
+        (invoice.notes?.includes('BANK_TRANSFER')
+          ? 'BANK_TRANSFER'
+          : invoice.notes?.includes('CASH_TO_OFFICE') || invoice.notes?.includes('CASH_TO_CREW')
+            ? 'CASH'
+            : invoice.sourceType === 'OTA_SETTLEMENT'
+              ? 'BANK_TRANSFER'
+              : null);
+
+      if (st === 'BANK_TRANSFER') {
+        setPaymentMethod('BANK_TRANSFER');
+      } else if (st === 'CASH' || st === 'CASH_TO_OFFICE' || st === 'CASH_TO_CREW') {
+        setPaymentMethod('CASH');
+      }
+
       CashBankService.findAllBankAccounts().then((res) => {
         const data = res.data || [];
         setBankAccounts(data.filter((b) => b.isActive));
@@ -121,6 +138,31 @@ export function CreateArReceiptModal({ open, onOpenChange, invoice, onSuccess }:
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Banner Metode Setoran Mitra Agen */}
+          {(invoice.settlementType ||
+            invoice.notes?.includes('BANK_TRANSFER') ||
+            invoice.notes?.includes('CASH_TO_OFFICE') ||
+            invoice.notes?.includes('CASH_TO_CREW')) && (
+            <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-900/60 rounded-xl flex items-center justify-between text-xs text-indigo-950 dark:text-indigo-200">
+              <span className="font-medium flex items-center gap-1.5">
+                <span>Rute Setoran Mitra Agen:</span>
+                <strong className="text-indigo-700 dark:text-indigo-300">
+                  {invoice.settlementType === 'BANK_TRANSFER' ||
+                  invoice.notes?.includes('BANK_TRANSFER') ||
+                  invoice.sourceType === 'OTA_SETTLEMENT'
+                    ? '🏦 Transfer Bank Korporat'
+                    : invoice.settlementType === 'CASH_TO_OFFICE' ||
+                        invoice.notes?.includes('CASH_TO_OFFICE')
+                      ? '🏢 Kas Kantor (Setor Tunai)'
+                      : '🚚 Titip Kru Bus (Kas Pool)'}
+                </strong>
+              </span>
+              <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-mono font-semibold">
+                Sesuai Deklarasi SPJ
+              </span>
+            </div>
+          )}
+
           <div className="p-4 bg-slate-50/80 rounded-xl border border-slate-200 space-y-1.5">
             <div className="flex justify-between text-xs text-slate-500">
               <span>Total Nilai Invoice:</span>
