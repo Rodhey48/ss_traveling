@@ -19,6 +19,7 @@ import {
   SpjPaymentMethod,
   SpjAdditionalRequestStatus,
   CrewAssignmentRole,
+  TripServiceType,
 } from '../../@models/trips';
 import { AccountEntity } from '../../@models/finance/account.entity';
 import { BankAccountEntity } from '../../@models/finance/bank-account.entity';
@@ -174,14 +175,31 @@ export class SpjUjService {
         let creditAccountId: string | undefined;
         let paymentSourceLabel = 'Kas/Bank';
 
-        if (
-          dto.paymentMethod === SpjPaymentMethod.BANK_TRANSFER &&
-          dto.bankAccountId
-        ) {
-          const bank = await this.bankAccountRepo.findOne({
-            where: { id: dto.bankAccountId },
-          });
+        if (dto.paymentMethod === SpjPaymentMethod.BANK_TRANSFER) {
+          let bank = dto.bankAccountId
+            ? await this.bankAccountRepo.findOne({
+                where: { id: dto.bankAccountId },
+              })
+            : null;
+
+          if (!bank) {
+            const spjForBank = await this.spjRepo.findOne({ where: { id: spjId } });
+            const targetCode =
+              spjForBank?.serviceType === TripServiceType.WISATA
+                ? 'BANK-BCA-OPS-WIS'
+                : 'BANK-BCA-OPS-AKAP';
+            bank = await this.bankAccountRepo.findOne({
+              where: [
+                { code: targetCode, isActive: true },
+                { code: 'BANK-BCA-OPS-AKAP', isActive: true },
+                { isActive: true },
+              ],
+            });
+          }
+
           if (bank) {
+            savedDisbursement.bankAccountId = bank.id;
+            await this.disbRepo.save(savedDisbursement);
             creditAccountId = bank.accountId;
             paymentSourceLabel = bank.bankName ? `Bank ${bank.bankName}` : 'Bank Transfer';
           }

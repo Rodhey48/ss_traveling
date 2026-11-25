@@ -21,6 +21,7 @@ import {
   SpjExpenseType,
   TripServiceType,
   SpjRevenueDeclarationEntity,
+  SpjRevenueDeclarationStatus,
   CrewMealPaymentEntity,
   CrewMealPaymentCategory,
   CrewMealPaymentStatus,
@@ -28,6 +29,9 @@ import {
   CashAccountEntity,
   AccountEntity,
   JournalSourceType,
+  ArInvoiceEntity,
+  ArInvoiceStatus,
+  AgentSettlementType,
 } from '../../@models';
 import { AccountingPostingService } from '../../finance/services/accounting-posting.service';
 import { DocumentSequenceService } from '../../finance/services/document-sequence.service';
@@ -630,7 +634,40 @@ export class CashierSettlementService {
 
         await manager.save(savedSettlement);
 
-        // 5. Posting Jurnal Rekonsiliasi SPJ Otomatis via AccountingPostingService
+        // 5. Update status deklarasi penerimaan SPJ menjadi VERIFIED
+        const declarations = manager && typeof manager.find === 'function'
+          ? await manager.find(SpjRevenueDeclarationEntity, {
+              where: { spjId: spj.id },
+            })
+          : [];
+        for (const decl of declarations) {
+          if (decl.status !== SpjRevenueDeclarationStatus.VERIFIED) {
+            decl.status = SpjRevenueDeclarationStatus.VERIFIED;
+            decl.verifiedBy = cashierId;
+            decl.verifiedAt = new Date();
+            await manager.save(decl);
+          }
+        }
+
+        // 6. Sinkronisasi AR Invoice tiket agen yang dititipkan tunai ke kru (CASH_TO_CREW)
+        // Karena kasir pool telah menerima fisik kasnya, invoice AR resmi lunas (PAID)
+        const arInvoices = manager && typeof manager.find === 'function'
+          ? await manager.find(ArInvoiceEntity, {
+              where: {
+                tripId: spj.id,
+                settlementType: AgentSettlementType.CASH_TO_CREW,
+              },
+            })
+          : [];
+        for (const ar of arInvoices) {
+          if (ar.status !== ArInvoiceStatus.PAID) {
+            ar.status = ArInvoiceStatus.PAID;
+            ar.paidAmount = ar.totalAmount;
+            await manager.save(ar);
+          }
+        }
+
+        // 7. Posting Jurnal Rekonsiliasi SPJ Otomatis via AccountingPostingService
         const journal = await this.postSettlementReconciliationJournal(
           savedSettlement,
           spj,
@@ -686,8 +723,10 @@ export class CashierSettlementService {
           '54102', // Beban Fee Korlap
           '58101', // Beban Selisih Kasir Pool
           '41101', // Pendapatan Tiket AKAP
+          '42101', // Pendapatan Sewa Bus Pariwisata / Charter
           '43101', // Pendapatan Kargo
           '23101', // Utang Kompensasi Kru
+          '12101', // Piutang Sewa Bus Pariwisata / Charter
           '12102', // Piutang Agen Online (OTA)
           '12103', // Piutang Agen Offline (Loket)
         ]),
@@ -710,6 +749,7 @@ export class CashierSettlementService {
     const cuciAcc = accountMap.get('52103') || parkirAcc;
     const tiketAcc = accountMap.get('41101');
     const kargoAcc = accountMap.get('43101');
+    const charterAcc = accountMap.get('42101') || accountMap.get('12101');
 
     if (!kasPoolAcc || !ujAcc) {
       throw new BadRequestException('Akun Kas Pool atau UJ Kru tidak ditemukan dalam bagan akun COA.');
@@ -823,6 +863,7 @@ export class CashierSettlementService {
     }
 
     let totalDirectTiketRev = 0;
+    let totalCharterRev = 0;
     let totalAgentTiketPiutangSettled = 0;
     let totalKargoRev = 0;
 
@@ -835,6 +876,10 @@ export class CashierSettlementService {
       if (decl.type.includes('CARGO')) {
         totalKargoRev = Number(
           MoneyHelper.add(totalKargoRev, decl.amount),
+        );
+      } else if (decl.type === 'CHARTER_CASH') {
+        totalCharterRev = Number(
+          MoneyHelper.add(totalCharterRev, decl.amount),
         );
       } else if ((decl as any).hasJournal) {
         // Tiket agen yang sudah terbentuk jurnal piutangnya: Kasir mengkredit Piutang Agen (12103)
@@ -854,6 +899,20 @@ export class CashierSettlementService {
         debit: 0,
         credit: totalDirectTiketRev,
         description: `Pendapatan tiket kas tunai perjalanan SPJ ${spj.spjNo}`,
+        tripId: spj.id,
+        vehicleId: spj.vehicleId,
+        businessUnitId,
+        profitCenterId,
+        costCenterId,
+      });
+    }
+
+    if (charterAcc && MoneyHelper.isGreaterThan(totalCharterRev, 0)) {
+      lines.push({
+        accountId: charterAcc.id,
+        debit: 0,
+        credit: totalCharterRev,
+        description: `Penerimaan kas pelunasan sewa bus pariwisata SPJ ${spj.spjNo}`,
         tripId: spj.id,
         vehicleId: spj.vehicleId,
         businessUnitId,

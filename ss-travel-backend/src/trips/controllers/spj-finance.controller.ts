@@ -421,4 +421,19 @@ export class SpjFinanceController {
       data,
     };
   }
+
+  @Delete('crew-payments/:paymentId')
+  @RequirePermissions('SPJ:update')
+  @ApiOperation({ summary: 'Hapus / batalkan baris kompensasi kru yang belum cair' })
+  async deleteCrewPayment(
+    @Param('paymentId') paymentId: string,
+    @Req() req: RequestInterface,
+  ): Promise<ResponseInterface> {
+    await this.crewMealPaymentsService.delete(paymentId, req.user.id);
+    return {
+      status: true,
+      message: 'Baris hak kompensasi kru berhasil dihapus',
+    };
+  }
 }
+

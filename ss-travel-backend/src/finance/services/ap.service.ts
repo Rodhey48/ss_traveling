@@ -22,6 +22,8 @@ import {
   RestaurantEntity,
   SpjEntity,
   SpjLegEntity,
+  SpjMealRecordEntity,
+  SpjMealRecordStatus,
   JournalSourceType,
 } from '../../@models';
 import {
@@ -92,6 +94,20 @@ export class ApService {
     const billedResults = await billedLineQuery.getRawMany();
     const billedTripIds: string[] = billedResults.map((r) => r.tripId);
 
+    // Ambil juga trip_id yang sudah dibayar lunas pada settlement batch restoran mitra
+    const paidBatchRecords = await this.dataSource
+      .getRepository(SpjMealRecordEntity)
+      .find({
+        where: {
+          restaurantId,
+          status: SpjMealRecordStatus.PAID,
+        },
+        select: ['spjId'],
+      });
+    const paidBatchSpjIds = paidBatchRecords.map((r) => r.spjId).filter(Boolean);
+
+    const excludedTripIds = Array.from(new Set([...billedTripIds, ...paidBatchSpjIds]));
+
     // 2. Kueri SPJ AKAP
     const spjQuery = this.spjRepo
       .createQueryBuilder('spj')
@@ -102,8 +118,8 @@ export class ApService {
       .where('spj.serviceType = :serviceType', { serviceType: 'AKAP' })
       .orderBy('spj.createdAt', 'DESC');
 
-    if (billedTripIds.length > 0) {
-      spjQuery.andWhere('spj.id NOT IN (:...billedTripIds)', { billedTripIds });
+    if (excludedTripIds.length > 0) {
+      spjQuery.andWhere('spj.id NOT IN (:...excludedTripIds)', { excludedTripIds });
     }
 
     const availableSpjs = await spjQuery.getMany();
@@ -290,7 +306,21 @@ export class ApService {
         lines,
       });
 
-      return await manager.save(ApInvoiceEntity, invoice);
+      const savedInvoice = await manager.save(ApInvoiceEntity, invoice);
+
+      // Sinkronisasi status SpjMealRecordEntity agar tidak bisa ditagihkan ganda di settlement batch
+      if (typeof manager.update === 'function') {
+        await manager.update(
+          SpjMealRecordEntity,
+          {
+            spjId: In(tripIds),
+            restaurantId: dto.restaurantId,
+          },
+          { status: SpjMealRecordStatus.PAID },
+        );
+      }
+
+      return savedInvoice;
     });
   }
 

@@ -19,6 +19,7 @@ import {
   CoordinationFeeBatchStatus,
 } from '../../@models/finance/coordination-fee-batch.entity';
 import { CoordinatorEntity } from '../../@models/master-rules/coordinator.entity';
+import { BankAccountEntity } from '../../@models';
 import { AccountingPostingService } from './accounting-posting.service';
 import { DocumentSequenceService } from './document-sequence.service';
 import { JournalReversalService } from './journal-reversal.service';
@@ -33,6 +34,7 @@ describe('CoordinationFeesService', () => {
   let batchRepo: any;
   let accountRepo: any;
   let cashAccountRepo: any;
+  let bankAccountRepo: any;
   let accountingPostingService: any;
   let sequenceService: any;
   let journalReversalService: any;
@@ -81,6 +83,9 @@ describe('CoordinationFeesService', () => {
     cashAccountRepo = {
       findOne: jest.fn(),
     };
+    bankAccountRepo = {
+      findOne: jest.fn(),
+    };
     accountingPostingService = {
       postJournal: jest.fn().mockResolvedValue({ id: 'jv-1', journalNo: 'JV-202611-0001' }),
     };
@@ -102,6 +107,7 @@ describe('CoordinationFeesService', () => {
         { provide: getRepositoryToken(CoordinationFeeBatchEntity), useValue: batchRepo },
         { provide: getRepositoryToken(AccountEntity), useValue: accountRepo },
         { provide: getRepositoryToken(CashAccountEntity), useValue: cashAccountRepo },
+        { provide: getRepositoryToken(BankAccountEntity), useValue: bankAccountRepo },
         { provide: AccountingPostingService, useValue: accountingPostingService },
         { provide: DocumentSequenceService, useValue: sequenceService },
         { provide: JournalReversalService, useValue: journalReversalService },

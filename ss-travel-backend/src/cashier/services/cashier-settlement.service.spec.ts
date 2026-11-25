@@ -17,12 +17,17 @@ import {
   SpjFinancialStatus,
   SpjOperationalStatus,
   SpjExpenseType,
+  TripServiceType,
   SpjExpensePaymentSource,
+  SpjRevenueDeclarationEntity,
   SpjRevenueDeclarationType,
   SpjRevenueDeclarationStatus,
   CrewMealPaymentStatus,
   CashAccountEntity,
   AccountEntity,
+  ArInvoiceEntity,
+  ArInvoiceStatus,
+  AgentSettlementType,
 } from '../../@models';
 import { AccountingPostingService } from '../../finance/services/accounting-posting.service';
 import { DocumentSequenceService } from '../../finance/services/document-sequence.service';
@@ -354,6 +359,24 @@ describe('CashierSettlementService', () => {
             if (entityClass === CrewCashSettlementEntity) return Promise.resolve(null);
             return Promise.resolve(null);
           }),
+          find: jest.fn().mockImplementation((entityClass) => {
+            if (entityClass === CrewCashRemittanceEntity) {
+              return Promise.resolve([
+                {
+                  amount: 800000,
+                  status: RemittanceStatus.VERIFIED,
+                  allocations: [{ revenueDeclarationId: 'decl-01', allocatedAmount: 800000 }],
+                },
+              ]);
+            }
+            if (entityClass === SpjRevenueDeclarationEntity) {
+              return Promise.resolve(mockSpj.revenueDeclarations || []);
+            }
+            if (entityClass === ArInvoiceEntity) {
+              return Promise.resolve([]);
+            }
+            return Promise.resolve([]);
+          }),
           create: jest.fn((_, dto) => ({ id: 'mock-settle-id', ...dto })),
           save: jest.fn((e) => Promise.resolve({ id: e.id || 'mock-settle-id', ...e })),
           createQueryBuilder: jest.fn(() => ({
@@ -382,6 +405,140 @@ describe('CashierSettlementService', () => {
       expect(result.bkmNo).toBe('BKM/2610/0001');
       expect(result.bkkNo).toBe('BKK/2610/0001');
       expect(accountingPostingService.postJournal).toHaveBeenCalled();
+    });
+
+    it('harus memvalidasi pelunasan AR tiket agen CASH_TO_CREW dan memetakan CHARTER_CASH ke akun 42101', async () => {
+      const mockSpj: any = {
+        id: 'spj-wisata-01',
+        companyId: 'comp-01',
+        spjNo: 'SPJ/WIS/2610/0001',
+        serviceType: TripServiceType.WISATA,
+        vehicleId: 'veh-02',
+        financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT,
+        ujs: [
+          {
+            disbursements: [{ amount: 1000000 }],
+            returns: [{ amount: 1000000 }],
+          },
+        ],
+        expenses: [],
+        revenueDeclarations: [
+          {
+            id: 'decl-charter',
+            declarationType: SpjRevenueDeclarationType.CHARTER_CASH,
+            amount: '12000000.00',
+            status: SpjRevenueDeclarationStatus.DECLARED,
+          },
+          {
+            id: 'decl-agent-crew',
+            declarationType: SpjRevenueDeclarationType.TICKET_AGENT,
+            amount: '500000.00',
+            settlementType: AgentSettlementType.CASH_TO_CREW,
+            status: SpjRevenueDeclarationStatus.DECLARED,
+          },
+        ],
+        crewMealPayments: [],
+      };
+
+      const mockArInvoice: any = {
+        id: 'ar-inv-01',
+        invoiceNo: 'INV/AR/2610/0001',
+        tripId: 'spj-wisata-01',
+        settlementType: AgentSettlementType.CASH_TO_CREW,
+        status: ArInvoiceStatus.APPROVED,
+        totalAmount: 500000,
+        paidAmount: 0,
+      };
+
+      const mockCashAccount: any = {
+        id: 'cash-acc-id',
+        code: 'CASH-POOL-CIPUTAT',
+        accountId: 'acc-kas-id',
+      };
+
+      accountRepo.find.mockResolvedValue([
+        { id: 'acc-kas-id', code: '11101' },
+        { id: 'acc-uj-id', code: '13101' },
+        { id: 'acc-charter-id', code: '42101' },
+        { id: 'acc-piutang-agen-id', code: '12103' },
+      ]);
+
+      spjRepo.findOne.mockResolvedValue(mockSpj);
+      remittanceRepo.find.mockResolvedValue([
+        {
+          amount: 12500000,
+          status: RemittanceStatus.VERIFIED,
+          allocations: [
+            { revenueDeclarationId: 'decl-charter', allocatedAmount: 12000000 },
+            { revenueDeclarationId: 'decl-agent-crew', allocatedAmount: 500000 },
+          ],
+        },
+      ]);
+
+      dataSource.transaction.mockImplementation(async (cb: any) => {
+        const mockManager = {
+          findOne: jest.fn().mockImplementation((entityClass) => {
+            if (entityClass === SpjEntity) return Promise.resolve(mockSpj);
+            if (entityClass === CashAccountEntity) return Promise.resolve(mockCashAccount);
+            if (entityClass === CrewCashSettlementEntity) return Promise.resolve(null);
+            return Promise.resolve(null);
+          }),
+          find: jest.fn().mockImplementation((entityClass) => {
+            if (entityClass === CrewCashRemittanceEntity) {
+              return Promise.resolve([
+                {
+                  amount: 12500000,
+                  status: RemittanceStatus.VERIFIED,
+                  allocations: [
+                    { revenueDeclarationId: 'decl-charter', allocatedAmount: 12000000 },
+                    { revenueDeclarationId: 'decl-agent-crew', allocatedAmount: 500000 },
+                  ],
+                },
+              ]);
+            }
+            if (entityClass === SpjRevenueDeclarationEntity) {
+              return Promise.resolve(mockSpj.revenueDeclarations);
+            }
+            if (entityClass === ArInvoiceEntity) {
+              return Promise.resolve([mockArInvoice]);
+            }
+            return Promise.resolve([]);
+          }),
+          create: jest.fn((_, dto) => ({ id: 'mock-settle-id', ...dto })),
+          save: jest.fn((e) => Promise.resolve({ id: e.id || 'mock-settle-id', ...e })),
+          createQueryBuilder: jest.fn(() => ({
+            update: jest.fn().mockReturnThis(),
+            set: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({ affected: 1 }),
+          })),
+        };
+        return cb(mockManager);
+      });
+
+      const result = await service.processSettlement(
+        {
+          spjId: 'spj-wisata-01',
+          cashAccountId: 'cash-acc-id',
+        },
+        'cashier-user-id',
+      );
+
+      expect(result).toBeDefined();
+      expect(result.status).toBe(CrewCashSettlementStatus.VERIFIED);
+      // Deklarasi penerimaan terupdate menjadi VERIFIED
+      expect(mockSpj.revenueDeclarations[0].status).toBe(SpjRevenueDeclarationStatus.VERIFIED);
+      expect(mockSpj.revenueDeclarations[1].status).toBe(SpjRevenueDeclarationStatus.VERIFIED);
+      // AR Invoice tiket agen CASH_TO_CREW terupdate menjadi PAID
+      expect(mockArInvoice.status).toBe(ArInvoiceStatus.PAID);
+      expect(mockArInvoice.paidAmount).toBe(500000);
+
+      // Verifikasi jurnal: CHARTER_CASH dialirkan ke akun 42101
+      expect(accountingPostingService.postJournal).toHaveBeenCalled();
+      const journalArg = accountingPostingService.postJournal.mock.calls[0][0];
+      const charterLine = journalArg.lines.find((l: any) => l.accountId === 'acc-charter-id');
+      expect(charterLine).toBeDefined();
+      expect(charterLine.credit).toBe(12000000);
     });
 
     it('harus menolak jika SPJ sudah berstatus SETTLED', async () => {

@@ -11,6 +11,7 @@ import {
   CashAccountEntity,
   AccountEntity,
   UsersEntity,
+  ArInvoiceEntity,
 } from '../@models';
 
 import { FinanceModule } from '../finance/finance.module';
@@ -34,6 +35,7 @@ import { JWTService } from '../@services/jwt/jwt.service';
       CashAccountEntity,
       AccountEntity,
       UsersEntity,
+      ArInvoiceEntity,
     ]),
     FinanceModule,
     TripsModule,

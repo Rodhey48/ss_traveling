@@ -202,6 +202,10 @@ export const SpjFinanceService = {
     return response.data.data;
   },
 
+  deleteCrewPayment: async (paymentId: string): Promise<void> => {
+    await api.delete(`api/v1/spjs/crew-payments/${paymentId}`);
+  },
+
   // -------------------------------------------------------------
   // 5. SERVIS MAKAN PENUMPANG RESTORAN MITRA (AP INVOICE VENDOR)
   // -------------------------------------------------------------

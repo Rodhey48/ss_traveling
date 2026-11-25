@@ -10,6 +10,7 @@ import {
   SpjLegEntity,
   AccountEntity,
   CashAccountEntity,
+  BankAccountEntity,
   RestaurantEntity,
   JournalSourceType,
 } from '../../@models';
@@ -50,6 +51,9 @@ export class RestaurantSettlementsService {
 
     @InjectRepository(CashAccountEntity)
     private readonly cashAccountRepo: Repository<CashAccountEntity>,
+
+    @InjectRepository(BankAccountEntity)
+    private readonly bankAccountRepo: Repository<BankAccountEntity>,
 
     private readonly accountingPostingService: AccountingPostingService,
     private readonly journalReversalService: JournalReversalService,
@@ -137,6 +141,22 @@ export class RestaurantSettlementsService {
         discrepancyNotes: dto.discrepancyNotes,
       });
     } else {
+      // Jika nominal kupon berubah dan sudah ada jurnal akrual awal, balikkan jurnal lama agar GL tetap sinkron
+      if (record.journalId && record.totalAmount !== totalAmount) {
+        try {
+          await this.journalReversalService.reverseJournal(
+            record.journalId,
+            { reason: `Revisi Kupon Makan SPJ ${spj.spjNo} dari ${record.actualPax} Pax ke ${actualPax} Pax` },
+            userId,
+            undefined,
+            true,
+          );
+          record.journalId = undefined;
+        } catch (revErr) {
+          console.error('Error reversing outdated meal accrual journal:', revErr);
+        }
+      }
+
       record.restaurantId = restaurant.id;
       record.manifestPax = manifestPax;
       record.actualPax = actualPax;
@@ -178,7 +198,7 @@ export class RestaurantSettlementsService {
                 costCenterId: spj.costCenterId,
               },
             ],
-            idempotencyKey: `SPJ-MEAL-ACCRUAL-${spj.id}-${leg?.id || 'main'}`,
+            idempotencyKey: `SPJ-MEAL-ACCRUAL-${spj.id}-${leg?.id || 'main'}-${Date.now()}`,
           },
           userId,
         );
@@ -225,6 +245,8 @@ export class RestaurantSettlementsService {
           record.journalId,
           { reason: `Penghapusan Manual Kupon Makan SPJ ${record.spj?.spjNo || '-'}` },
           userId,
+          undefined,
+          true,
         );
       } catch (err) {
         console.error('Error reversing meal accrual journal:', err);
@@ -248,7 +270,16 @@ export class RestaurantSettlementsService {
       .leftJoinAndSelect('meal.spjLeg', 'leg')
       .leftJoinAndSelect('meal.restaurant', 'restaurant')
       .where('meal.status = :status', { status: SpjMealRecordStatus.UNPAID })
-      .andWhere('meal.total_amount > 0');
+      .andWhere('meal.total_amount > 0')
+      .andWhere(
+        `NOT EXISTS (
+          SELECT 1 FROM ap_invoice_lines ail
+          INNER JOIN ap_invoices ai ON ai.id = ail.invoice_id
+          WHERE ail.trip_id = meal.spj_id
+            AND ai.vendor_id = meal.restaurant_id
+            AND ai.status != 'CANCELLED'
+        )`,
+      );
 
     if (filter?.restaurantId) {
       qb.andWhere('meal.restaurant_id = :restId', { restId: filter.restaurantId });
@@ -296,12 +327,29 @@ export class RestaurantSettlementsService {
       throw new NotFoundException(`Restoran ID '${dto.restaurantId}' tidak ditemukan.`);
     }
 
-    const bankAccount = await this.cashAccountRepo.findOne({
+    let targetCreditAccountId: string | undefined;
+    let paymentSourceLabel = 'Bank/Kas';
+
+    const bankAccount = await this.bankAccountRepo.findOne({
       where: { id: dto.bankAccountId },
       relations: ['account'],
     });
 
-    if (!bankAccount || !bankAccount.accountId) {
+    if (bankAccount && bankAccount.accountId) {
+      targetCreditAccountId = bankAccount.accountId;
+      paymentSourceLabel = `Bank ${bankAccount.accountName || bankAccount.bankName}`;
+    } else {
+      const cashAccount = await this.cashAccountRepo.findOne({
+        where: { id: dto.bankAccountId },
+        relations: ['account'],
+      });
+      if (cashAccount && cashAccount.accountId) {
+        targetCreditAccountId = cashAccount.accountId;
+        paymentSourceLabel = `Kas ${cashAccount.name}`;
+      }
+    }
+
+    if (!targetCreditAccountId) {
       throw new NotFoundException('Akun rekening bank kantor tidak valid.');
     }
 
@@ -339,10 +387,10 @@ export class RestaurantSettlementsService {
             description: `Pelunasan Utang Restoran ${restaurant.name} (${batchNo})`,
           },
           {
-            accountId: bankAccount.accountId,
+            accountId: targetCreditAccountId,
             debit: 0,
             credit: totalAmount,
-            description: `Pengeluaran Bank ${bankAccount.name} untuk Kupon Makan Restoran`,
+            description: `Pengeluaran ${paymentSourceLabel} untuk Kupon Makan Restoran`,
           },
         ],
         idempotencyKey: `BATCH-RM-PAY-${batchNo}`,

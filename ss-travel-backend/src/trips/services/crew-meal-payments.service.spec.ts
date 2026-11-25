@@ -32,6 +32,7 @@ describe('CrewMealPaymentsService', () => {
       findOne: jest.fn(),
       create: jest.fn((dto) => ({ id: 'mock-pay-id', ...dto })),
       save: jest.fn((entity) => Promise.resolve({ id: entity.id || 'mock-pay-id', ...entity })),
+      remove: jest.fn().mockResolvedValue({}),
     };
 
     crewAssignmentRepo = {
@@ -193,6 +194,30 @@ describe('CrewMealPaymentsService', () => {
       expect(paymentRepo.create).toHaveBeenCalled();
       expect(paymentRepo.save).toHaveBeenCalled();
       expect(result).toBeDefined();
+    });
+  });
+
+  describe('delete', () => {
+    it('harus menghapus baris kompensasi kru yang berstatus PENDING', async () => {
+      paymentRepo.findOne.mockResolvedValue({
+        id: 'p-1',
+        status: CrewMealPaymentStatus.PENDING,
+      });
+
+      const result = await service.delete('p-1', 'user-1');
+      expect(paymentRepo.remove).toHaveBeenCalled();
+      expect(result).toBe(true);
+    });
+
+    it('harus menolak penghapusan baris kompensasi yang sudah PAID', async () => {
+      paymentRepo.findOne.mockResolvedValue({
+        id: 'p-1',
+        status: CrewMealPaymentStatus.PAID,
+      });
+
+      await expect(service.delete('p-1', 'user-1')).rejects.toThrow(
+        'Hak kompensasi yang sudah dicairkan atau terbayar tidak dapat dihapus.',
+      );
     });
   });
 });

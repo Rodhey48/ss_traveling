@@ -692,6 +692,34 @@ export class SpjRevenueService {
       }
     }
 
+    // Jika deklarasi kargo, bersihkan hak komisi kargo kru di crew_meal_payments (Anti-Phantom Payout)
+    if (
+      declaration.declarationType === SpjRevenueDeclarationType.CARGO_MOTORCYCLE ||
+      declaration.declarationType === SpjRevenueDeclarationType.CARGO_BOX
+    ) {
+      const cargoPayments = await this.mealPaymentRepo.find({
+        where: {
+          spjId: declaration.spjId,
+          paymentCategory: CrewMealPaymentCategory.CARGO_COMMISSION,
+        },
+      });
+
+      for (const cp of cargoPayments) {
+        const matchesRef =
+          (declaration.sourceReference && cp.notes?.includes(declaration.sourceReference)) ||
+          cp.notes?.includes(declaration.declarationType);
+
+        if (matchesRef) {
+          if (cp.status === CrewMealPaymentStatus.PAID) {
+            throw new BadRequestException(
+              'Tidak dapat membatalkan kargo karena komisi kru terkait sudah dicairkan atau terbayar di kasir pool.',
+            );
+          }
+          await this.mealPaymentRepo.remove(cp);
+        }
+      }
+    }
+
     await this.revRepo.remove(declaration);
     return { success: true };
   }

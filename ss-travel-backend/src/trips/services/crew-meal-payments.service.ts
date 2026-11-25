@@ -142,10 +142,17 @@ export class CrewMealPaymentsService {
     ) {
       try {
         let debitAccountId: string | undefined;
-        const targetAccCode =
-          payment.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE
-            ? '53102'
-            : '53101';
+        let targetAccCode = '53101'; // Default: Beban Uang Makan & Perpal Kru
+        if (payment.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE) {
+          targetAccCode = '53102'; // Beban Premi Kru
+        } else if (payment.paymentCategory === CrewMealPaymentCategory.FULL_SEAT_BONUS) {
+          targetAccCode = '53103'; // Beban Bonus Full Seat
+        } else if (payment.paymentCategory === CrewMealPaymentCategory.CARGO_COMMISSION) {
+          targetAccCode = '53104'; // Beban Komisi Kargo Kru
+        } else if (payment.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE) {
+          targetAccCode = '53101'; // Beban Uang Makan / Perpal Kru
+        }
+
         const expenseAcc = await this.accountRepo.findOne({
           where: { code: targetAccCode },
         });
@@ -383,5 +390,25 @@ export class CrewMealPaymentsService {
     }
 
     return this.findBySpjId(spjId);
+  }
+
+  /**
+   * Menghapus baris hak kompensasi kru yang belum cair (PENDING)
+   */
+  async delete(paymentId: string, userId?: string): Promise<boolean> {
+    const payment = await this.paymentRepo.findOne({
+      where: { id: paymentId },
+    });
+
+    if (!payment) {
+      throw new NotFoundException(`Baris hak kompensasi '${paymentId}' tidak ditemukan.`);
+    }
+
+    if (payment.status === CrewMealPaymentStatus.PAID) {
+      throw new BadRequestException('Hak kompensasi yang sudah dicairkan atau terbayar tidak dapat dihapus.');
+    }
+
+    await this.paymentRepo.remove(payment);
+    return true;
   }
 }

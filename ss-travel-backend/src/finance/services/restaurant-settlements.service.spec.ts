@@ -6,6 +6,7 @@ import {
   SpjLegEntity,
   AccountEntity,
   CashAccountEntity,
+  BankAccountEntity,
   RestaurantEntity,
 } from '../../@models';
 import {
@@ -25,6 +26,7 @@ describe('RestaurantSettlementsService', () => {
   let batchRepo: any;
   let accountRepo: any;
   let cashAccountRepo: any;
+  let bankAccountRepo: any;
   let accountingPostingService: any;
   let journalReversalService: any;
 
@@ -62,6 +64,9 @@ describe('RestaurantSettlementsService', () => {
     cashAccountRepo = {
       findOne: jest.fn(),
     };
+    bankAccountRepo = {
+      findOne: jest.fn(),
+    };
     accountingPostingService = {
       postJournal: jest.fn().mockResolvedValue({ id: 'jv-1', journalNo: 'JV-MEAL-001' }),
     };
@@ -79,6 +84,7 @@ describe('RestaurantSettlementsService', () => {
         { provide: getRepositoryToken(RestaurantSettlementBatchEntity), useValue: batchRepo },
         { provide: getRepositoryToken(AccountEntity), useValue: accountRepo },
         { provide: getRepositoryToken(CashAccountEntity), useValue: cashAccountRepo },
+        { provide: getRepositoryToken(BankAccountEntity), useValue: bankAccountRepo },
         { provide: AccountingPostingService, useValue: accountingPostingService },
         { provide: JournalReversalService, useValue: journalReversalService },
       ],

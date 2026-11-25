@@ -10,6 +10,7 @@ import {
   SpjLegEntity,
   AccountEntity,
   CashAccountEntity,
+  BankAccountEntity,
   JournalSourceType,
 } from '../../@models';
 import {
@@ -62,6 +63,9 @@ export class CoordinationFeesService {
 
     @InjectRepository(CashAccountEntity)
     private readonly cashAccountRepo: Repository<CashAccountEntity>,
+
+    @InjectRepository(BankAccountEntity)
+    private readonly bankAccountRepo: Repository<BankAccountEntity>,
 
     private readonly accountingPostingService: AccountingPostingService,
     private readonly sequenceService: DocumentSequenceService,
@@ -394,12 +398,29 @@ export class CoordinationFeesService {
       throw new BadRequestException('Tidak ada kewajiban koordinasi valid yang siap dibayar.');
     }
 
-    const bankAccount = await this.cashAccountRepo.findOne({
+    let targetCreditAccountId: string | undefined;
+    let paymentSourceLabel = 'Bank/Kas';
+
+    const bankAccount = await this.bankAccountRepo.findOne({
       where: { id: dto.bankAccountId },
       relations: ['account'],
     });
 
-    if (!bankAccount || !bankAccount.accountId) {
+    if (bankAccount && bankAccount.accountId) {
+      targetCreditAccountId = bankAccount.accountId;
+      paymentSourceLabel = `Bank ${bankAccount.accountName || bankAccount.bankName}`;
+    } else {
+      const cashAccount = await this.cashAccountRepo.findOne({
+        where: { id: dto.bankAccountId },
+        relations: ['account'],
+      });
+      if (cashAccount && cashAccount.accountId) {
+        targetCreditAccountId = cashAccount.accountId;
+        paymentSourceLabel = `Kas ${cashAccount.name}`;
+      }
+    }
+
+    if (!targetCreditAccountId) {
       throw new NotFoundException('Akun rekening bank kantor tidak valid.');
     }
 
@@ -446,10 +467,10 @@ export class CoordinationFeesService {
             description: `Pelunasan Utang Koordinasi Lapangan Rute ${dto.origin}-${dto.destination} (${batchNo})`,
           },
           {
-            accountId: bankAccount.accountId,
+            accountId: targetCreditAccountId,
             debit: 0,
             credit: totalAmount,
-            description: `Pengeluaran Bank ${bankAccount.name} untuk Fee Koordinasi Gelondongan`,
+            description: `Pengeluaran ${paymentSourceLabel} untuk Fee Koordinasi Gelondongan`,
           },
         ],
         idempotencyKey: `BATCH-KOR-PAY-${batchNo}`,

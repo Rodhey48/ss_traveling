@@ -65,7 +65,7 @@ export default function SpjFinancePage() {
   const navigate = useNavigate();
 
   const { user } = useAuth();
-  const { actions } = usePermission('/spjs');
+  const { actions, isUpdate } = usePermission('/spjs');
   const isSuperAdmin =
     user?.role === 'SUPER_ADMIN' ||
     user?.role?.toUpperCase() === 'SUPER_ADMIN' ||
@@ -77,6 +77,7 @@ export default function SpjFinancePage() {
       ),
     );
   const canDisburseUj = isSuperAdmin || Boolean((actions as any)?.disburse_uj);
+  const canUpdateSpj = isSuperAdmin || isUpdate;
 
   const [spj, setSpj] = useState<Spj | null>(null);
   const [loading, setLoading] = useState(true);
@@ -117,6 +118,10 @@ export default function SpjFinancePage() {
   // Konfirmasi Pembatalan/Hapus Deklarasi Penerimaan
   const [revenueToDelete, setRevenueToDelete] = useState<SpjRevenueDeclaration | null>(null);
   const [isDeletingRevenue, setIsDeletingRevenue] = useState(false);
+
+  // Konfirmasi Pembatalan/Hapus Hak Kompensasi Kru
+  const [paymentToDelete, setPaymentToDelete] = useState<CrewMealPayment | null>(null);
+  const [isDeletingPayment, setIsDeletingPayment] = useState(false);
 
 
   // Operational related data
@@ -333,6 +338,21 @@ export default function SpjFinancePage() {
       toast.error(err.response?.data?.message || 'Gagal menghapus deklarasi penerimaan.');
     } finally {
       setIsDeletingRevenue(false);
+    }
+  };
+
+  const executeDeleteCrewPayment = async () => {
+    if (!paymentToDelete) return;
+    setIsDeletingPayment(true);
+    try {
+      await SpjFinanceService.deleteCrewPayment(paymentToDelete.id);
+      toast.success(`Baris hak kompensasi (${paymentToDelete.paymentCategory}) berhasil dihapus.`);
+      setPaymentToDelete(null);
+      if (id) loadFinanceData(id);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Gagal menghapus baris kompensasi kru.');
+    } finally {
+      setIsDeletingPayment(false);
     }
   };
 
@@ -595,6 +615,7 @@ export default function SpjFinancePage() {
             isTripInProgress={isTripInProgress}
             isTripCompleted={isTripCompleted}
             canDisburseUj={canDisburseUj}
+            canUpdateSpj={canUpdateSpj}
             onOpenPerpal={() => {
               if (!isTripInProgress && !isTripCompleted) {
                 toast.info('Uang perpal kru (menginap di terminal) dicatat saat bus sedang beroperasi (IN_PROGRESS) atau setelah tiba.');
@@ -614,6 +635,7 @@ export default function SpjFinancePage() {
               setSelectedPayment(pay);
               setEarlyPayoutOpen(true);
             }}
+            onDeleteCrewPayment={(pay) => setPaymentToDelete(pay)}
           />
         </CardContent>
       </Card>
@@ -763,6 +785,29 @@ export default function SpjFinancePage() {
         cancelText="Batal"
         isLoading={isDeletingRevenue}
         onConfirm={executeDeleteRevenue}
+      />
+
+      {/* ConfirmDialog Konfirmasi Hapus Baris Kompensasi Kru (Anti-Salah Klik) */}
+      <ConfirmDialog
+        open={Boolean(paymentToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setPaymentToDelete(null);
+        }}
+        title="Konfirmasi Batalkan Hak Kompensasi Kru"
+        description={
+          paymentToDelete
+            ? `Apakah Anda yakin ingin membatalkan/menghapus baris hak kompensasi ini?\n\n` +
+              `• Penerima: ${paymentToDelete.crew?.name || 'Kru SPJ'}\n` +
+              `• Kategori: ${paymentToDelete.paymentCategory}\n` +
+              `• Nominal: ${formatRupiah(paymentToDelete.amount)}\n\n` +
+              `Perhatian: Tindakan ini hanya dapat dilakukan sebelum kasir pool mencairkan kas pembayaran (status masih PENDING).`
+            : ''
+        }
+        variant="danger"
+        confirmText="Ya, Batalkan Kompensasi"
+        cancelText="Batal"
+        isLoading={isDeletingPayment}
+        onConfirm={executeDeleteCrewPayment}
       />
     </div>
   );

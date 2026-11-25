@@ -2,6 +2,66 @@
 
 ## Phase 3: Core Implementation (In Progress)
 
+### 2026-11-25: Penyelarasan Hak Kompensasi Kru (Fitur 6): Koreksi Mapping Akun Beban GL, Fitur Hapus Draf PENDING, dan Penyelarasan Wewenang Operasional
+- **Koreksi Pemetaan Akun Beban GL pada Pencairan di Muka (*Early Payout* — Skenario 2)**:
+  - Mengoreksi mapping `targetAccCode` di `CrewMealPaymentsService.disburseEarly` agar memetakan kategori kompensasi secara presisi:
+    * `53101` — Beban Uang Makan & Perpal Kru (`MEAL_ALLOWANCE`, `PERPAL_ALLOWANCE`)
+    * `53102` — Beban Premi Ritase Kru (`TRIP_INCENTIVE`)
+    * `53103` — Beban Bonus Full Seat (`FULL_SEAT_BONUS`)
+    * `53104` — Beban Komisi Kargo Kru (`CARGO_COMMISSION`)
+  - Menghilangkan bug di mana bonus full seat dan komisi kargo sebelumnya keliru dibukukan ke akun Uang Makan (`53101`).
+- **Implementasi Fitur Hapus / Batal Baris Kompensasi Kru (*Draft PENDING*)**:
+  - Menambahkan metode `CrewMealPaymentsService.delete` di backend dengan proteksi ketat: baris kompensasi yang sudah berstatus `PAID` (sudah dicairkan di kasir pool atau sudah ditransfer) ditolak keras untuk dihapus.
+  - Menambahkan endpoint REST `DELETE /spjs/crew-payments/:paymentId` dengan guard permission `SPJ:update`.
+  - Menambahkan metode `deleteCrewPayment` pada `SpjFinanceService` di frontend.
+  - Menambahkan tombol aksi hapus (ikon sampah `Trash2`) di tabel `SectionCrewCompensations` untuk setiap baris berstatus `PENDING`.
+  - Mengintegrasikan modal konfirmasi standar `ConfirmDialog` dengan rincian penerima, jenis hak, dan nominal untuk mencegah salah klik.
+- **Penyelarasan Wewenang Operasional (*Permission Alignment*)**:
+  - Memisahkan izin pencatatan draf hak kompensasi (`canUpdateSpj`) dari izin pengeluaran uang kas (`canDisburseUj`).
+  - Staf operasional/dispatcher dengan peran `OPS_ADMIN` kini dapat menginput uang perpal menginap, mengklaim bonus full seat, menyinkronkan hak kru, dan membatalkan draf yang salah input tanpa harus memiliki akses kasir (`disburse_uj`), menjaga prinsip "1 Pintu" bahwa pengeluaran uang tetap dieksekusi di Meja Kasir Pool (`/cashier`).
+- **Audit Komprehensif Arus Uang (Inflow & Outflow) & Tambahan Pengamanan Sistem**:
+  - **Auto-Resolve Rekening Bank Operasional pada Tambahan UJ Mid-Trip (`SpjUjService.disburse`)**: Saat persetujuan tambahan UJ di jalan (`processAdditionalRequest`) diproses, sistem secara otomatis meresolusi rekening bank operasional aktif (`BANK-BCA-OPS-AKAP` / `BANK-BCA-OPS-WIS`), memastikan mutasi kredit bank pada Jurnal GL (`53101` vs `1112x`) tidak pernah terlewat.
+  - **Pembersihan Komisi Kargo Hantu (*Anti-Phantom Payout*) pada Pembatalan Resi (`SpjRevenueService.delete`)**: Saat deklarasi penerimaan kargo dibatalkan, sistem secara otomatis membersihkan baris hak komisi kru terkait di `crew_meal_payments` yang masih `PENDING` (dan menolak pembatalan jika komisi sudah terbayar `PAID`), mencegah kasir pool membayar komisi atas kargo yang telah dibatalkan.
+- **Verifikasi Kualitas Penuh**:
+  - Unit test `crew-meal-payments.service.spec.ts` bertambah menjadi 7 test suites (lulus 100%).
+  - Seluruh 36 test suite unit backend (288 test) lulus 100%.
+  - Seluruh 6 test suite E2E backend (43 tests), termasuk `spj-finance-lifecycle.e2e-spec.ts` dan `spj-wisata-lifecycle.e2e-spec.ts`, lulus 100%.
+  - Kompilasi backend NestJS `nest build` dan frontend Vite React `tsc -b && vite build` lulus 100% tanpa error.
+
+### 2026-11-25: Perbaikan Anomali Servis Makan Restoran Mitra (Fitur 4) & Fee Koordinator Lapangan (Fitur 5): Koreksi Rekening Bank Kantor, Reversal Akrual Kupon Revisi, dan Anti-Double Billing AP Invoices
+- **Koreksi Fatal Pencarian Rekening Bank Kantor (`bank_accounts` vs `cash_accounts`)**:
+  - Menginjeksi `BankAccountEntity` ke dalam `RestaurantSettlementsService` dan `CoordinationFeesService`.
+  - Memperbaiki metode `createBatchSettlement` agar mencari rekening sumber dana ke tabel `bank_accounts` (dengan fallback ke `cash_accounts` jika tunai), mengoreksi bug fatal di mana backend sebelumnya hanya mencari ke tabel `cash_accounts` (laci kas fisik pool) sehingga selalu melempar error *"Akun rekening bank kantor tidak valid"*.
+  - Menggunakan label nama bank riil (`bankAccount.accountName || bankAccount.bankName`) pada baris jurnal kredit Buku Besar GL.
+- **Otomasi Pembalikan (*Reversal*) Jurnal Akrual saat Kupon Makan Direvisi di SPJ**:
+  - Di `RestaurantSettlementsService.recordSpjMeal`, jika kru mengoreksi jumlah kupon makan riil pada SPJ leg dan kupon tersebut sebelumnya sudah pernah diakrualkan ke GL, sistem otomatis membalikkan jurnal lama via `JournalReversalService.reverseJournal` (dengan flag `allowOperationalReversal = true`).
+  - Menerbitkan jurnal akrual baru yang presisi sesuai kupon revisi dengan `idempotencyKey` unik bertanda waktu, mencegah terjadinya saldo defisit/minus pada akun Utang Usaha `21101`.
+- **Proteksi Tagihan Ganda (*Anti-Double Billing*) antara Modul AP Invoices & Modul Settlement Restoran**:
+  - Pada `ApService.findUnbilledSpjsForRestaurant`, menambahkan filter pengecualian untuk SPJ yang kupon makannya sudah berstatus `PAID` pada modul batch transfer restoran mitra.
+  - Pada `ApService.createRestaurantBill`, saat tagihan AP restoran disimpan, sistem secara otomatis menyinkronkan entitas `SpjMealRecordEntity` untuk SPJ terkait menjadi `status = PAID`.
+  - Pada `RestaurantSettlementsService.getPendingMealRecords`, menambahkan klausul `NOT EXISTS` ke `ap_invoice_lines` aktif, memastikan SPJ yang sudah ditagihkan lewat AP tidak akan pernah muncul lagi di daftar siap transfer gelondongan.
+- **Verifikasi Kualitas Penuh**:
+  - Unit test `restaurant-settlements.service.spec.ts` (4/4 tests) dan `coordination-fees.service.spec.ts` (3/3 tests) lulus 100%.
+  - Unit test `ap.service.spec.ts` (8/8 tests) lulus 100%.
+  - Seluruh 36 test suite unit backend (286 test) lulus 100%.
+  - Kompilasi backend NestJS `nest build` dan frontend Vite React `tsc -b && vite build` lulus 100% tanpa error.
+
+### 2026-11-25: Penyelarasan Alur Kasir 1 Pintu: Sinkronisasi Otomatis AR CASH_TO_CREW, Koreksi Pemetaan Akun Wisata CHARTER_CASH (42101), dan Verifikasi Status Deklarasi Penerimaan
+- **Sinkronisasi Otomatis Sub-Ledger AR Invoice saat Kasir Pool Verifikasi Kas (`CASH_TO_CREW`)**:
+  - Menyambungkan penyelesaian rekonsiliasi kasir di `CashierSettlementService.processSettlement` dengan modul Piutang (AR).
+  - Saat kasir pool memverifikasi setoran fisik dari supir, seluruh dokumen `ar_invoices` bertipe `CASH_TO_CREW` yang ditautkan ke SPJ otomatis di-update menjadi `status = PAID` dan `paidAmount = totalAmount`.
+  - Mencegah penagihan ganda (*double receipt / double counting kas*) di modul AR Invoices oleh Tim Finance kantor.
+- **Koreksi Pemetaan Akun GL Pelunasan Sewa Wisata (`CHARTER_CASH`)**:
+  - Mengoreksi logika posting jurnal rekonsiliasi kasir: penerimaan pelunasan sewa bus wisata di lapangan (`CHARTER_CASH`) kini secara presisi dialirkan ke akun **`42101 — Pendapatan Sewa Bus Pariwisata / Charter`** (atau `12101 Piutang Sewa Bus Pariwisata`), tidak lagi nyasar ke akun `41101` (Pendapatan Tiket AKAP).
+  - Menjaga keabsahan Laporan Laba Rugi per unit bisnis (AKAP vs Pariwisata).
+- **Otomasi Status Deklarasi Penerimaan SPJ**:
+  - Seluruh penerimaan tiket kas langsung, kargo, dan tiket agen titip kru yang berstatus `DECLARED` otomatis ter-update menjadi **`VERIFIED`** dengan pencatatan `verifiedBy = cashierId` dan `verifiedAt` saat kasir pool menyelesaikan settlement.
+  - Memastikan badge status di halaman SPJ (`SectionRevenues`) otomatis berubah menjadi *"Sudah Dibayar — Lunas di Kasir Pool"* (hijau).
+- **Verifikasi Kualitas Penuh**:
+  - Unit test `cashier-settlement.service.spec.ts` (8/8 test) lulus 100%.
+  - Seluruh 36 test suite unit backend (286 test) lulus 100%.
+  - Kompilasi backend NestJS `nest build` dan frontend Vite React `tsc -b && vite build` lulus 100% tanpa error.
+
 ### 2026-11-19: Integrasi AR/AP Settlement Type, Otomasi Jurnal Reversal, dan Guardrail Penghapusan Pendapatan Tiket SPJ
 - **Pelacakan Metode Setoran AR Invoice (`settlementType`)**:
   - Menambahkan kolom `settlement_type` (`BANK_TRANSFER`, `CASH_TO_OFFICE`, `CASH_TO_CREW`) pada entity `ArInvoiceEntity` dan migration database TypeORM.

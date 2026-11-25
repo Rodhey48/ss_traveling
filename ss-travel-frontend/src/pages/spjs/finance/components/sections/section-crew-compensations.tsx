@@ -9,7 +9,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { CrewMealPayment } from '@/types';
-import { CreditCard, Hotel, RefreshCw, Sparkles } from 'lucide-react';
+import { CreditCard, Hotel, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { formatRupiah } from '../../utils';
 
 interface SectionCrewCompensationsProps {
@@ -21,10 +21,12 @@ interface SectionCrewCompensationsProps {
   isTripInProgress: boolean;
   isTripCompleted: boolean;
   canDisburseUj: boolean;
+  canUpdateSpj?: boolean;
   onOpenPerpal: () => void;
   onOpenFullSeat: () => void;
   onSyncCrewPayments: () => void;
   onOpenEarlyPayout: (payment: CrewMealPayment) => void;
+  onDeleteCrewPayment?: (payment: CrewMealPayment) => void;
 }
 
 export default function SectionCrewCompensations({
@@ -36,11 +38,15 @@ export default function SectionCrewCompensations({
   isTripInProgress,
   isTripCompleted,
   canDisburseUj,
+  canUpdateSpj = false,
   onOpenPerpal,
   onOpenFullSeat,
   onSyncCrewPayments,
   onOpenEarlyPayout,
+  onDeleteCrewPayment,
 }: SectionCrewCompensationsProps) {
+  const canManageComp = canDisburseUj || canUpdateSpj;
+
   return (
     <div className="space-y-4 pt-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -80,7 +86,7 @@ export default function SectionCrewCompensations({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {canDisburseUj && (
+          {canManageComp && (
             <>
               <Button
                 size="sm"
@@ -197,16 +203,29 @@ export default function SectionCrewCompensations({
                     {pay.receiptRef ? <span>Ref: {pay.receiptRef}</span> : <span>{pay.notes || '-'}</span>}
                   </TableCell>
                   <TableCell className="text-right">
-                    {pay.status === 'PENDING' && canDisburseUj && (
-                      <Button
-                        size="sm"
-                        onClick={() => onOpenEarlyPayout(pay)}
-                        className="h-7 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
-                        title="Transfer sebagian nafkah premi di muka saat tour wisata (Skenario 2)"
-                      >
-                        💸 Transfer Early
-                      </Button>
-                    )}
+                    <div className="flex items-center justify-end gap-1.5">
+                      {pay.status === 'PENDING' && canDisburseUj && isWisata && (
+                        <Button
+                          size="sm"
+                          onClick={() => onOpenEarlyPayout(pay)}
+                          className="h-7 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                          title="Transfer sebagian nafkah premi di muka saat tour wisata (Skenario 2)"
+                        >
+                          💸 Transfer Early
+                        </Button>
+                      )}
+                      {pay.status === 'PENDING' && canManageComp && onDeleteCrewPayment && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => onDeleteCrewPayment(pay)}
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          title="Hapus / batalkan baris kompensasi kru"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))
