@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import {
   SpjEntity,
+  SpjLegEntity,
   SpjRevenueDeclarationEntity,
   CrewMealPaymentEntity,
   SpjCrewAssignmentEntity,
@@ -46,6 +47,8 @@ export class SpjRevenueService {
   constructor(
     @InjectRepository(SpjEntity)
     private readonly spjRepo: Repository<SpjEntity>,
+    @InjectRepository(SpjLegEntity)
+    private readonly legRepo: Repository<SpjLegEntity>,
     @InjectRepository(SpjRevenueDeclarationEntity)
     private readonly revRepo: Repository<SpjRevenueDeclarationEntity>,
     @InjectRepository(CrewMealPaymentEntity)
@@ -70,6 +73,16 @@ export class SpjRevenueService {
     private readonly accountingPostingService: AccountingPostingService,
     private readonly journalReversalService: JournalReversalService,
   ) {}
+
+  private async updateLegPassengerCount(legId?: string): Promise<void> {
+    if (!legId) return;
+    const leg = await this.legRepo.findOne({ where: { id: legId } });
+    if (!leg) return;
+    const declarations = await this.revRepo.find({ where: { spjLegId: legId } });
+    const totalPax = declarations.reduce((acc, d) => acc + (d.ticketCount || 0), 0);
+    leg.passengerCount = totalPax;
+    await this.legRepo.save(leg);
+  }
 
   /**
    * Menampilkan seluruh deklarasi penerimaan tiket/kargo pada SPJ terkait
@@ -231,7 +244,7 @@ export class SpjRevenueService {
           amount: commissionAmount,
           payoutTiming: CrewPayoutTiming.AT_SETTLEMENT,
           status: CrewMealPaymentStatus.PENDING,
-          notes: `Komisi kargo ${dto.declarationType} (${commissionPercentage}%) - Resi ${dto.sourceReference || '-'}`,
+          notes: `Komisi kargo ${dto.declarationType} (${commissionPercentage}%) - Resi ${dto.sourceReference || '-'} [DeclID: ${savedDeclaration.id}]`,
         });
         await this.mealPaymentRepo.save(mealPayment);
       }
@@ -445,6 +458,10 @@ export class SpjRevenueService {
         // Log jurnal error tanpa membatalkan simpan data deklarasi agar operasional tidak crash
         console.error('Error posting automatic agent ticket journal:', err);
       }
+    }
+
+    if (savedDeclaration.spjLegId) {
+      await this.updateLegPassengerCount(savedDeclaration.spjLegId);
     }
 
     return savedDeclaration;
@@ -706,8 +723,12 @@ export class SpjRevenueService {
 
       for (const cp of cargoPayments) {
         const matchesRef =
-          (declaration.sourceReference && cp.notes?.includes(declaration.sourceReference)) ||
-          cp.notes?.includes(declaration.declarationType);
+          cp.notes?.includes(`[DeclID: ${declaration.id}]`) ||
+          (declaration.sourceReference &&
+            declaration.sourceReference !== '-' &&
+            cp.notes?.includes(declaration.sourceReference)) ||
+          (cargoPayments.length === 1 &&
+            Number(cp.amount) === Number(declaration.crewCommissionAmount));
 
         if (matchesRef) {
           if (cp.status === CrewMealPaymentStatus.PAID) {
@@ -716,11 +737,16 @@ export class SpjRevenueService {
             );
           }
           await this.mealPaymentRepo.remove(cp);
+          break; // Hanya batalkan komisi yang terkait dengan deklarasi ini
         }
       }
     }
 
+    const legId = declaration.spjLegId;
     await this.revRepo.remove(declaration);
+    if (legId) {
+      await this.updateLegPassengerCount(legId);
+    }
     return { success: true };
   }
 }

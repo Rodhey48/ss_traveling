@@ -298,7 +298,7 @@ export class CashierDiscrepancyService {
   ) {
     const accounts = await this.accountRepo.find({
       where: {
-        code: In(['11101', '13101', '51101', '52101', '52103', '41101', '43101', '58101', '12901']),
+        code: In(['11101', '13101', '51101', '52101', '52102', '52103', '41101', '43101', '58101', '12901']),
       },
     });
 

@@ -23,6 +23,7 @@ interface SectionRevenuesProps {
   isWisata: boolean;
   isDraft: boolean;
   isTripCompleted: boolean;
+  financialStatus?: string;
   isCancelled: boolean;
   canDisburseUj: boolean;
   totalTicketsSold: number;
@@ -41,6 +42,7 @@ export default function SectionRevenues({
   isWisata,
   isDraft,
   isTripCompleted,
+  financialStatus,
   isCancelled,
   canDisburseUj,
   totalTicketsSold,
@@ -52,6 +54,14 @@ export default function SectionRevenues({
   onOpenRevenueForm,
   onDeleteRevenue,
 }: SectionRevenuesProps) {
+  const isLocked = isWisata || isDraft || isCancelled || (isTripCompleted && financialStatus !== 'UNDER_REVIEW');
+  const isRevenueFormLocked = isDraft || isCancelled || (isTripCompleted && financialStatus !== 'UNDER_REVIEW');
+
+  const totalCashHeldByCrew = revenues
+    .filter((r) => !r.settlementType || r.settlementType === 'CASH_TO_CREW')
+    .reduce((acc, r) => acc + Number(r.amount || 0), 0);
+  const totalNonCrew = totalRevenuesGross - totalCashHeldByCrew;
+
   return (
     <div className="space-y-4 pt-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -63,13 +73,21 @@ export default function SectionRevenues({
               </span>
               3. Deklarasi Kas &amp; Penjualan Tiket Mitra Agen
             </h3>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <Badge variant="default" className="font-mono text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
                 🎟️ Terjual: {totalTicketsSold} Pax
               </Badge>
-              <Badge variant="outline" className="font-mono text-[11px] bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800 font-bold">
+              <Badge variant="outline" className="font-mono text-[11px] bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800 font-bold" title="Total omzet bruto seluruh tiket dan kargo">
                 Total Bruto: {formatRupiah(totalRevenuesGross)}
               </Badge>
+              <Badge variant="outline" className="font-mono text-[11px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-semibold" title="Total fisik kas yang dipegang supir dan wajib disetor ke kasir pool (Kantong 2)">
+                💵 Setoran Fisik Kru: {formatRupiah(totalCashHeldByCrew)}
+              </Badge>
+              {totalNonCrew > 0 && (
+                <Badge variant="outline" className="font-mono text-[11px] bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-800 font-semibold" title="Pendapatan transfer bank langsung ke rekening kantor (tidak ditagihkan kasir ke supir)">
+                  🏦 Transfer Bank: {formatRupiah(totalNonCrew)}
+                </Badge>
+              )}
               {totalAgentCommissions > 0 && (
                 <Badge variant="outline" className="font-mono text-[11px] bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800">
                   Komisi: {formatRupiah(totalAgentCommissions)}
@@ -90,17 +108,17 @@ export default function SectionRevenues({
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
-              disabled={isWisata || isDraft || isTripCompleted || isCancelled}
+              disabled={isLocked}
               onClick={onOpenAgentTicket}
-              className={`h-8 text-xs font-semibold gap-1.5 ${isWisata || isDraft || isTripCompleted || isCancelled
+              className={`h-8 text-xs font-semibold gap-1.5 ${isLocked
                   ? 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed hover:bg-muted'
                   : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
                 }`}
               title={
                 isWisata
                   ? 'Khusus Layanan AKAP (Layanan Wisata berbasis kontrak charter rombongan)'
-                  : isTripCompleted
-                    ? 'Perjalanan telah selesai (penjualan tiket agen ditutup)'
+                  : isTripCompleted && financialStatus !== 'UNDER_REVIEW'
+                    ? 'Rekonsiliasi kasir telah ditutup (penjualan tiket agen dikunci)'
                     : isDraft
                       ? 'SPJ masih berstatus DRAFT'
                       : isCancelled
@@ -113,11 +131,11 @@ export default function SectionRevenues({
             <Button
               size="sm"
               variant="outline"
-              disabled={isDraft || isTripCompleted || isCancelled}
+              disabled={isRevenueFormLocked}
               onClick={onOpenRevenueForm}
               title={
-                isTripCompleted
-                  ? 'Perjalanan telah selesai (penerimaan kas ditutup)'
+                isTripCompleted && financialStatus !== 'UNDER_REVIEW'
+                  ? 'Rekonsiliasi kasir telah ditutup (penerimaan kas dikunci)'
                   : isDraft
                     ? 'SPJ masih berstatus DRAFT'
                     : isCancelled
@@ -158,7 +176,7 @@ export default function SectionRevenues({
               <TableHead className="text-xs font-semibold">Jenis</TableHead>
               <TableHead className="text-xs font-semibold">Mitra Agen / Pengirim</TableHead>
               <TableHead className="text-xs font-semibold">Rincian Tiket / Kuota</TableHead>
-              <TableHead className="text-xs font-semibold text-right">Bruto Kas</TableHead>
+              <TableHead className="text-xs font-semibold text-right">Pendapatan Bruto</TableHead>
               <TableHead className="text-xs font-semibold text-right">Hak Komisi</TableHead>
               <TableHead className="text-xs font-semibold">Metode Setoran</TableHead>
               <TableHead className="text-xs font-semibold">Status Pembayaran Finance</TableHead>
@@ -234,7 +252,22 @@ export default function SectionRevenues({
                       <span className="text-muted-foreground">-</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs font-mono font-bold text-right text-foreground">{formatRupiah(rev.amount)}</TableCell>
+                  <TableCell className="text-xs font-mono text-right">
+                    <div className="font-bold text-foreground">{formatRupiah(rev.amount)}</div>
+                    {rev.settlementType === 'BANK_TRANSFER' ? (
+                      <Badge variant="outline" className="text-[9px] px-1.5 py-0 mt-0.5 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800 font-sans font-medium">
+                        🏦 Transfer Bank (Bukan Fisik Kru)
+                      </Badge>
+                    ) : rev.settlementType === 'CASH_TO_OFFICE' ? (
+                      <Badge variant="outline" className="text-[9px] px-1.5 py-0 mt-0.5 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 font-sans font-medium">
+                        🏢 Kasir Kantor (Bukan Kru)
+                      </Badge>
+                    ) : (
+                      <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-sans block mt-0.5 font-medium">
+                        💵 Kas Fisik di Kru (Kantong 2)
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell className="text-xs font-mono font-semibold text-right text-muted-foreground">
                     {Number(rev.agentCommissionAmount) > 0 ? (
                       <span className="text-amber-600 dark:text-amber-400 font-bold">
@@ -250,55 +283,99 @@ export default function SectionRevenues({
                     )}
                   </TableCell>
                   <TableCell className="text-xs">
-                    <Badge variant="secondary" className="text-[10px]">
-                      {rev.settlementType || 'CASH_TO_CREW'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {rev.status === 'VERIFIED' || rev.arInvoice?.status === 'PAID' ? (
+                    {rev.settlementType === 'BANK_TRANSFER' ? (
                       <div>
-                        <Badge variant="default" className="text-[10px] bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1 w-fit font-bold">
-                          <BadgeCheck className="w-3 h-3" /> Sudah Dibayar
+                        <Badge variant="outline" className="text-[10px] font-semibold bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-800">
+                          🏦 Transfer Bank
                         </Badge>
-                        <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
-                          {rev.settlementType === 'BANK_TRANSFER'
-                            ? 'Lunas di Bank (AR)'
-                            : rev.settlementType === 'CASH_TO_OFFICE'
-                              ? 'Lunas di Kasir Kantor'
-                              : 'Lunas di Kasir Pool'}
-                        </div>
-                      </div>
-                    ) : rev.settlementType === 'BANK_TRANSFER' ? (
-                      <div>
-                        <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-800 font-bold">
-                          ⏳ Belum Dibayar
-                        </Badge>
-                        <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
-                          Menunggu Pelunasan Finance (AR)
-                        </div>
+                        {rev.bankAccount && (
+                          <div className="text-[10px] text-muted-foreground mt-0.5 font-mono">
+                            {rev.bankAccount.bankName} ({rev.bankAccount.accountNumberMasked || rev.bankAccount.accountNumber})
+                          </div>
+                        )}
                       </div>
                     ) : rev.settlementType === 'CASH_TO_OFFICE' ? (
-                      <div>
-                        <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-800 font-bold">
-                          ⏳ Belum Disetor
-                        </Badge>
-                        <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
-                          Menunggu Kasir Kantor
-                        </div>
-                      </div>
-                    ) : rev.settlementType === 'CASH_TO_CREW' || !rev.settlementType ? (
-                      <div>
-                        <Badge variant="outline" className="text-[10px] bg-muted text-muted-foreground font-mono">
-                          🚚 Dititip Kru
-                        </Badge>
-                        <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
-                          Menunggu Setor Kasir Pool
-                        </div>
-                      </div>
-                    ) : (
-                      <Badge variant="outline" className="text-[10px] text-muted-foreground font-mono">
-                        {rev.status}
+                      <Badge variant="outline" className="text-[10px] font-semibold bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-300 border-purple-300 dark:border-purple-800">
+                        🏢 Kasir Kantor
                       </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800">
+                        💵 Titip Kru Bus
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {/* Logika Status Pembayaran Akurat Terhadap Modul AR & Saluran Penerimaan */}
+                    {rev.settlementType === 'BANK_TRANSFER' ? (
+                      rev.arInvoice?.status === 'PAID' ? (
+                        <div>
+                          <Badge variant="default" className="text-[10px] bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1 w-fit font-bold">
+                            <BadgeCheck className="w-3 h-3" /> Sudah Dibayar
+                          </Badge>
+                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
+                            Lunas di Bank (AR: {rev.arInvoice.invoiceNo})
+                          </div>
+                        </div>
+                      ) : rev.arInvoice?.status === 'PARTIALLY_PAID' ? (
+                        <div>
+                          <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800 font-bold">
+                            ⏳ Sebagian Dibayar
+                          </Badge>
+                          <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                            Diterima: {formatRupiah(rev.arInvoice.paidAmount)} / {formatRupiah(rev.arInvoice.totalAmount)}
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          <Badge variant="outline" className="text-[10px] bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-800 font-bold">
+                            ⏳ Piutang Belum Lunas (AR)
+                          </Badge>
+                          <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                            Menunggu Pelunasan OTA ke Bank ({rev.arInvoice?.invoiceNo || 'Faktur AR'})
+                          </div>
+                        </div>
+                      )
+                    ) : rev.settlementType === 'CASH_TO_OFFICE' ? (
+                      rev.arInvoice?.status === 'PAID' ? (
+                        <div>
+                          <Badge variant="default" className="text-[10px] bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1 w-fit font-bold">
+                            <BadgeCheck className="w-3 h-3" /> Sudah Dibayar
+                          </Badge>
+                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
+                            Lunas di Kasir Kantor
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          <Badge variant="outline" className="text-[10px] bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-800 font-bold">
+                            ⏳ Belum Disetor
+                          </Badge>
+                          <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                            Menunggu Kasir Kantor ({rev.arInvoice?.invoiceNo || 'Faktur AR'})
+                          </div>
+                        </div>
+                      )
+                    ) : (
+                      /* Default: Kas Fisik Kru (CASH_TO_CREW, Tiket Langsung, Kargo) */
+                      rev.status === 'VERIFIED' ? (
+                        <div>
+                          <Badge variant="default" className="text-[10px] bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1 w-fit font-bold">
+                            <BadgeCheck className="w-3 h-3" /> Sudah Disetor
+                          </Badge>
+                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
+                            Lunas di Kasir Pool
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          <Badge variant="outline" className="text-[10px] bg-muted text-muted-foreground font-mono">
+                            🚚 Dititip Kru
+                          </Badge>
+                          <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                            Menunggu Setor Kasir Pool
+                          </div>
+                        </div>
+                      )
                     )}
                   </TableCell>
                   {canDisburseUj && (

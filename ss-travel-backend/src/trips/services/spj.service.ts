@@ -640,6 +640,69 @@ export class SpjService {
     return this.findOne(id);
   }
 
+  /**
+   * Buka kembali SPJ yang berstatus COMPLETED (UNDER_REVIEW) kembali ke IN_PROGRESS
+   * Digunakan oleh Meja Kasir Pool / Tim Operasional jika ada tiket agen atau nota susulan
+   */
+  async reopen(id: string, reason: string, userId?: string): Promise<SpjEntity> {
+    const spj = await this.findOne(id);
+
+    if (spj.operationalStatus !== SpjOperationalStatus.COMPLETED) {
+      throw new BadRequestException(
+        `Hanya SPJ yang telah selesai (COMPLETED) yang dapat dibuka kembali. Status saat ini: '${spj.operationalStatus}'`,
+      );
+    }
+
+    if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException(
+        'SPJ telah ditutup rekonsiliasi kasirnya (SETTLED) dengan penerbitan bukti kas BKM/BKK. Hubungi Finance Manager jika memerlukan pembatalan settlement.',
+      );
+    }
+
+    // Kembalikan status operasional dan finansial
+    spj.operationalStatus = SpjOperationalStatus.IN_PROGRESS;
+    spj.operationallyCompletedAt = null as any;
+    spj.financialStatus = SpjFinancialStatus.PENDING_SETTLEMENT;
+
+    // Aktifkan kembali leg yang sebelumnya COMPLETED
+    if (spj.legs) {
+      for (const leg of spj.legs) {
+        if (leg.status === SpjLegStatus.COMPLETED) {
+          leg.status = SpjLegStatus.IN_PROGRESS;
+          await this.legRepo.save(leg);
+        }
+      }
+    }
+
+    // Aktifkan kembali kru yang sebelumnya COMPLETED
+    if (spj.crewAssignments) {
+      for (const crew of spj.crewAssignments) {
+        if (crew.status === CrewAssignmentStatus.COMPLETED) {
+          crew.status = CrewAssignmentStatus.ACTIVE;
+          crew.assignedUntil = null as any;
+          await this.crewRepo.save(crew);
+        }
+      }
+    }
+
+    // Kembalikan jadwal terkait ke IN_PROGRESS jika ada
+    if (spj.tripScheduleId) {
+      const schedule = await this.scheduleRepo.findOne({ where: { id: spj.tripScheduleId } });
+      if (schedule && schedule.status === TripScheduleStatus.COMPLETED) {
+        schedule.status = TripScheduleStatus.IN_PROGRESS;
+        await this.scheduleRepo.save(schedule);
+      }
+    }
+
+    // Catat log pembukaan kembali ke notes SPJ untuk jejak audit
+    const timestamp = new Date().toISOString();
+    const auditNote = `[REOPENED pada ${timestamp}] Alasan: ${reason}${userId ? ` (oleh User ID: ${userId})` : ''}`;
+    spj.notes = spj.notes ? `${spj.notes}\n${auditNote}` : auditNote;
+
+    await this.spjRepo.save(spj);
+    return this.findOne(id);
+  }
+
   async cancel(id: string, reason?: string): Promise<SpjEntity> {
     const spj = await this.findOne(id);
 

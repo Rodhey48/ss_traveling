@@ -5,7 +5,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, Like } from 'typeorm';
 import {
   SpjEntity,
   CrewMealPaymentEntity,
@@ -14,6 +14,9 @@ import {
   CrewMealPaymentStatus,
   CrewPayoutTiming,
   SpjPaymentMethod,
+  SpjRevenueDeclarationType,
+  CrewAssignmentRole,
+  TripServiceType,
 } from '../../@models/trips';
 import { AccountEntity } from '../../@models/finance/account.entity';
 import { BankAccountEntity } from '../../@models/finance/bank-account.entity';
@@ -51,7 +54,7 @@ export class CrewMealPaymentsService {
    * Menampilkan seluruh baris hak kompensasi kru SPJ (Uang Makan, Premi Ritase, Bonus Full Seat, Komisi Kargo)
    */
   async findBySpjId(spjId: string): Promise<CrewMealPaymentEntity[]> {
-    return this.paymentRepo.find({
+    const existing = await this.paymentRepo.find({
       where: { spjId },
       relations: [
         'crew',
@@ -65,6 +68,29 @@ export class CrewMealPaymentsService {
         createdAt: 'ASC',
       },
     });
+
+    if (existing.length === 0) {
+      // Auto-sync dari crew assignments jika belum ada record pembayaran yang tersimpan
+      const synced = await this.syncFromCrewAssignments(spjId);
+      if (synced && synced.length > 0) {
+        return this.paymentRepo.find({
+          where: { spjId },
+          relations: [
+            'crew',
+            'crewAssignment',
+            'cashAccount',
+            'bankAccount',
+            'payer',
+          ],
+          order: {
+            paymentCategory: 'ASC',
+            createdAt: 'ASC',
+          },
+        });
+      }
+    }
+
+    return existing;
   }
 
   /**
@@ -225,7 +251,7 @@ export class CrewMealPaymentsService {
   async syncFromCrewAssignments(spjId: string): Promise<CrewMealPaymentEntity[]> {
     const spj = await this.spjRepo.findOne({
       where: { id: spjId },
-      relations: ['crewAssignments'],
+      relations: ['crewAssignments', 'revenueDeclarations'],
     });
 
     if (!spj || !spj.crewAssignments) {
@@ -290,6 +316,54 @@ export class CrewMealPaymentsService {
       }
     }
 
+    // 3. Self-Healing Komisi Kargo Kru dari Deklarasi Kargo Aktif
+    if (spj.revenueDeclarations && spj.revenueDeclarations.length > 0) {
+      const cargoDeclarations = spj.revenueDeclarations.filter(
+        (r) =>
+          (r.declarationType === SpjRevenueDeclarationType.CARGO_MOTORCYCLE ||
+            r.declarationType === SpjRevenueDeclarationType.CARGO_BOX) &&
+          Number(r.crewCommissionAmount) > 0,
+      );
+
+      for (const cd of cargoDeclarations) {
+        const existingCargoPayment = await this.paymentRepo.findOne({
+          where: [
+            {
+              spjId,
+              paymentCategory: CrewMealPaymentCategory.CARGO_COMMISSION,
+              notes: Like(`%[DeclID: ${cd.id}]%`),
+            },
+            {
+              spjId,
+              paymentCategory: CrewMealPaymentCategory.CARGO_COMMISSION,
+              amount: MoneyHelper.toAmount(cd.crewCommissionAmount),
+            },
+          ],
+        });
+
+        if (!existingCargoPayment) {
+          const defaultDriver =
+            spj.crewAssignments?.find((c) => c.role === CrewAssignmentRole.DRIVER) ||
+            spj.crewAssignments?.[0];
+
+          if (defaultDriver?.crewId) {
+            const cargoPay = this.paymentRepo.create({
+              companyId: spj.companyId,
+              spjId,
+              crewAssignmentId: defaultDriver.id,
+              crewId: defaultDriver.crewId,
+              paymentCategory: CrewMealPaymentCategory.CARGO_COMMISSION,
+              amount: MoneyHelper.toAmount(cd.crewCommissionAmount),
+              payoutTiming: CrewPayoutTiming.AT_SETTLEMENT,
+              status: CrewMealPaymentStatus.PENDING,
+              notes: `Komisi kargo ${cd.declarationType} (${cd.crewCommissionPercentage}%) - Resi ${cd.sourceReference || '-'} [DeclID: ${cd.id}]`,
+            });
+            await this.paymentRepo.save(cargoPay);
+          }
+        }
+      }
+    }
+
     return this.findBySpjId(spjId);
   }
 
@@ -346,11 +420,28 @@ export class CrewMealPaymentsService {
   ): Promise<CrewMealPaymentEntity[]> {
     const spj = await this.spjRepo.findOne({
       where: { id: spjId },
-      relations: ['crewAssignments'],
+      relations: ['crewAssignments', 'vehicle', 'legs', 'revenueDeclarations'],
     });
 
     if (!spj) {
       throw new NotFoundException(`SPJ ID '${spjId}' tidak ditemukan.`);
+    }
+
+    if (spj.serviceType === TripServiceType.WISATA) {
+      throw new BadRequestException(
+        'Klaim bonus full seat hanya berlaku untuk layanan bus reguler AKAP, tidak berlaku untuk layanan wisata/charter.',
+      );
+    }
+
+    const capacity = spj.vehicle?.capacity || 24;
+    const maxLegPax = spj.legs?.reduce((max, l) => Math.max(max, l.passengerCount || 0), 0) || 0;
+    const totalTickets = spj.revenueDeclarations?.reduce((sum, r) => sum + (r.ticketCount || 0), 0) || 0;
+    const currentMaxPax = Math.max(maxLegPax, totalTickets);
+
+    if (currentMaxPax < capacity) {
+      throw new BadRequestException(
+        `Klaim bonus full seat ditolak: Okupansi penumpang (${currentMaxPax} pax) belum memenuhi kapasitas penuh 100% armada bus (${capacity} kursi).`,
+      );
     }
 
     const bonusAmount = MoneyHelper.toAmount(dto.bonusAmountPerPerson);

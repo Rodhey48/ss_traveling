@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Query,
+  Request,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -20,6 +21,7 @@ import {
   EmergencyReplaceBusDto,
   SpjQueryFilterDto,
   UpdateSpjLegDto,
+  ReopenSpjDto,
 } from '../../@dto/trips/spj.dto';
 import { ResponseInterface } from '@interfaces';
 
@@ -98,6 +100,22 @@ export class SpjController {
     return {
       status: true,
       message: `Operasional SPJ '${data.spjNo}' selesai, siap direkonsiliasi kasir pool`,
+      data,
+    };
+  }
+
+  @Post(':id/reopen')
+  @RequirePermissions('SPJ:update')
+  @ApiOperation({ summary: 'Buka kembali SPJ ke status IN_PROGRESS dari meja kasir / operasional' })
+  async reopen(
+    @Param('id') id: string,
+    @Body() dto: ReopenSpjDto,
+    @Request() req: any,
+  ): Promise<ResponseInterface> {
+    const data = await this.spjService.reopen(id, dto.reason, req.user?.id);
+    return {
+      status: true,
+      message: `Dokumen SPJ '${data.spjNo}' berhasil dibuka kembali ke status IN_PROGRESS`,
       data,
     };
   }

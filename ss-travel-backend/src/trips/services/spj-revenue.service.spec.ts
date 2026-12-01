@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { SpjRevenueService } from './spj-revenue.service';
 import {
   SpjEntity,
+  SpjLegEntity,
   SpjRevenueDeclarationEntity,
   CrewMealPaymentEntity,
   SpjCrewAssignmentEntity,
@@ -25,6 +26,7 @@ import { ApInvoiceLineEntity } from '../../@models/finance/ap-invoice-line.entit
 describe('SpjRevenueService', () => {
   let service: SpjRevenueService;
   let spjRepo: any;
+  let legRepo: any;
   let revRepo: any;
   let mealPaymentRepo: any;
   let crewRepo: any;
@@ -41,6 +43,11 @@ describe('SpjRevenueService', () => {
   beforeEach(async () => {
     spjRepo = {
       findOne: jest.fn(),
+    };
+
+    legRepo = {
+      findOne: jest.fn().mockResolvedValue({ id: 'mock-leg', passengerCount: 0 }),
+      save: jest.fn((e) => Promise.resolve(e)),
     };
 
     revRepo = {
@@ -126,6 +133,7 @@ describe('SpjRevenueService', () => {
       providers: [
         SpjRevenueService,
         { provide: getRepositoryToken(SpjEntity), useValue: spjRepo },
+        { provide: getRepositoryToken(SpjLegEntity), useValue: legRepo },
         { provide: getRepositoryToken(SpjRevenueDeclarationEntity), useValue: revRepo },
         { provide: getRepositoryToken(CrewMealPaymentEntity), useValue: mealPaymentRepo },
         { provide: getRepositoryToken(SpjCrewAssignmentEntity), useValue: crewRepo },

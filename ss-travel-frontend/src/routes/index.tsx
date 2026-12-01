@@ -29,6 +29,7 @@ import GeneralLedgerPage from '@/pages/reports/general-ledger';
 import PeriodClosingPage from '@/pages/period-closing';
 import CoordinationFeesPage from '@/pages/finance/coordination-fees';
 import RestaurantSettlementsPage from '@/pages/finance/restaurant-settlements';
+import CrewSettlementsPage from '@/pages/finance/crew-settlements';
 import DashboardLayout from '@/layouts/dashboard-layout';
 import { ProtectedRoute } from './protected-route';
 import { GuestRoute } from './guest-route';
@@ -76,6 +77,8 @@ export default function AppRouter() {
         <Route path="finance/coordination-fees" element={<CoordinationFeesPage />} />
         <Route path="restaurant-settlements" element={<RestaurantSettlementsPage />} />
         <Route path="finance/restaurant-settlements" element={<RestaurantSettlementsPage />} />
+        <Route path="crew-settlements" element={<CrewSettlementsPage />} />
+        <Route path="finance/crew-settlements" element={<CrewSettlementsPage />} />
         <Route path="ap-invoices" element={<ApInvoicesPage />} />
         <Route path="ar-invoices" element={<ArInvoicesPage />} />
         <Route path="reports/trip-profitability" element={<TripProfitabilityPage />} />

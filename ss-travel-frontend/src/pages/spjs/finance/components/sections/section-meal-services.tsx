@@ -48,13 +48,18 @@ export default function SectionMealServices({
               </span>
               4. Tagihan Servis Makan Restoran Mitra
             </h3>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <Badge variant="outline" className="font-mono text-[11px] bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-bold">
                 🍽️ Kupon Ditukar: {totalMealCoupons} Pax
               </Badge>
               <Badge variant="outline" className="font-mono text-[11px] text-muted-foreground">
                 Manifes: {totalManifestPax} Pax
               </Badge>
+              {totalMealCoupons > totalManifestPax && (
+                <Badge variant="outline" className="font-mono text-[11px] bg-rose-50/80 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 font-bold shadow-2xs">
+                  ⚠️ Selisih: +{totalMealCoupons - totalManifestPax} Pax
+                </Badge>
+              )}
               <Badge variant="outline" className="font-mono text-[11px] bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 font-semibold">
                 Beban 51102: {formatRupiah(totalEstimatedMealCost)}
               </Badge>
@@ -152,16 +157,20 @@ export default function SectionMealServices({
                     <TableCell className="text-xs text-center font-mono font-semibold">
                       {manifest} Pax
                     </TableCell>
-                    <TableCell className="text-xs text-center font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    <TableCell className={`text-xs text-center font-mono font-bold ${diff > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                       {mealCount} Kupon
                     </TableCell>
                     <TableCell className="text-xs text-center font-mono">
                       {diff === 0 ? (
                         <span className="text-muted-foreground">-</span>
                       ) : diff < 0 ? (
-                        <span className="text-amber-600 font-bold">{diff} Pax</span>
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 font-bold">
+                          {diff} Pax
+                        </span>
                       ) : (
-                        <span className="text-emerald-600 font-bold">+{diff} Pax</span>
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 font-bold">
+                          +{diff} Pax
+                        </span>
                       )}
                     </TableCell>
                     <TableCell className="text-xs font-mono font-bold text-right text-foreground">

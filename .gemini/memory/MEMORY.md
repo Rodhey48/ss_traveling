@@ -3,4 +3,5 @@
 - [Auth Specification & FE Guide](../plan/AUTH_SPECIFICATION_AND_FE_GUIDE.md) — Dual-Strategy Auth (HttpOnly Cookie + Bearer), Machine-Readable Error Codes, and Axios integration guide.
 - [Test Cases Blueprint](../blueprint/test-cases/) — Dokumen simulasi pengujian bisnis & akuntansi per skenario (Skenario 1 s.d. 4 locked).
 - [Panduan Alur Jurnal & Kasus Akuntansi](../blueprint/PANDUAN_ALUR_JURNAL_DAN_KASUS_AKUNTANSI.md) — Panduan komprehensif logika Debet/Kredit dan studi kasus riil seluruh transaksi operasional bus.
+- [Katalog Skenario UAT](../uat/README.md) — Panduan pengujian operasional pengguna (UAT) interaktif per fitur sistem.
 - [Project Milestones](../history/milestones.md) — Timeline of major technical achievements and feature completions.

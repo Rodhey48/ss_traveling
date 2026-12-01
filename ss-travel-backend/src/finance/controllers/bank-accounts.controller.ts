@@ -1,19 +1,22 @@
 import {
+  Body,
   Controller,
+  Delete,
   Get,
+  Param,
   Post,
   Put,
-  Delete,
-  Body,
-  Param,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions } from '../../@guards/permissions/permissions.decorator';
+import {
+  RequirePermissions,
+  RequireAnyPermissions,
+} from '../../@guards/permissions/permissions.decorator';
 import { CashBankService } from '../services/cash-bank.service';
 import {
   CreateBankAccountDto,
@@ -30,7 +33,7 @@ export class BankAccountsController {
   constructor(private readonly cashBankService: CashBankService) {}
 
   @Get()
-  @RequirePermissions('CashBank:read')
+  @RequireAnyPermissions('CashBank:read', 'SPJ:read', 'SPJ:update', 'SPJ:create')
   @ApiOperation({ summary: 'Daftar rekening bank korporat' })
   async findAll(@Query() filter: BankAccountQueryFilterDto): Promise<ResponseInterface> {
     const data = await this.cashBankService.findAllBankAccounts(filter);
@@ -42,7 +45,7 @@ export class BankAccountsController {
   }
 
   @Get(':id')
-  @RequirePermissions('CashBank:read')
+  @RequireAnyPermissions('CashBank:read', 'SPJ:read', 'SPJ:update')
   @ApiOperation({ summary: 'Detail rekening bank berdasarkan ID' })
   async findOne(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.cashBankService.findOneBankAccount(id);
@@ -52,6 +55,7 @@ export class BankAccountsController {
       data,
     };
   }
+
 
   @Get(':id/statement')
   @RequirePermissions('CashBank:read')

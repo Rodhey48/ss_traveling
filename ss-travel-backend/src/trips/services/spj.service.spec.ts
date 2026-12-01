@@ -251,6 +251,35 @@ describe('SpjService', () => {
       await service.complete('spj-complete');
       expect(spjRepo.save).toHaveBeenCalled();
     });
+
+    it('harus membuka kembali SPJ COMPLETED ke status IN_PROGRESS dengan alasan audit (reopen)', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-reopen',
+        spjNo: 'SPJ/AKP/2612/0001',
+        operationalStatus: SpjOperationalStatus.COMPLETED,
+        financialStatus: SpjFinancialStatus.UNDER_REVIEW,
+        legs: [{ status: SpjLegStatus.COMPLETED }],
+        crewAssignments: [{ status: CrewAssignmentStatus.COMPLETED }],
+      });
+
+      const reopened = await service.reopen('spj-reopen', 'Tiket susulan agen transfer bank', 'user-cashier');
+      expect(reopened.operationalStatus).toBe(SpjOperationalStatus.IN_PROGRESS);
+      expect(reopened.financialStatus).toBe(SpjFinancialStatus.PENDING_SETTLEMENT);
+      expect(reopened.notes).toContain('Tiket susulan agen transfer bank');
+      expect(spjRepo.save).toHaveBeenCalled();
+    });
+
+    it('harus menolak reopen jika status SPJ belum COMPLETED atau sudah SETTLED', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-settled',
+        operationalStatus: SpjOperationalStatus.COMPLETED,
+        financialStatus: SpjFinancialStatus.SETTLED,
+      });
+
+      await expect(
+        service.reopen('spj-settled', 'Koreksi setelah tutup buku'),
+      ).rejects.toThrow('SPJ telah ditutup rekonsiliasi kasirnya (SETTLED)');
+    });
   });
 
   describe('replaceCrew', () => {

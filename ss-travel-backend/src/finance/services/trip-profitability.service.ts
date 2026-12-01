@@ -47,6 +47,8 @@ export interface TripProfitabilityItem {
   // Margin
   contributionMargin: string;
   contributionMarginRatio: number; // e.g. 42.75 (%)
+  pendingCrewCompensation?: string;
+  netMarginAfterAllCrew?: string;
   status: string;
 }
 
@@ -64,8 +66,86 @@ export interface TripProfitabilityResponse {
   items: TripProfitabilityItem[];
 }
 
+export interface TripJournalLineItem {
+  lineId: string;
+  lineNo: number;
+  accountCode: string;
+  accountName: string;
+  debit: string;
+  credit: string;
+  description?: string;
+}
+
+export interface TripJournalEntryItem {
+  journalId: string;
+  journalNo: string;
+  journalDate: string;
+  sourceType: string;
+  description: string;
+  totalDebit: string;
+  totalCredit: string;
+  isBalanced: boolean;
+  costCenterCode?: string;
+  lines: TripJournalLineItem[];
+}
+
+export interface TripBookkeepingLedger {
+  cashInflow: {
+    totalCashDesk: string;
+    totalGrossRevenue: string;
+    items: Array<{
+      source: string;
+      channel: 'CASHIER_DRAWER' | 'BANK_TRANSFER' | 'UJ_RETURN';
+      amount: string;
+      reference?: string;
+      isCashDrawer: boolean;
+    }>;
+  };
+  cashOutflow: {
+    totalUjDisbursed: string;
+    totalSpentOnRoad: string;
+    totalUjReturned: string;
+    items: Array<{
+      category: string;
+      amount: string;
+      notes?: string;
+    }>;
+  };
+  outstandingLiabilities: {
+    totalLiabilities: string;
+    items: Array<{
+      partnerName: string;
+      category: string;
+      amount: string;
+      status: string;
+      dueDate?: string;
+      reference?: string;
+    }>;
+  };
+  outstandingReceivables: {
+    totalReceivables: string;
+    items: Array<{
+      debtorName: string;
+      category: string;
+      amount: string;
+      status: string;
+      dueDate?: string;
+      invoiceNo?: string;
+    }>;
+  };
+  summary: {
+    netCashierDeskCash: string;
+    realizedOperatingMargin: string;
+    pendingCrewPayroll: string;
+    netMarginAfterCrew: string;
+  };
+}
+
 export interface TripProfitabilityDetailResponse {
-  info: TripProfitabilityItem;
+  info: TripProfitabilityItem & {
+    pendingCrewCompensation?: string;
+    netMarginAfterAllCrew?: string;
+  };
   relatedSpjs?: Array<{
     id: string;
     spjNo: string;
@@ -88,16 +168,8 @@ export interface TripProfitabilityDetailResponse {
     costCenterCode?: string;
     costCenterName?: string;
   }>;
-  journalEntries: Array<{
-    journalId: string;
-    journalNo: string;
-    journalDate: string;
-    sourceType: string;
-    description: string;
-    totalDebit: string;
-    totalCredit: string;
-    costCenterCode?: string;
-  }>;
+  journalEntries: TripJournalEntryItem[];
+  bookkeeping?: TripBookkeepingLedger;
 }
 
 @Injectable()
@@ -661,6 +733,8 @@ export class TripProfitabilityService {
       .where('j.status = :st', { st: 'POSTED' })
       .andWhere('jl.tripId IN (:...targetSpjIds)', { targetSpjIds })
       .orderBy('j.journalDate', 'ASC')
+      .addOrderBy('j.journalNo', 'ASC')
+      .addOrderBy('jl.lineNo', 'ASC')
       .getMany();
 
     const revenueDetails: Array<{
@@ -680,20 +754,37 @@ export class TripProfitabilityService {
       costCenterName?: string;
     }> = [];
 
-    const journalMap = new Map<string, any>();
+    const journalMap = new Map<string, TripJournalEntryItem>();
 
     for (const jl of jLines) {
       const entry = jl.journalEntry;
-      if (entry && !journalMap.has(entry.id)) {
-        journalMap.set(entry.id, {
-          journalId: entry.id,
-          journalNo: entry.journalNo,
-          journalDate: entry.journalDate,
-          sourceType: entry.sourceType,
-          description: entry.description,
-          totalDebit: entry.totalDebit,
-          totalCredit: entry.totalCredit,
-          costCenterCode: jl.costCenter?.code,
+      if (entry) {
+        if (!journalMap.has(entry.id)) {
+          const deb = MoneyHelper.toAmount(entry.totalDebit || 0);
+          const cred = MoneyHelper.toAmount(entry.totalCredit || 0);
+          journalMap.set(entry.id, {
+            journalId: entry.id,
+            journalNo: entry.journalNo,
+            journalDate: entry.journalDate,
+            sourceType: entry.sourceType,
+            description: entry.description,
+            totalDebit: deb,
+            totalCredit: cred,
+            isBalanced: MoneyHelper.isEqual(deb, cred),
+            costCenterCode: jl.costCenter?.code,
+            lines: [],
+          });
+        }
+
+        const acc = jl.account;
+        journalMap.get(entry.id)!.lines.push({
+          lineId: jl.id,
+          lineNo: jl.lineNo,
+          accountCode: acc?.code || '',
+          accountName: acc?.name || '',
+          debit: MoneyHelper.toAmount(jl.debit),
+          credit: MoneyHelper.toAmount(jl.credit),
+          description: jl.description || '',
         });
       }
 
@@ -717,8 +808,12 @@ export class TripProfitabilityService {
         let category = 'Biaya Operasional Langsung';
         if (acc.code === '51101') category = 'BBM Solar Armada';
         else if (acc.code === '51102') category = 'Servis Makan Penumpang (RM Mitra)';
+        else if (acc.code === '52101') category = 'Beban Tol Trans Jawa';
+        else if (acc.code === '52102') category = 'Parkir, TPR & Retribusi Terminal';
+        else if (acc.code === '52103') category = 'Cuci Bus & Perlengkapan Armada';
+        else if (acc.code === '52104') category = 'Snack & Ameniti Onboard';
         else if (acc.code === '52105') category = 'Uang Koordinasi Pengurus Jalur';
-        else if (acc.code.startsWith('521')) category = 'Tol & Parkir Perjalanan';
+        else if (acc.code.startsWith('521')) category = 'Tol & Fasilitas Perjalanan';
         else if (acc.code.startsWith('531')) category = 'Hak & Uang Makan Kru';
         else if (acc.code.startsWith('541')) category = 'Komisi Agen & Rekanan';
         else if (acc.code.startsWith('551')) category = 'Derek & Perbaikan Bengkel';
@@ -741,6 +836,280 @@ export class TripProfitabilityService {
       search: mainSpj.spjNo,
     });
     const info = overview.items.find((i) => i.id === id || i.journeyGroupId === id) || overview.items[0];
+
+    // Query data pelengkap untuk Buku Pembukuan Keuangan (Inflow, Outflow, Hutang, Piutang)
+    const [
+      arRows,
+      apRows,
+      rmRows,
+      korlapRows,
+      crewRows,
+      ujRows,
+      settlementRows,
+      revDeclRows,
+      expRows,
+    ] = await Promise.all([
+      this.dataSource.query(
+        `SELECT invoice_no, customer_name, total_amount, paid_amount, status::text, due_date, settlement_type
+         FROM ar_invoices 
+         WHERE trip_id = ANY($1) AND status != 'PAID'`,
+        [targetSpjIds],
+      ),
+      this.dataSource.query(
+        `SELECT i.bill_no, i.vendor_name, i.total_amount, i.paid_amount, i.status::text, i.due_date
+         FROM ap_invoices i
+         JOIN ap_invoice_lines l ON l.invoice_id = i.id
+         WHERE l.trip_id = ANY($1) AND i.status != 'PAID'`,
+        [targetSpjIds],
+      ),
+      this.dataSource.query(
+        `SELECT r.name as restaurant_name, m.actual_pax, m.rate_per_pax, m.total_amount, m.status::text
+         FROM spj_meal_records m
+         JOIN restaurants r ON r.id = m.restaurant_id
+         WHERE m.spj_id = ANY($1) AND m.status != 'PAID'`,
+        [targetSpjIds],
+      ),
+      this.dataSource.query(
+        `SELECT c.name as coordinator_name, f.ticket_count, f.fee_per_pax, f.total_fee, f.status::text
+         FROM spj_coordination_fees f
+         JOIN coordinators c ON c.id = f.coordinator_id
+         WHERE f.spj_id = ANY($1) AND f.status != 'PAID'`,
+        [targetSpjIds],
+      ),
+      this.dataSource.query(
+        `SELECT u.name as crew_name, p.payment_category, p.amount, p.status::text
+         FROM crew_meal_payments p
+         JOIN users u ON u.id = p.crew_id
+         WHERE p.spj_id = ANY($1) AND p.status != 'PAID'
+         ORDER BY u.name, p.payment_category`,
+        [targetSpjIds],
+      ),
+      this.dataSource.query(
+        `SELECT 
+           COALESCE(SUM(total_disbursed), 0) as total_disbursed,
+           COALESCE(SUM(total_spent), 0) as total_spent,
+           COALESCE(SUM(total_returned), 0) as total_returned,
+           COALESCE(SUM(balance), 0) as balance
+         FROM spj_uj 
+         WHERE spj_id = ANY($1)`,
+        [targetSpjIds],
+      ),
+      this.dataSource.query(
+        `SELECT settlement_no, bkm_no, bkk_no, total_cash_received, total_cash_paid, uj_status::text, revenue_status::text
+         FROM crew_cash_settlements 
+         WHERE spj_id = ANY($1)
+         ORDER BY "createdAt" DESC LIMIT 1`,
+        [targetSpjIds],
+      ),
+      this.dataSource.query(
+        `SELECT declaration_type, amount, settlement_type, status::text, source_reference
+         FROM spj_revenue_declarations 
+         WHERE spj_id = ANY($1)
+         ORDER BY "createdAt" ASC`,
+        [targetSpjIds],
+      ),
+      this.dataSource.query(
+        `SELECT expense_type, amount, notes, odometer_km, fuel_liters
+         FROM spj_expenses 
+         WHERE spj_id = ANY($1) AND payment_source = 'UJ'
+         ORDER BY "createdAt" ASC`,
+        [targetSpjIds],
+      ),
+    ]);
+
+    const latestSettlement = settlementRows?.[0];
+    const bkmNo = latestSettlement?.bkmNo || 'BKM Kasir';
+
+    // 1. Inflow
+    const inflowItems: TripBookkeepingLedger['cashInflow']['items'] = [];
+    let calcCashDesk = '0.00';
+
+    for (const r of revDeclRows) {
+      const isCash = !r.settlement_type || r.settlement_type === 'CASH_TO_CREW';
+      let srcLabel = 'Penerimaan Tiket / Kargo';
+      if (r.declaration_type === 'TICKET_CASH') srcLabel = 'Tiket Tunai Penumpang di Jalan';
+      else if (r.declaration_type === 'CARGO_MOTORCYCLE') srcLabel = 'Kargo Paket Bagasi Motor';
+      else if (r.declaration_type === 'CARGO_BOX') srcLabel = 'Kargo Paket Dus / Barang';
+      else if (r.declaration_type === 'TICKET_AGENT') {
+        srcLabel = isCash ? 'Tiket Agen Titip Kru (Tunai)' : `Tiket Agen Online (${r.source_reference || 'OTA'})`;
+      } else if (r.declaration_type === 'CHARTER_CASH') srcLabel = 'Pelunasan Sewa Bus Wisata';
+
+      if (isCash) {
+        calcCashDesk = MoneyHelper.add(calcCashDesk, r.amount);
+      }
+
+      inflowItems.push({
+        source: srcLabel,
+        channel: isCash ? 'CASHIER_DRAWER' : 'BANK_TRANSFER',
+        amount: MoneyHelper.toAmount(r.amount),
+        reference: isCash ? bkmNo : 'Transfer Bank Kantor',
+        isCashDrawer: isCash,
+      });
+    }
+
+    const ujReturned = MoneyHelper.toAmount(ujRows?.[0]?.total_returned || 0);
+    if (MoneyHelper.isGreaterThan(ujReturned, 0)) {
+      calcCashDesk = MoneyHelper.add(calcCashDesk, ujReturned);
+      inflowItems.push({
+        source: 'Pengembalian Fisik Sisa Uang Jalan (UJ)',
+        channel: 'UJ_RETURN',
+        amount: ujReturned,
+        reference: bkmNo,
+        isCashDrawer: true,
+      });
+    }
+
+    // 2. Outflow
+    const outflowItems: TripBookkeepingLedger['cashOutflow']['items'] = [];
+    for (const e of expRows) {
+      let catLabel = e.expense_type;
+      if (e.expense_type === 'FUEL') catLabel = `BBM Solar Bus${e.fuel_liters ? ` (${e.fuel_liters}L)` : ''}`;
+      else if (e.expense_type === 'TOLL') catLabel = 'Tol Trans Jawa (E-Toll)';
+      else if (e.expense_type === 'PARKING' || e.expense_type === 'PARKING_TOURISM') catLabel = 'Parkir & Retribusi Terminal';
+      else if (e.expense_type === 'RETRIBUTION') catLabel = 'Retribusi Daerah / TPR';
+      else if (e.expense_type === 'RESTAURANT_MEAL_SERVICE') catLabel = 'Servis Makan RM';
+
+      outflowItems.push({
+        category: catLabel,
+        amount: MoneyHelper.toAmount(e.amount),
+        notes: e.notes || undefined,
+      });
+    }
+
+    // 3. Outstanding Liabilities
+    const liabilityItems: TripBookkeepingLedger['outstandingLiabilities']['items'] = [];
+    let totalLiab = '0.00';
+
+    for (const rm of rmRows) {
+      const amt = MoneyHelper.toAmount(rm.total_amount);
+      totalLiab = MoneyHelper.add(totalLiab, amt);
+      liabilityItems.push({
+        partnerName: rm.restaurant_name,
+        category: `Servis Makan Penumpang (${rm.actual_pax} Kupon)`,
+        amount: amt,
+        status: 'Menunggu Tagihan / Transfer AP',
+      });
+    }
+
+    for (const ap of apRows) {
+      const amt = MoneyHelper.toAmount(ap.total_amount);
+      totalLiab = MoneyHelper.add(totalLiab, amt);
+      liabilityItems.push({
+        partnerName: ap.vendor_name,
+        category: 'Komisi Agen Tiket',
+        amount: amt,
+        status: ap.status === 'APPROVED' ? 'Disetujui (Menunggu Bayar)' : ap.status,
+        dueDate: ap.due_date ? String(ap.due_date).split('T')[0] : undefined,
+        reference: ap.bill_no,
+      });
+    }
+
+    for (const k of korlapRows) {
+      const amt = MoneyHelper.toAmount(k.total_fee);
+      totalLiab = MoneyHelper.add(totalLiab, amt);
+      liabilityItems.push({
+        partnerName: k.coordinator_name,
+        category: `Uang Jasa Koordinasi (${k.ticket_count} Pax)`,
+        amount: amt,
+        status: 'Menunggu Transfer Batch',
+      });
+    }
+
+    let pendingCrewCompensation = '0.00';
+    if (crewRows.length > 0) {
+      const crewMap = new Map<string, { total: string; categories: Set<string>; count: number }>();
+      for (const c of crewRows) {
+        pendingCrewCompensation = MoneyHelper.add(pendingCrewCompensation, c.amount);
+        totalLiab = MoneyHelper.add(totalLiab, c.amount);
+
+        const existing = crewMap.get(c.crew_name) || {
+          total: '0.00',
+          categories: new Set<string>(),
+          count: 0,
+        };
+        existing.total = MoneyHelper.add(existing.total, c.amount);
+        let catLabel = c.payment_category;
+        if (c.payment_category === 'TRIP_INCENTIVE') catLabel = 'Premi Ritase';
+        else if (c.payment_category === 'PERPAL_ALLOWANCE') catLabel = 'Uang Perpal';
+        else if (c.payment_category === 'CARGO_COMMISSION') catLabel = 'Komisi Kargo';
+        else if (c.payment_category === 'MEAL_ALLOWANCE') catLabel = 'Uang Makan';
+        else if (c.payment_category === 'FULL_SEAT_BONUS') catLabel = 'Bonus Full Seat';
+        existing.categories.add(catLabel);
+        existing.count += 1;
+        crewMap.set(c.crew_name, existing);
+      }
+
+      for (const [crewName, data] of crewMap.entries()) {
+        const catStr = Array.from(data.categories).join(', ');
+        liabilityItems.push({
+          partnerName: crewName,
+          category: `Hak Kompensasi (${catStr})`,
+          amount: data.total,
+          status: 'Menunggu Payroll Transfer Bank',
+        });
+      }
+    }
+
+    // 4. Outstanding Receivables
+    const receivableItems: TripBookkeepingLedger['outstandingReceivables']['items'] = [];
+    let totalRecv = '0.00';
+
+    for (const ar of arRows) {
+      const amt = MoneyHelper.toAmount(ar.total_amount);
+      totalRecv = MoneyHelper.add(totalRecv, amt);
+      let statusLabel = 'Belum Lunas';
+      if (ar.status === 'PAID') statusLabel = 'Lunas';
+      else if (ar.status === 'PARTIALLY_PAID') statusLabel = 'Sebagian Lunas';
+      else if (ar.status === 'CANCELLED') statusLabel = 'Dibatalkan';
+      else if (ar.status === 'DRAFT') statusLabel = 'Draf';
+
+      receivableItems.push({
+        debtorName: ar.customer_name || 'Mitra Agen',
+        category: 'Penjualan Tiket Online (OTA)',
+        amount: amt,
+        status: statusLabel,
+        dueDate: ar.due_date ? String(ar.due_date).split('T')[0] : undefined,
+        invoiceNo: ar.invoice_no,
+      });
+    }
+
+    const totalUjDisb = MoneyHelper.toAmount(ujRows?.[0]?.total_disbursed || 0);
+    const totalUjSpent = MoneyHelper.toAmount(ujRows?.[0]?.total_spent || 0);
+
+    const netMarginAfterAllCrew = MoneyHelper.sub(info.contributionMargin, pendingCrewCompensation);
+    info.pendingCrewCompensation = pendingCrewCompensation;
+    info.netMarginAfterAllCrew = netMarginAfterAllCrew;
+
+    const bookkeeping: TripBookkeepingLedger = {
+      cashInflow: {
+        totalCashDesk: latestSettlement?.total_cash_received ? MoneyHelper.toAmount(latestSettlement.total_cash_received) : calcCashDesk,
+        totalGrossRevenue: info.grossRevenue,
+        items: inflowItems,
+      },
+      cashOutflow: {
+        totalUjDisbursed: totalUjDisb,
+        totalSpentOnRoad: totalUjSpent,
+        totalUjReturned: ujReturned,
+        items: outflowItems,
+      },
+      outstandingLiabilities: {
+        totalLiabilities: totalLiab,
+        items: liabilityItems,
+      },
+      outstandingReceivables: {
+        totalReceivables: totalRecv,
+        items: receivableItems,
+      },
+      summary: {
+        netCashierDeskCash: MoneyHelper.sub(
+          latestSettlement?.total_cash_received ? MoneyHelper.toAmount(latestSettlement.total_cash_received) : calcCashDesk,
+          totalUjDisb,
+        ),
+        realizedOperatingMargin: info.contributionMargin,
+        pendingCrewPayroll: pendingCrewCompensation,
+        netMarginAfterCrew: netMarginAfterAllCrew,
+      },
+    };
 
     const relatedSpjs =
       mainSpj.parentSpj || (mainSpj.replacementSpjs && mainSpj.replacementSpjs.length > 0)
@@ -776,6 +1145,7 @@ export class TripProfitabilityService {
       revenueDetails,
       costDetails,
       journalEntries: Array.from(journalMap.values()),
+      bookkeeping,
     };
   }
 }

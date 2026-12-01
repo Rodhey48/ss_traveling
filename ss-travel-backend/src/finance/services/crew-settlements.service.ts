@@ -1,0 +1,473 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, In } from 'typeorm';
+import {
+  AccountEntity,
+  CashAccountEntity,
+  BankAccountEntity,
+  JournalSourceType,
+} from '../../@models';
+import { CrewMealPaymentEntity } from '../../@models/trips/crew-meal-payment.entity';
+import {
+  CrewMealPaymentCategory,
+  CrewMealPaymentStatus,
+  SpjPaymentMethod,
+} from '../../@models/trips/trip.enums';
+import { AccountingPostingService } from './accounting-posting.service';
+import { MoneyHelper } from '../../@common/helpers/money.helper';
+import {
+  CreateCrewSettlementBatchDto,
+  CrewSettlementFilterDto,
+} from '../../@dto/finance/crew-settlement.dto';
+
+export interface CrewPaymentGroupedByPerson {
+  crewId: string;
+  crewName: string;
+  crewRole?: string;
+  phone?: string;
+  totalAmount: string;
+  itemCount: number;
+  items: Array<{
+    id: string;
+    spjId: string;
+    spjNo: string;
+    vehicleCode?: string;
+    category: CrewMealPaymentCategory;
+    categoryLabel: string;
+    amount: string;
+    payoutTiming: string;
+  }>;
+}
+
+@Injectable()
+export class CrewSettlementsService {
+  constructor(
+    @InjectRepository(CrewMealPaymentEntity)
+    private readonly paymentRepo: Repository<CrewMealPaymentEntity>,
+
+    @InjectRepository(AccountEntity)
+    private readonly accountRepo: Repository<AccountEntity>,
+
+    @InjectRepository(CashAccountEntity)
+    private readonly cashAccountRepo: Repository<CashAccountEntity>,
+
+    @InjectRepository(BankAccountEntity)
+    private readonly bankAccountRepo: Repository<BankAccountEntity>,
+
+    private readonly accountingPostingService: AccountingPostingService,
+  ) {}
+
+  /**
+   * Mengambil daftar kompensasi kru yang belum dicairkan (Status: PENDING)
+   */
+  async getPendingPayments(filter?: CrewSettlementFilterDto) {
+    const qb = this.paymentRepo
+      .createQueryBuilder('pay')
+      .leftJoinAndSelect('pay.crew', 'crew')
+      .leftJoinAndSelect('pay.spj', 'spj')
+      .leftJoinAndSelect('spj.vehicle', 'vehicle')
+      .leftJoinAndSelect('spj.legs', 'legs')
+      .leftJoinAndSelect('spj.tripSchedule', 'schedule')
+      .where('pay.status = :st', { st: CrewMealPaymentStatus.PENDING })
+      .andWhere('pay.amount > 0');
+
+    if (filter?.crewId) {
+      qb.andWhere('pay.crew_id = :cId', { cId: filter.crewId });
+    }
+
+    if (filter?.spjId) {
+      qb.andWhere('pay.spj_id = :sId', { sId: filter.spjId });
+    }
+
+    if (filter?.paymentCategory) {
+      qb.andWhere('pay.payment_category = :cat', { cat: filter.paymentCategory });
+    }
+
+    if (filter?.search) {
+      qb.andWhere(
+        '(crew.name ILIKE :q OR spj.spjNo ILIKE :q OR vehicle.code ILIKE :q)',
+        { q: `%${filter.search}%` },
+      );
+    }
+
+    qb.orderBy('pay.createdAt', 'ASC').addOrderBy('crew.name', 'ASC');
+
+    const payments = await qb.getMany();
+
+    let totalAmount = '0.00';
+    const crewMap = new Map<string, CrewPaymentGroupedByPerson>();
+
+    for (const p of payments) {
+      totalAmount = MoneyHelper.add(totalAmount, p.amount);
+
+      const cId = p.crewId;
+      const cName = p.crew?.name || 'Kru SPJ';
+      let catLabel = 'Kompensasi';
+      if (p.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE) catLabel = 'Premi Ritase';
+      else if (p.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE) catLabel = 'Uang Perpal';
+      else if (p.paymentCategory === CrewMealPaymentCategory.CARGO_COMMISSION) catLabel = 'Komisi Kargo';
+      else if (p.paymentCategory === CrewMealPaymentCategory.MEAL_ALLOWANCE) catLabel = 'Uang Makan';
+      else if (p.paymentCategory === CrewMealPaymentCategory.FULL_SEAT_BONUS) catLabel = 'Bonus Full Seat';
+
+      const existing = crewMap.get(cId) || {
+        crewId: cId,
+        crewName: cName,
+        phone: p.crew?.phone,
+        totalAmount: '0.00',
+        itemCount: 0,
+        items: [],
+      };
+
+      existing.totalAmount = MoneyHelper.add(existing.totalAmount, p.amount);
+      existing.itemCount += 1;
+      existing.items.push({
+        id: p.id,
+        spjId: p.spjId,
+        spjNo: p.spj?.spjNo || '-',
+        vehicleCode: p.spj?.vehicle?.code,
+        category: p.paymentCategory,
+        categoryLabel: catLabel,
+        amount: MoneyHelper.toAmount(p.amount),
+        payoutTiming: p.payoutTiming,
+      });
+
+      crewMap.set(cId, existing);
+    }
+
+    return {
+      totalPendingAmount: totalAmount,
+      totalPendingCount: payments.length,
+      totalCrewCount: crewMap.size,
+      byCrew: Array.from(crewMap.values()),
+      items: payments,
+    };
+  }
+
+  /**
+   * Mengeksekusi pembayaran hak kru secara batch via Transfer Bank / Kas
+   */
+  async createBatchSettlement(
+    dto: CreateCrewSettlementBatchDto,
+    userId: string,
+  ) {
+    if (!dto.crewPaymentIds || dto.crewPaymentIds.length === 0) {
+      throw new BadRequestException('Pilih minimal satu baris kompensasi kru untuk dibayar.');
+    }
+
+    const payments = await this.paymentRepo.find({
+      where: {
+        id: In(dto.crewPaymentIds),
+        status: CrewMealPaymentStatus.PENDING,
+      },
+      relations: ['crew', 'spj', 'spj.vehicle', 'spj.costCenter'],
+    });
+
+    if (payments.length === 0) {
+      throw new BadRequestException('Tidak ada data kompensasi kru berstatus PENDING yang valid untuk dicairkan.');
+    }
+
+    // Tentukan akun kredit (Bank atau Kas)
+    let targetCreditAccountId: string | undefined;
+    let paymentSourceLabel = 'Bank/Kas';
+
+    const bankAccount = await this.bankAccountRepo.findOne({
+      where: { id: dto.bankAccountId },
+      relations: ['account'],
+    });
+
+    if (bankAccount && bankAccount.accountId) {
+      targetCreditAccountId = bankAccount.accountId;
+      paymentSourceLabel = `Bank ${bankAccount.bankName} (${bankAccount.accountNumberMasked || bankAccount.accountNumber})`;
+    } else {
+      const cashAccount = await this.cashAccountRepo.findOne({
+        where: { id: dto.bankAccountId },
+        relations: ['account'],
+      });
+      if (cashAccount && cashAccount.accountId) {
+        targetCreditAccountId = cashAccount.accountId;
+        paymentSourceLabel = `Kas ${cashAccount.name}`;
+      }
+    }
+
+    if (!targetCreditAccountId) {
+      throw new BadRequestException('Rekening Bank / Kas sumber pembayaran tidak ditemukan atau belum ditautkan ke COA.');
+    }
+
+    // Ambil akun-akun beban kru kelompok 53
+    const accounts = await this.accountRepo.find({
+      where: {
+        code: In(['53101', '53102', '53103', '53104']),
+      },
+    });
+    const accMap = new Map<string, AccountEntity>();
+    accounts.forEach((a) => accMap.set(a.code, a));
+
+    // Generate batch number
+    const dateStr = dto.paymentDate.replace(/-/g, '').slice(2, 6); // YYMM misal 2612
+    const countRaw = await this.paymentRepo
+      .createQueryBuilder('p')
+      .select('COUNT(DISTINCT p.receipt_ref)', 'cnt')
+      .where("p.receipt_ref LIKE 'BATCH-KRU-%'")
+      .getRawOne();
+    const count = parseInt(countRaw?.cnt || '0', 10);
+    const batchNo = `BATCH-KRU-${dateStr}-${String(count + 1).padStart(4, '0')}`;
+
+    let totalAmount = '0.00';
+    const journalLines: any[] = [];
+    const crewBreakdownMap = new Map<string, {
+      crewName: string;
+      phone?: string;
+      total: string;
+      details: Array<{ label: string; amount: string; spjNo: string }>;
+    }>();
+
+    for (const pay of payments) {
+      totalAmount = MoneyHelper.add(totalAmount, pay.amount);
+
+      let targetCode = '53101';
+      let catLabel = 'Uang Makan & Perpal';
+      if (pay.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE) {
+        targetCode = '53102';
+        catLabel = 'Premi Ritase';
+      } else if (pay.paymentCategory === CrewMealPaymentCategory.FULL_SEAT_BONUS) {
+        targetCode = '53103';
+        catLabel = 'Bonus Full Seat';
+      } else if (pay.paymentCategory === CrewMealPaymentCategory.CARGO_COMMISSION) {
+        targetCode = '53104';
+        catLabel = 'Komisi Kargo';
+      } else if (pay.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE) {
+        targetCode = '53101';
+        catLabel = 'Uang Perpal';
+      }
+
+      const debitAcc = accMap.get(targetCode);
+      if (!debitAcc) {
+        throw new NotFoundException(`Akun COA ${targetCode} untuk kompensasi kru tidak ditemukan.`);
+      }
+
+      journalLines.push({
+        accountId: debitAcc.id,
+        debit: Number(pay.amount),
+        credit: 0,
+        description: `${catLabel} - ${pay.crew?.name || 'Kru'} (SPJ ${pay.spj?.spjNo || '-'}) [${batchNo}]`,
+        tripId: pay.spjId,
+        vehicleId: pay.spj?.vehicleId,
+        costCenterId: pay.spj?.costCenterId,
+      });
+
+      // Breakdown per personil kru
+      const cId = pay.crewId;
+      const cName = pay.crew?.name || 'Kru SPJ';
+      const cGroup = crewBreakdownMap.get(cId) || {
+        crewName: cName,
+        phone: pay.crew?.phone,
+        total: '0.00',
+        details: [],
+      };
+      cGroup.total = MoneyHelper.add(cGroup.total, pay.amount);
+      cGroup.details.push({
+        label: catLabel,
+        amount: MoneyHelper.toAmount(pay.amount),
+        spjNo: pay.spj?.spjNo || '-',
+      });
+      crewBreakdownMap.set(cId, cGroup);
+    }
+
+    // Baris Kredit Bank
+    journalLines.push({
+      accountId: targetCreditAccountId,
+      debit: 0,
+      credit: Number(totalAmount),
+      description: `Pembayaran Kompensasi Hak Kru (${batchNo}) via ${paymentSourceLabel}${dto.referenceNumber ? ` [Ref: ${dto.referenceNumber}]` : ''}`,
+    });
+
+    // 1. Post Jurnal Bank Atomik
+    const totalCrewCount = crewBreakdownMap.size;
+    const jv = await this.accountingPostingService.postJournal(
+      {
+        journalDate: dto.paymentDate,
+        sourceType: JournalSourceType.BANK_TRANSACTION,
+        sourceId: batchNo,
+        description: `Pembayaran Transfer Bank Kompensasi Kru (${batchNo}) - ${totalCrewCount} Personil [${payments.length} Item]`,
+        lines: journalLines,
+        idempotencyKey: `CREW-BATCH-${batchNo}`,
+      },
+      userId,
+    );
+
+    // 2. Update status masing-masing record menjadi PAID
+    for (const pay of payments) {
+      pay.status = CrewMealPaymentStatus.PAID;
+      pay.paidAt = new Date(dto.paymentDate);
+      pay.paidBy = userId;
+      pay.paymentMethod = SpjPaymentMethod.BANK_TRANSFER;
+      pay.bankAccountId = dto.bankAccountId;
+      pay.receiptRef = batchNo;
+      if (dto.notes) {
+        pay.notes = pay.notes ? `${pay.notes} | ${dto.notes}` : dto.notes;
+      }
+      await this.paymentRepo.save(pay);
+    }
+
+    // 3. Format Template WhatsApp Konfirmasi Bukti Transfer
+    const whatsappTemplates = Array.from(crewBreakdownMap.values()).map((c) => {
+      const detailLines = c.details
+        .map((d) => `  • ${d.label} (SPJ ${d.spjNo}): Rp ${Number(d.amount).toLocaleString('id-ID')}`)
+        .join('\n');
+      const text = `*BUKTI TRANSFER KOMPENSASI KRU SS TRAVEL*\n` +
+        `-----------------------------------------\n` +
+        `Kepada Yth: *${c.crewName}*\n` +
+        `Ref Batch: *${batchNo}*\n` +
+        `Tanggal: ${dto.paymentDate}\n` +
+        `Sumber Dana: ${paymentSourceLabel}\n` +
+        `${dto.referenceNumber ? `No. Mutasi Bank: ${dto.referenceNumber}\n` : ''}` +
+        `-----------------------------------------\n` +
+        `*Rincian Hak Kompensasi:*\n` +
+        `${detailLines}\n` +
+        `-----------------------------------------\n` +
+        `*TOTAL DITRANSFER: Rp ${Number(c.total).toLocaleString('id-ID')}*\n\n` +
+        `_Dana telah berhasil diproses oleh Divisi Keuangan PT SS Traveling. Terima kasih atas dedikasi dan kerja keras Anda di perjalanan._`;
+
+      return {
+        crewName: c.crewName,
+        phone: c.phone,
+        total: c.total,
+        text,
+      };
+    });
+
+    return {
+      batchNo,
+      totalAmount,
+      totalCrew: totalCrewCount,
+      totalItems: payments.length,
+      paymentDate: dto.paymentDate,
+      journalEntryId: jv.id,
+      journalNo: jv.journalNo,
+      whatsappTemplates,
+      breakdownPerCrew: Array.from(crewBreakdownMap.values()),
+    };
+  }
+
+  /**
+   * Mengambil riwayat batch pembayaran hak kru
+   */
+  async getBatches() {
+    const rawBatches = await this.paymentRepo
+      .createQueryBuilder('p')
+      .select('p.receipt_ref', 'batchNo')
+      .addSelect('MAX(p.paid_at)', 'paidAt')
+      .addSelect('COUNT(p.id)', 'totalItems')
+      .addSelect('COUNT(DISTINCT p.crew_id)', 'totalCrew')
+      .addSelect('SUM(p.amount)', 'totalAmount')
+      .leftJoin('p.bankAccount', 'bank')
+      .addSelect('MAX(bank.bankName)', 'bankName')
+      .addSelect('MAX(bank.accountNumber)', 'accountNumber')
+      .where("p.receipt_ref LIKE 'BATCH-KRU-%'")
+      .groupBy('p.receipt_ref')
+      .orderBy('MAX(p.paid_at)', 'DESC')
+      .getRawMany();
+
+    return rawBatches.map((b) => ({
+      batchNo: b.batchNo,
+      paidAt: b.paidAt,
+      totalItems: parseInt(b.totalItems || '0', 10),
+      totalCrew: parseInt(b.totalCrew || '0', 10),
+      totalAmount: MoneyHelper.toAmount(b.totalAmount || '0'),
+      bankName: b.bankName || 'Bank',
+      accountNumber: b.accountNumber || '-',
+    }));
+  }
+
+  /**
+   * Mengambil rincian detail 1 batch pembayaran kru
+   */
+  async getBatchDetail(batchNo: string) {
+    const payments = await this.paymentRepo.find({
+      where: { receiptRef: batchNo },
+      relations: ['crew', 'spj', 'spj.vehicle', 'bankAccount', 'payer'],
+      order: { crew: { name: 'ASC' }, createdAt: 'ASC' },
+    });
+
+    if (payments.length === 0) {
+      throw new NotFoundException(`Batch pembayaran kru '${batchNo}' tidak ditemukan.`);
+    }
+
+    let totalAmount = '0.00';
+    const crewMap = new Map<string, {
+      crewId: string;
+      crewName: string;
+      phone?: string;
+      total: string;
+      items: any[];
+    }>();
+
+    for (const p of payments) {
+      totalAmount = MoneyHelper.add(totalAmount, p.amount);
+      const cId = p.crewId;
+      const cName = p.crew?.name || 'Kru SPJ';
+      const c = crewMap.get(cId) || {
+        crewId: cId,
+        crewName: cName,
+        phone: p.crew?.phone,
+        total: '0.00',
+        items: [],
+      };
+      c.total = MoneyHelper.add(c.total, p.amount);
+      c.items.push({
+        id: p.id,
+        category: p.paymentCategory,
+        amount: MoneyHelper.toAmount(p.amount),
+        spjNo: p.spj?.spjNo || '-',
+        vehicleCode: p.spj?.vehicle?.code,
+      });
+      crewMap.set(cId, c);
+    }
+
+    const first = payments[0];
+
+    // WhatsApp Templates
+    const whatsappTemplates = Array.from(crewMap.values()).map((c) => {
+      const detailLines = c.items
+        .map((d) => `  • ${d.category} (SPJ ${d.spjNo}): Rp ${Number(d.amount).toLocaleString('id-ID')}`)
+        .join('\n');
+      const text = `*BUKTI TRANSFER KOMPENSASI KRU SS TRAVEL*\n` +
+        `-----------------------------------------\n` +
+        `Kepada Yth: *${c.crewName}*\n` +
+        `Ref Batch: *${batchNo}*\n` +
+        `Tanggal: ${first.paidAt ? new Date(first.paidAt).toISOString().split('T')[0] : '-'}\n` +
+        `Sumber Dana: Bank ${first.bankAccount?.bankName || 'BCA'}\n` +
+        `-----------------------------------------\n` +
+        `*Rincian Hak Kompensasi:*\n` +
+        `${detailLines}\n` +
+        `-----------------------------------------\n` +
+        `*TOTAL DITRANSFER: Rp ${Number(c.total).toLocaleString('id-ID')}*\n\n` +
+        `_Dana telah berhasil diproses oleh Divisi Keuangan PT SS Traveling._`;
+
+      return {
+        crewName: c.crewName,
+        phone: c.phone,
+        total: c.total,
+        text,
+      };
+    });
+
+    return {
+      batchNo,
+      paidAt: first.paidAt,
+      paidBy: first.payer?.name || 'Finance Staff',
+      bankName: first.bankAccount?.bankName || 'Bank',
+      accountNumber: first.bankAccount?.accountNumber || '-',
+      totalAmount,
+      totalCrew: crewMap.size,
+      totalItems: payments.length,
+      breakdownPerCrew: Array.from(crewMap.values()),
+      items: payments,
+      whatsappTemplates,
+    };
+  }
+}

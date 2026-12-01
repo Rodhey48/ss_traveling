@@ -32,6 +32,11 @@ import {
   ArInvoiceEntity,
   ArInvoiceStatus,
   AgentSettlementType,
+  SpjUjEntity,
+  SpjUjReturnEntity,
+  SpjUjStatus,
+  CrewAssignmentRole,
+  SpjPaymentMethod,
 } from '../../@models';
 import { AccountingPostingService } from '../../finance/services/accounting-posting.service';
 import { DocumentSequenceService } from '../../finance/services/document-sequence.service';
@@ -112,6 +117,7 @@ export class CashierSettlementService {
     const qb = this.spjRepo
       .createQueryBuilder('spj')
       .leftJoinAndSelect('spj.vehicle', 'vehicle')
+      .leftJoinAndSelect('spj.route', 'route')
       .leftJoinAndSelect('spj.legs', 'legs')
       .leftJoinAndSelect('spj.crewAssignments', 'crewAssignments')
       .leftJoinAndSelect('crewAssignments.crew', 'crew')
@@ -454,7 +460,7 @@ export class CashierSettlementService {
     return this.dataSource.transaction(async (manager) => {
       const spj = await manager.findOne<SpjEntity>(SpjEntity, {
         where: { id: dto.spjId },
-        relations: ['vehicle', 'businessUnit', 'profitCenter', 'revenueDeclarations', 'crewMealPayments'],
+        relations: ['vehicle', 'businessUnit', 'profitCenter', 'revenueDeclarations', 'crewMealPayments', 'crewAssignments'],
       });
 
       if (!spj) {
@@ -465,6 +471,13 @@ export class CashierSettlementService {
         throw new ConflictException(`SPJ '${spj.spjNo}' sudah berstatus SETTLED dan tidak dapat diubah.`);
       }
 
+      // Validasi Guard Integritas Operasional: Armada bus wajib tercatat tiba di pool (COMPLETED)
+      if (spj.operationalStatus !== SpjOperationalStatus.COMPLETED) {
+        throw new BadRequestException(
+          `Gagal Rekonsiliasi: SPJ '${spj.spjNo}' belum menyelesaikan perjalanan (status operasional saat ini: '${spj.operationalStatus}'). Armada bus wajib tercatat tiba di garasi pool (COMPLETED) sebelum pertanggungjawaban fisik kas dan penerbitan bukti kas BKM dapat diselesaikan.`,
+        );
+      }
+
       // Validasi Akun Kas Pool Kasir
       const cashAccount = await manager.findOne<CashAccountEntity>(CashAccountEntity, {
         where: { id: dto.cashAccountId },
@@ -472,6 +485,45 @@ export class CashierSettlementService {
       });
       if (!cashAccount) {
         throw new NotFoundException(`Kas akun pool '${dto.cashAccountId}' tidak ditemukan.`);
+      }
+
+      // 0. Simpan Pengembalian Sisa Fisik UJ jika dikirim dalam payload
+      if (dto.ujReturnAmount && Number(dto.ujReturnAmount) > 0) {
+        const uj = await manager.findOne(SpjUjEntity, {
+          where: { spjId: spj.id },
+        });
+
+        if (uj) {
+          const retAmount = MoneyHelper.toAmount(dto.ujReturnAmount);
+          const defaultDriver =
+            spj.crewAssignments?.find((c) => c.role === CrewAssignmentRole.DRIVER) ||
+            spj.crewAssignments?.[0];
+
+          const ujReturn = manager.create(SpjUjReturnEntity, {
+            spjUjId: uj.id,
+            crewAssignmentId: defaultDriver?.id,
+            amount: retAmount,
+            paymentMethod: SpjPaymentMethod.CASH,
+            cashAccountId: dto.cashAccountId,
+            receivedBy: cashierId,
+            receiptRef: `RET-UJ/${spj.spjNo}`,
+            notes: 'Pengembalian sisa fisik UJ di meja kasir pool',
+          });
+
+          await manager.save(ujReturn);
+
+          uj.totalReturned = MoneyHelper.add(uj.totalReturned, retAmount);
+          uj.balance = MoneyHelper.sub(
+            MoneyHelper.sub(uj.totalDisbursed, uj.totalSpent),
+            uj.totalReturned,
+          );
+
+          if (MoneyHelper.isZero(uj.balance)) {
+            uj.status = SpjUjStatus.BALANCED;
+          }
+
+          await manager.save(uj);
+        }
       }
 
       // 1. Simpan Remittances jika dikirim dalam payload
@@ -715,7 +767,8 @@ export class CashierSettlementService {
           '13101', // UJ Kru Perjalanan Bus
           '51101', // Beban BBM
           '52101', // Beban Tol
-          '52103', // Beban Cuci & Parkir
+          '52102', // Beban Parkir, TPR, & Penyeberangan
+          '52103', // Beban Cuci & Perlengkapan Armada
           '53101', // Beban Uang Makan Kru
           '53102', // Beban Premi Kru
           '53103', // Beban Bonus Full Seat

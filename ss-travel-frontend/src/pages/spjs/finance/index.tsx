@@ -31,11 +31,12 @@ import type {
   SpjRevenueDeclaration,
   SpjUj,
 } from '@/types';
-import { ArrowLeft, FileText, RefreshCw } from 'lucide-react';
+import { ArrowLeft, BookOpen, FileText, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { formatRupiah } from './utils';
+import { TripProfitabilityDetailModal } from '@/pages/reports/trip-profitability/TripProfitabilityDetailModal';
 
 // Sub-components: Dialog Modals
 import AdditionalUjModal from './components/dialogs/additional-uj-modal';
@@ -78,6 +79,7 @@ export default function SpjFinancePage() {
     );
   const canDisburseUj = isSuperAdmin || Boolean((actions as any)?.disburse_uj);
   const canUpdateSpj = isSuperAdmin || isUpdate;
+  const canManageSpj = isSuperAdmin || canDisburseUj || canUpdateSpj;
 
   const [spj, setSpj] = useState<Spj | null>(null);
   const [loading, setLoading] = useState(true);
@@ -123,6 +125,8 @@ export default function SpjFinancePage() {
   const [paymentToDelete, setPaymentToDelete] = useState<CrewMealPayment | null>(null);
   const [isDeletingPayment, setIsDeletingPayment] = useState(false);
 
+  // Modal Buku Pembukuan Keuangan Eksekutif
+  const [bookkeepingModalOpen, setBookkeepingModalOpen] = useState(false);
 
   // Operational related data
   const [spjMealRecords, setSpjMealRecords] = useState<SpjMealRecord[]>([]);
@@ -215,13 +219,13 @@ export default function SpjFinancePage() {
       const spjsRes = await SpjService.getSpjs({ limit: 50 });
       setAvailableSpjs(spjsRes.data?.filter((s) => s.id !== currentSpjId) || []);
 
+      // Selalu muat rekening bank agar dropdown tiket agen transfer bank (BANK_TRANSFER) dapat memilih rekening tujuan (misal BCA Ops AKAP)
+      const bankRes = await CashBankService.findAllBankAccounts({ includeInactive: false }).catch(() => ({ data: [] }));
+      setBankAccounts(bankRes.data || []);
+
       if (canDisburseUj) {
-        const [cashRes, bankRes] = await Promise.all([
-          CashBankService.findAllCashAccounts({ includeInactive: false }),
-          CashBankService.findAllBankAccounts({ includeInactive: false }),
-        ]);
+        const cashRes = await CashBankService.findAllCashAccounts({ includeInactive: false }).catch(() => ({ data: [] }));
         setCashAccounts(cashRes.data || []);
-        setBankAccounts(bankRes.data || []);
       }
     } catch {
       // silent fallback
@@ -280,6 +284,17 @@ export default function SpjFinancePage() {
       toast.error('Gagal menyinkronkan data keuangan.');
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleCompleteSpj = async () => {
+    if (!id || !spj) return;
+    try {
+      await SpjService.completeSpj(id);
+      toast.success(`Operasional SPJ '${spj.spjNo}' tuntas. Status kini COMPLETED & siap rekonsiliasi kasir pool.`);
+      handleRefresh();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Gagal menyelesaikan operasional SPJ.');
     }
   };
 
@@ -390,7 +405,11 @@ export default function SpjFinancePage() {
     .filter((e) => e.expenseType === 'FUEL')
     .reduce((acc, e) => acc + Number(e.fuelLiters || 0), 0);
 
+  const vehicleCapacity = spj?.vehicle?.capacity || 24;
   const totalManifestPax = spj?.legs?.reduce((acc, l) => acc + (l.passengerCount || 0), 0) || 0;
+  const maxLegPax = spj?.legs?.reduce((acc, l) => Math.max(acc, l.passengerCount || 0), 0) || 0;
+  const maxOccupancyPax = Math.max(maxLegPax, totalTicketsSold);
+
   const totalMealCoupons =
     spjMealRecords.length > 0
       ? spjMealRecords.reduce((acc, r) => acc + (r.actualPax || 0), 0)
@@ -433,9 +452,10 @@ export default function SpjFinancePage() {
       <FinanceHeaderBanners
         spj={spj}
         refreshing={refreshing}
-        canDisburseUj={canDisburseUj}
+        canDisburseUj={canManageSpj}
         onRefresh={handleRefresh}
         onBack={() => navigate('/spjs')}
+        onCompleteSpj={handleCompleteSpj}
       />
 
       {/* 2. Executive KPI Summary Cards */}
@@ -461,7 +481,16 @@ export default function SpjFinancePage() {
                 Dokumen tunggal pertanggungjawaban modal jalan, pengeluaran operasional, pendapatan kotor tiket agen &amp; kargo, serta hak kompensasi kru.
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setBookkeepingModalOpen(true)}
+                className="h-7 text-xs gap-1.5 border-emerald-300 text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                Buku Pembukuan Keuangan
+              </Button>
               <Badge variant="outline" className="text-xs font-mono">
                 Ops: <strong className="ml-1 text-foreground">{spj.operationalStatus}</strong>
               </Badge>
@@ -524,7 +553,7 @@ export default function SpjFinancePage() {
           {/* Bagian 2: Pengeluaran Operasional (BBM, Tol, dll) */}
           <SectionExpenses
             expenses={expenses}
-            canDisburseUj={canDisburseUj}
+            canDisburseUj={canManageSpj}
             isTripInProgress={isTripInProgress}
             totalExpensesAmount={totalExpensesAmount}
             totalFuelLiters={totalFuelLiters}
@@ -547,8 +576,9 @@ export default function SpjFinancePage() {
             isWisata={isWisata}
             isDraft={isDraft}
             isTripCompleted={isTripCompleted}
+            financialStatus={spj?.financialStatus}
             isCancelled={isCancelled}
-            canDisburseUj={canDisburseUj}
+            canDisburseUj={canManageSpj}
             totalTicketsSold={totalTicketsSold}
             totalRevenuesGross={totalRevenuesGross}
             totalAgentCommissions={totalAgentCommissions}
@@ -616,6 +646,8 @@ export default function SpjFinancePage() {
             isTripCompleted={isTripCompleted}
             canDisburseUj={canDisburseUj}
             canUpdateSpj={canUpdateSpj}
+            vehicleCapacity={vehicleCapacity}
+            maxOccupancyPax={maxOccupancyPax}
             onOpenPerpal={() => {
               if (!isTripInProgress && !isTripCompleted) {
                 toast.info('Uang perpal kru (menginap di terminal) dicatat saat bus sedang beroperasi (IN_PROGRESS) atau setelah tiba.');
@@ -714,6 +746,7 @@ export default function SpjFinancePage() {
         spjId={id}
         isWisata={isWisata}
         crewAssignments={spj.crewAssignments}
+        legs={spj.legs}
         onSuccess={() => {
           if (id) loadFinanceData(id);
         }}
@@ -808,6 +841,14 @@ export default function SpjFinancePage() {
         cancelText="Batal"
         isLoading={isDeletingPayment}
         onConfirm={executeDeleteCrewPayment}
+      />
+
+      {/* Modal Buku Pembukuan Keuangan Perjalanan (Eksekutif) */}
+      <TripProfitabilityDetailModal
+        open={bookkeepingModalOpen}
+        onOpenChange={setBookkeepingModalOpen}
+        spjId={id || null}
+        viewMode="BY_JOURNEY_GROUP"
       />
     </div>
   );

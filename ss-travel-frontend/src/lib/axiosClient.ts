@@ -264,9 +264,18 @@ api.interceptors.response.use(
           case 400:
             toast.error("🚨 Bad Request", { description: errorMessage });
             break;
-          case 403:
-            toast.error("⛔ Akses Ditolak", { description: "Izin tidak cukup." });
+          case 403: {
+            const reqUrl = originalRequest?.url
+              ? `${(originalRequest.method || 'GET').toUpperCase()} ${originalRequest.url}`
+              : '';
+            const missingPerm = data?.missing
+              ? ` (Wajib: ${Array.isArray(data.missing) ? data.missing.join(', ') : data.missing})`
+              : '';
+            toast.error("⛔ Akses Ditolak", {
+              description: `${errorMessage}${missingPerm}${reqUrl ? ` [${reqUrl}]` : ''}`,
+            });
             break;
+          }
           case 500:
             toast.error("💥 Server Error", { description: "Kesalahan internal." });
             break;

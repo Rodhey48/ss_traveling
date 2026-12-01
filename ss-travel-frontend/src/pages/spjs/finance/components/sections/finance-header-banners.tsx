@@ -15,6 +15,7 @@ interface FinanceHeaderBannersProps {
   canDisburseUj: boolean;
   onRefresh: () => void;
   onBack: () => void;
+  onCompleteSpj?: () => void;
 }
 
 export default function FinanceHeaderBanners({
@@ -23,9 +24,20 @@ export default function FinanceHeaderBanners({
   canDisburseUj,
   onRefresh,
   onBack,
+  onCompleteSpj,
 }: FinanceHeaderBannersProps) {
   const isIssued = spj.operationalStatus === 'ISSUED';
+  const isTripInProgress = spj.operationalStatus === 'IN_PROGRESS';
   const isTripCompleted = spj.operationalStatus === 'COMPLETED';
+
+  const driver1 =
+    spj.crewAssignments?.find((c) => c.role === 'DRIVER')?.crew?.name ||
+    spj.crewAssignments?.[0]?.crew?.name ||
+    'Supir 1';
+  const driver2 =
+    spj.crewAssignments?.find((c) => c.role === 'CO_DRIVER')?.crew?.name;
+  const conductor =
+    spj.crewAssignments?.find((c) => c.role === 'CONDUCTOR' || c.role === 'STEWARDESS')?.crew?.name;
 
   return (
     <>
@@ -87,8 +99,20 @@ export default function FinanceHeaderBanners({
             </span>
             <span>•</span>
             <span>
-              Driver 1: <strong>{spj.crewAssignments?.[0]?.crew?.name || 'Supir 1'}</strong>
+              Driver 1: <strong className="text-foreground">{driver1}</strong>
             </span>
+            {driver2 && (
+              <>
+                <span>•</span>
+                <span>Driver 2: <strong className="text-foreground">{driver2}</strong></span>
+              </>
+            )}
+            {conductor && (
+              <>
+                <span>•</span>
+                <span>Kondektur: <strong className="text-foreground">{conductor}</strong></span>
+              </>
+            )}
             <span>•</span>
             <span>
               Rute: {spj.legs?.[0]?.origin || 'Jakarta'} ➔ {spj.legs?.[0]?.destination || 'Yogyakarta'}
@@ -98,6 +122,15 @@ export default function FinanceHeaderBanners({
 
         {/* Top Header Actions */}
         <div className="flex items-center gap-2 self-stretch sm:self-auto">
+          {isTripInProgress && onCompleteSpj && (
+            <Button
+              size="sm"
+              onClick={onCompleteSpj}
+              className="h-9 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white gap-1.5 shadow-xs"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" /> Konfirmasi Tiba di Pool
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"

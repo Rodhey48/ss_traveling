@@ -681,8 +681,15 @@ export default function SpjsPage() {
 
                       <TableCell>
                         <div className="text-xs font-semibold">
-                          {s.legs && s.legs.length > 0 ? (
-                            <span>{s.legs[0].origin.split('/')[0].trim()} ➔ {s.legs[s.legs.length - 1].destination}</span>
+                          {s.route ? (
+                            <span>
+                              {s.route.origin.split('/')[0].trim()} ➔ {s.route.destination}
+                              {s.legs && s.legs.length > 1 && ' (PP)'}
+                            </span>
+                          ) : s.legs && s.legs.length > 0 ? (
+                            <span>
+                              {s.legs[0].origin.split('/')[0].trim()} ➔ {s.legs.length > 1 ? `${s.legs[0].destination} (PP)` : s.legs[0].destination}
+                            </span>
                           ) : (
                             <span>Rute Belum Ditentukan</span>
                           )}

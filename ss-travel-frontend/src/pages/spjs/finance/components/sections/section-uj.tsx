@@ -56,6 +56,28 @@ export default function SectionUj({
               </span>
               1. Amplop Uang Jalan (UJ) &amp; Pengembalian Kasir
             </h3>
+            {uj?.status && (
+              <Badge
+                variant="outline"
+                className={`font-mono text-[10px] font-bold ${
+                  uj.status === 'DISBURSED'
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : uj.status === 'BALANCED'
+                      ? 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/60 dark:text-blue-300'
+                      : uj.status === 'DISCREPANCY'
+                        ? 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950/60 dark:text-red-300'
+                        : 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300'
+                }`}
+              >
+                {uj.status === 'DISBURSED'
+                  ? 'DISBURSED (Tercairkan)'
+                  : uj.status === 'BALANCED'
+                    ? 'BALANCED (Selesai Kasir)'
+                    : uj.status === 'DISCREPANCY'
+                      ? 'DISCREPANCY (Selisih)'
+                      : uj.status}
+              </Badge>
+            )}
             <div className="flex items-center gap-1.5">
               <Badge variant="outline" className="font-mono text-[11px] bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800">
                 Dicairkan: {formatRupiah(uj?.totalDisbursed)}
@@ -68,8 +90,13 @@ export default function SectionUj({
               </Badge>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Pencairan kasir garasi, pengembalian fisik sisa supir, permintaan tambahan di tol, dan estafet rollover armada bus (Skenario 3).
+          <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
+            <span>Pencairan kasir garasi, pengembalian fisik sisa supir, permintaan tambahan di tol, dan estafet rollover armada bus.</span>
+            {uj?.crew && (
+              <span className="text-foreground font-medium">
+                • Penerima Fisik: <strong className="text-emerald-700 dark:text-emerald-400">{uj.crew.name}</strong>
+              </span>
+            )}
           </p>
         </div>
 
@@ -160,6 +187,7 @@ export default function SectionUj({
               <TableHeader className="bg-slate-50 dark:bg-zinc-900/60">
                 <TableRow>
                   <TableHead className="text-xs font-semibold">Waktu</TableHead>
+                  <TableHead className="text-xs font-semibold">Penerima &amp; Kasir</TableHead>
                   <TableHead className="text-xs font-semibold">Metode / Akun</TableHead>
                   <TableHead className="text-xs font-semibold">Ref BKK</TableHead>
                   <TableHead className="text-xs font-semibold text-right">Nominal</TableHead>
@@ -168,7 +196,7 @@ export default function SectionUj({
               <TableBody>
                 {!uj?.disbursements || uj.disbursements.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center py-6 text-xs text-muted-foreground">
+                    <TableCell colSpan={5} className="text-center py-6 text-xs text-muted-foreground">
                       Belum ada pencairan dana UJ. Klik 'Cairkan UJ'.
                     </TableCell>
                   </TableRow>
@@ -176,6 +204,14 @@ export default function SectionUj({
                   uj.disbursements.map((d) => (
                     <TableRow key={d.id} className="hover:bg-muted/20">
                       <TableCell className="text-xs font-mono">{new Date(d.disbursedAt).toLocaleDateString('id-ID')}</TableCell>
+                      <TableCell className="text-xs">
+                        <div className="font-semibold text-foreground">
+                          {d.crewAssignment?.crew?.name || uj?.crew?.name || 'Pak Budi'}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          Oleh: {d.disburser?.name || 'Kasir Pool'}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {d.paymentMethod === 'CASH'
                           ? `Tunai (${d.cashAccount?.name || 'Kas Pool'})`

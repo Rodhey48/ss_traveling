@@ -13,7 +13,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions } from '../../@guards/permissions/permissions.decorator';
+import {
+  RequirePermissions,
+  RequireAnyPermissions,
+} from '../../@guards/permissions/permissions.decorator';
 import { ResponseInterface } from '../../@interfaces/response/response.interface';
 import { AgentsService } from '../services/agents.service';
 import {
@@ -38,7 +41,7 @@ export class AgentsController {
   // ==========================================
 
   @Get('by-route')
-  @RequirePermissions('Agents:read')
+  @RequireAnyPermissions('Agents:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
   @ApiOperation({
     summary: 'Smart Filter Agen sesuai Arah Rute Leg (Anti-Human Error, Addendum v1.7)',
   })
@@ -57,7 +60,7 @@ export class AgentsController {
   }
 
   @Get('calculate-commission')
-  @RequirePermissions('Agents:read')
+  @RequireAnyPermissions('Agents:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
   @ApiOperation({ summary: 'Kalkulasi komisi penjualan agen (Flat per Tiket / Persentase)' })
   async calculateCommission(
     @Query() query: CalculateCommissionQueryDto,
@@ -75,7 +78,7 @@ export class AgentsController {
   // ==========================================
 
   @Get()
-  @RequirePermissions('Agents:read')
+  @RequireAnyPermissions('Agents:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
   @ApiOperation({ summary: 'Mendapatkan daftar seluruh mitra agen (Offline & OTA)' })
   async findAll(@Query() query: AgentQueryFilterDto): Promise<ResponseInterface> {
     const data = await this.agentsService.findAll(query);
@@ -87,7 +90,7 @@ export class AgentsController {
   }
 
   @Get(':id')
-  @RequirePermissions('Agents:read')
+  @RequireAnyPermissions('Agents:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
   @ApiOperation({ summary: 'Mendapatkan detail agen mitra' })
   async findOne(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.agentsService.findOne(id);

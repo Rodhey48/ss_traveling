@@ -196,32 +196,48 @@ export default function ScheduleModal({
 
   const loadMasterData = async () => {
     try {
-      const [vehRes, custRes, usersRes, routesRes] = await Promise.all([
+      const [vehRes, custRes, usersRes, routesRes] = await Promise.allSettled([
         VehicleService.findAll({ limit: 50 }),
         CustomerService.findAll({ limit: 100 }),
         UserService.findAll({ limit: 100 }),
         RouteService.findAll(),
       ]);
 
-      setVehicles(vehRes.data?.data || []);
-      setCustomers(custRes.data?.data || []);
-      setRoutes(routesRes.data || []);
+      if (vehRes.status === 'fulfilled') {
+        setVehicles(vehRes.value.data?.data || []);
+      }
+      if (custRes.status === 'fulfilled') {
+        setCustomers(custRes.value.data?.data || []);
+      }
+      if (routesRes.status === 'fulfilled') {
+        setRoutes(routesRes.value.data || []);
+      }
+      if (usersRes.status === 'fulfilled') {
+        const allUsers = usersRes.value.data?.data || [];
+        const drvs = allUsers.filter(
+          (u: any) =>
+            u.roles?.some((r: any) => r.name === 'CREW_DRIVER' || r.name === 'SUPER_ADMIN') ||
+            u.email?.includes('driver'),
+        );
+        const conds = allUsers.filter(
+          (u: any) =>
+            u.roles?.some((r: any) => r.name === 'CREW_CONDUCTOR' || r.name === 'CREW_STEWARDESS') ||
+            u.email?.includes('conductor') ||
+            u.email?.includes('stewardess'),
+        );
 
-      const allUsers = usersRes.data?.data || [];
-      const drvs = allUsers.filter(
-        (u: any) =>
-          u.roles?.some((r: any) => r.name === 'CREW_DRIVER' || r.name === 'SUPER_ADMIN') ||
-          u.email?.includes('driver'),
-      );
-      const conds = allUsers.filter(
-        (u: any) =>
-          u.roles?.some((r: any) => r.name === 'CREW_CONDUCTOR' || r.name === 'CREW_STEWARDESS') ||
-          u.email?.includes('conductor') ||
-          u.email?.includes('stewardess'),
-      );
+        setDrivers(drvs.length > 0 ? drvs : allUsers);
+        setConductors(conds.length > 0 ? conds : allUsers);
+      }
 
-      setDrivers(drvs.length > 0 ? drvs : allUsers);
-      setConductors(conds.length > 0 ? conds : allUsers);
+      if (
+        vehRes.status === 'rejected' &&
+        custRes.status === 'rejected' &&
+        usersRes.status === 'rejected' &&
+        routesRes.status === 'rejected'
+      ) {
+        toast.error('Gagal memuat master data armada, rute, dan kru.');
+      }
     } catch {
       toast.error('Gagal memuat master data armada, rute, dan kru.');
     }

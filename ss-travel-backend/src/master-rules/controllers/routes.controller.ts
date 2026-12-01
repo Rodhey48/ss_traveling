@@ -13,7 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions } from '../../@guards/permissions/permissions.decorator';
+import { RequireAnyPermissions } from '../../@guards/permissions/permissions.decorator';
 import { ResponseInterface } from '../../@interfaces/response/response.interface';
 import { RoutesService } from '../services/routes.service';
 import {
@@ -30,7 +30,7 @@ export class RoutesController {
   constructor(private readonly routesService: RoutesService) {}
 
   @Get()
-  @RequirePermissions('Routes:read', 'TripSchedules:read', 'Fares:read')
+  @RequireAnyPermissions('Routes:read', 'TripSchedules:read', 'Fares:read', 'SPJ:read')
   @ApiOperation({ summary: 'Mendapatkan seluruh master rute trayek operasional' })
   async findAll(
     @Query('serviceType') serviceType?: TripServiceType,
@@ -44,7 +44,7 @@ export class RoutesController {
   }
 
   @Get(':id')
-  @RequirePermissions('Routes:read', 'TripSchedules:read', 'Fares:read')
+  @RequireAnyPermissions('Routes:read', 'TripSchedules:read', 'Fares:read', 'SPJ:read')
   @ApiOperation({ summary: 'Mendapatkan rincian master rute berdasarkan ID' })
   async findOne(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.routesService.findOne(id);
@@ -56,7 +56,7 @@ export class RoutesController {
   }
 
   @Post()
-  @RequirePermissions('Routes:create', 'TripSchedules:create', 'Fares:create')
+  @RequireAnyPermissions('Routes:create', 'TripSchedules:create', 'Fares:create')
   @ApiOperation({ summary: 'Mendaftarkan master rute trayek baru' })
   async create(@Body() dto: CreateRouteDto): Promise<ResponseInterface> {
     const data = await this.routesService.create(dto);
@@ -68,7 +68,7 @@ export class RoutesController {
   }
 
   @Put(':id')
-  @RequirePermissions('Routes:update', 'TripSchedules:update', 'Fares:update')
+  @RequireAnyPermissions('Routes:update', 'TripSchedules:update', 'Fares:update')
   @ApiOperation({ summary: 'Memperbarui master rute trayek' })
   async update(
     @Param('id') id: string,
@@ -83,7 +83,7 @@ export class RoutesController {
   }
 
   @Delete(':id')
-  @RequirePermissions('Routes:delete', 'TripSchedules:delete', 'Fares:delete')
+  @RequireAnyPermissions('Routes:delete', 'TripSchedules:delete', 'Fares:delete')
   @ApiOperation({ summary: 'Menghapus master rute trayek' })
   async delete(@Param('id') id: string): Promise<ResponseInterface> {
     const result = await this.routesService.delete(id);

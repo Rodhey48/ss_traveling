@@ -12,6 +12,7 @@ import {
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
 import {
   TripServiceType,
   SpjOperationalStatus,
@@ -256,4 +257,14 @@ export class SpjQueryFilterDto {
   @IsOptional()
   @Type(() => Number)
   limit?: number = 20;
+}
+
+export class ReopenSpjDto {
+  @ApiProperty({
+    description: 'Alasan pembukaan kembali SPJ (Audit Trail)',
+    example: 'Koreksi penambahan tiket agen susulan transfer bank',
+  })
+  @IsNotEmpty({ message: 'Alasan pembukaan kembali SPJ wajib diisi untuk audit trail' })
+  @IsString()
+  reason!: string;
 }

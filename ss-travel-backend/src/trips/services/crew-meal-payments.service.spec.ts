@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { CrewMealPaymentsService } from './crew-meal-payments.service';
@@ -10,6 +11,7 @@ import {
   CrewPayoutTiming,
   SpjPaymentMethod,
   CrewAssignmentRole,
+  TripServiceType,
 } from '../../@models/trips';
 import { AccountEntity } from '../../@models/finance/account.entity';
 import { BankAccountEntity } from '../../@models/finance/bank-account.entity';
@@ -168,10 +170,14 @@ describe('CrewMealPaymentsService', () => {
   });
 
   describe('claimFullSeatBonus', () => {
-    it('harus mencatat klaim bonus full seat 100% untuk kru', async () => {
+    it('harus mencatat klaim bonus full seat 100% untuk kru jika kapasitas terpenuhi', async () => {
       spjRepo.findOne.mockResolvedValue({
         id: 'spj-1',
         companyId: 'comp-1',
+        serviceType: TripServiceType.AKAP,
+        vehicle: { capacity: 24 },
+        legs: [{ passengerCount: 24 }],
+        revenueDeclarations: [],
         crewAssignments: [
           { id: 'assign-1', crewId: 'driver-1' },
         ],
@@ -194,6 +200,31 @@ describe('CrewMealPaymentsService', () => {
       expect(paymentRepo.create).toHaveBeenCalled();
       expect(paymentRepo.save).toHaveBeenCalled();
       expect(result).toBeDefined();
+    });
+
+    it('harus melempar BadRequestException jika okupansi belum mencapai kapasitas 100%', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-1',
+        companyId: 'comp-1',
+        serviceType: TripServiceType.AKAP,
+        vehicle: { capacity: 24 },
+        legs: [{ passengerCount: 4 }],
+        revenueDeclarations: [{ ticketCount: 4 }],
+        crewAssignments: [
+          { id: 'assign-1', crewId: 'driver-1' },
+        ],
+      });
+
+      await expect(
+        service.claimFullSeatBonus(
+          'spj-1',
+          {
+            crewAssignmentIds: ['assign-1'],
+            bonusAmountPerPerson: '150000.00',
+          },
+          'user-1',
+        ),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

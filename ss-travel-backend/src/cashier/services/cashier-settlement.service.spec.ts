@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { NotFoundException, ConflictException } from '@nestjs/common';
+import { NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { CashierSettlementService } from './cashier-settlement.service';
 import {
@@ -312,12 +312,41 @@ describe('CashierSettlementService', () => {
   });
 
   describe('processSettlement', () => {
+    it('harus menolak settlement jika status operasional bus belum COMPLETED', async () => {
+      const mockSpj: any = {
+        id: 'spj-01',
+        companyId: 'comp-01',
+        spjNo: 'SPJ/AKP/2610/0001',
+        vehicleId: 'veh-01',
+        operationalStatus: SpjOperationalStatus.IN_PROGRESS,
+        financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT,
+      };
+
+      dataSource.transaction.mockImplementation(async (cb: any) => {
+        const mockManager = {
+          findOne: jest.fn().mockImplementation((entityClass) => {
+            if (entityClass === SpjEntity) return Promise.resolve(mockSpj);
+            return Promise.resolve(null);
+          }),
+        };
+        return cb(mockManager);
+      });
+
+      await expect(
+        service.processSettlement(
+          { spjId: 'spj-01', cashAccountId: 'cash-acc-id' },
+          'cashier-user-id',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('harus memvalidasi dan memposting jurnal otomatis ketika UJ BALANCED dan Revenue MATCHED', async () => {
       const mockSpj: any = {
         id: 'spj-01',
         companyId: 'comp-01',
         spjNo: 'SPJ/AKP/2610/0001',
         vehicleId: 'veh-01',
+        operationalStatus: SpjOperationalStatus.COMPLETED,
         financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT,
         ujs: [
           {
@@ -414,6 +443,7 @@ describe('CashierSettlementService', () => {
         spjNo: 'SPJ/WIS/2610/0001',
         serviceType: TripServiceType.WISATA,
         vehicleId: 'veh-02',
+        operationalStatus: SpjOperationalStatus.COMPLETED,
         financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT,
         ujs: [
           {

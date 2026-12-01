@@ -19,9 +19,12 @@ import {
   Coins,
   Loader2,
   Check,
+  Info,
+  RotateCcw,
 } from 'lucide-react';
 import { CashierService } from '@/services/cashier.service';
 import { CashBankService } from '@/services/cash-bank.service';
+import { SpjService } from '@/services/spj.service';
 import type {
   SettlementSummary,
   CashAccount,
@@ -49,16 +52,47 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
   const [cashAccounts, setCashAccounts] = useState<CashAccount[]>([]);
   const [selectedCashAccountId, setSelectedCashAccountId] = useState<string>('');
 
-  // Input setoran tunai baru kru jika belum disetor
+  // Input pengembalian fisik sisa UJ (Kantong 1)
+  const [ujReturnAmount, setUjReturnAmount] = useState<number>(0);
+
+  // Input setoran tunai baru kru jika belum disetor (Kantong 2)
   const [depositorCrewId, setDepositorCrewId] = useState<string>('');
   const [remittanceAmount, setRemittanceAmount] = useState<number>(0);
   const [remittanceNotes, setRemittanceNotes] = useState<string>('');
-  const [cashPaidToCrew, setCashPaidToCrew] = useState<boolean>(true);
+  const [cashPaidToCrew, setCashPaidToCrew] = useState<boolean>(false);
   const [notes, setNotes] = useState<string>('');
 
   // Mode Musyawarah Kru (Lapis 1)
   const [showMusyawarahHelper, setShowMusyawarahHelper] = useState(false);
   const [musyawarahAmount, setMusyawarahAmount] = useState<number>(0);
+
+  // Mode Reopen SPJ ke Operasional dari Meja Kasir
+  const [showReopenDialog, setShowReopenDialog] = useState(false);
+  const [reopenReason, setReopenReason] = useState('');
+  const [reopening, setReopening] = useState(false);
+
+  // Modal Konfirmasi Penyelesaian Kasir (BKM)
+  const [showConfirmSettlementDialog, setShowConfirmSettlementDialog] = useState(false);
+
+  const handleReopenSpj = async () => {
+    if (!reopenReason.trim()) {
+      toast.error('Alasan pembukaan kembali SPJ wajib diisi untuk audit trail.');
+      return;
+    }
+
+    try {
+      setReopening(true);
+      await SpjService.reopenSpj(spjId, reopenReason.trim());
+      toast.success(`SPJ ${summary?.spj.spjNo} berhasil dikembalikan ke status IN_PROGRESS!`);
+      setShowReopenDialog(false);
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      toast.error('Gagal membuka kembali SPJ: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setReopening(false);
+    }
+  };
 
   const fetchSummary = async () => {
     try {
@@ -79,6 +113,11 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
       // Default depositor: Driver 1
       if (resSummary.spj.crewAssignments && resSummary.spj.crewAssignments.length > 0) {
         setDepositorCrewId(resSummary.spj.crewAssignments[0].crewId);
+      }
+
+      // Auto-fill sisa fisik UJ jika ada saldo UJ yang perlu dikembalikan
+      if (resSummary.kantong1Uj.balance > 0) {
+        setUjReturnAmount(resSummary.kantong1Uj.balance);
       }
 
       // Auto-fill remittance amount jika setoran masih kurang
@@ -131,6 +170,7 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
         cashAccountId: selectedCashAccountId,
         notes: notes || undefined,
         cashPaidToCrew,
+        ujReturnAmount: ujReturnAmount > 0 ? ujReturnAmount : undefined,
       };
 
       // Jika ada setoran baru yang diinput
@@ -187,9 +227,26 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
     );
   }
 
-  const isUjBalanced = summary.kantong1Uj.status === 'BALANCED';
-  const isRevenueMatched = summary.kantong2Revenue.status === 'MATCHED' || remittanceAmount === summary.kantong2Revenue.balance;
-  const canSettleImmediately = isUjBalanced && (isRevenueMatched || summary.discrepancies.length > 0);
+  // Live balance calculations reflecting current user inputs
+  const liveUjBalance = summary.kantong1Uj.balance - ujReturnAmount;
+  const isUjBalanced =
+    summary.kantong1Uj.status === 'BALANCED' ||
+    (summary.kantong1Uj.balance > 0 && ujReturnAmount === summary.kantong1Uj.balance);
+
+  const liveRevenueBalance = summary.kantong2Revenue.balance - remittanceAmount;
+  const isRevenueMatched =
+    summary.kantong2Revenue.status === 'MATCHED' ||
+    remittanceAmount === summary.kantong2Revenue.balance;
+
+  const isOperationalCompleted = summary.spj.operationalStatus === 'COMPLETED';
+  const canSettleImmediately =
+    isUjBalanced && (isRevenueMatched || summary.discrepancies.length > 0);
+  const canSubmitSettlement = canSettleImmediately && isOperationalCompleted;
+
+  const liveTotalCashReceived =
+    summary.cashDesk.totalCashReceived + ujReturnAmount + remittanceAmount;
+  const liveNetCashPosition =
+    liveTotalCashReceived - (cashPaidToCrew ? summary.cashDesk.totalCrewCompensationPayable : 0);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -203,7 +260,8 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
               </DialogTitle>
               <p className="text-xs text-slate-500 mt-1">
                 Armada: <span className="font-semibold text-slate-700">{summary.spj.vehicle?.code} ({summary.spj.vehicle?.plateNumber})</span> |
-                Status: <span className="font-semibold text-slate-700">{summary.spj.financialStatus}</span>
+                Status: <span className="font-semibold text-slate-700">{summary.spj.financialStatus}</span> |
+                Ops: <Badge variant="outline" className={`ml-1 font-mono text-[10px] ${isOperationalCompleted ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-amber-50 text-amber-800 border-amber-300'}`}>{summary.spj.operationalStatus}</Badge>
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -213,6 +271,19 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
             </div>
           </div>
         </DialogHeader>
+
+        {/* Peringatan Guard Operasional jika Armada Belum Tiba */}
+        {!isOperationalCompleted && (
+          <div className="mt-3 p-3 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 text-xs flex items-center gap-2.5 shadow-2xs">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+            <div>
+              <p className="font-bold">Armada Bus Belum Tiba di Pool (Status: {summary.spj.operationalStatus})</p>
+              <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                Sesuai SOP akuntansi bus, penyelesaian kasir pool dan penerbitan bukti kas BKM hanya dapat diselesaikan setelah bus tercatat tiba (COMPLETED). Jika ada tiket/biaya susulan, kembalikan ke tim operasional via tombol Reopen di bawah.
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="space-y-6 pt-2">
           {/* VISUALISASI DUA KANTONG KAS KRU (ANTI-NETTING) */}
@@ -228,12 +299,12 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                 </div>
                 <Badge
                   className={
-                    summary.kantong1Uj.status === 'BALANCED'
+                    isUjBalanced
                       ? 'bg-emerald-500 text-white'
                       : 'bg-rose-500 text-white'
                   }
                 >
-                  {summary.kantong1Uj.status === 'BALANCED' ? 'BALANCED ✅' : 'DISCREPANCY ⚠️'}
+                  {isUjBalanced ? 'BALANCED ✅' : 'DISCREPANCY ⚠️'}
                 </Badge>
               </div>
               <CardContent className="p-4 space-y-3 text-xs">
@@ -250,29 +321,57 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-slate-100">
-                  <span className="text-slate-500">Sisa Fisik UJ Dikembalikan:</span>
-                  <span className="font-mono font-medium text-slate-700">
-                    - {formatRupiah(summary.kantong1Uj.totalReturned)}
+                  <span className="text-slate-500">Sisa Fisik UJ Diserahkan Supir:</span>
+                  <span className="font-mono font-bold text-blue-700">
+                    - {formatRupiah(summary.kantong1Uj.totalReturned + ujReturnAmount)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center pt-2 font-bold text-sm">
                   <span className="text-slate-700">Saldo Sisa UJ:</span>
                   <span
                     className={
-                      summary.kantong1Uj.balance === 0
+                      liveUjBalance === 0
                         ? 'font-mono text-emerald-600'
                         : 'font-mono text-rose-600'
                     }
                   >
-                    {formatRupiah(summary.kantong1Uj.balance)}
+                    {formatRupiah(liveUjBalance)}
                   </span>
                 </div>
 
-                {summary.kantong1Uj.balance !== 0 && (
+                {/* Input Formulir Pengembalian Fisik UJ */}
+                {summary.kantong1Uj.balance > 0 && (
+                  <div className="pt-2 p-2.5 bg-blue-50/70 border border-blue-200 rounded-lg space-y-1.5">
+                    <Label className="text-[11px] font-bold text-blue-950 flex items-center justify-between">
+                      <span>Fisik Sisa UJ Diserahkan Supir (Rp):</span>
+                      <span className="font-mono text-blue-700">Target: {formatRupiah(summary.kantong1Uj.balance)}</span>
+                    </Label>
+                    <div className="flex gap-2">
+                      <Input
+                        type="number"
+                        value={ujReturnAmount}
+                        onChange={(e) => setUjReturnAmount(Number(e.target.value))}
+                        className="h-8 text-xs font-mono font-bold bg-white"
+                        placeholder="Contoh: 900000"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs font-semibold text-blue-800 border-blue-300 bg-white hover:bg-blue-100"
+                        onClick={() => setUjReturnAmount(summary.kantong1Uj.balance)}
+                      >
+                        Pas
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {liveUjBalance !== 0 && (
                   <div className="rounded bg-rose-50 border border-rose-200 p-2 text-rose-800 text-[11px] flex gap-2 items-start mt-2">
                     <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
                     <div>
-                      <p className="font-bold">Ada Selisih Uang Jalan Rp {summary.kantong1Uj.balance.toLocaleString('id-ID')}</p>
+                      <p className="font-bold">Ada Selisih Uang Jalan Rp {liveUjBalance.toLocaleString('id-ID')}</p>
                       <p className="text-[10px] text-rose-600 mt-0.5">
                         Kru belum menyerahkan nota sah atau uang fisik untuk menutup selisih ini.
                       </p>
@@ -288,17 +387,17 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                 <div className="flex items-center gap-2">
                   <Coins className="h-4 w-4" />
                   <span className="font-bold text-xs uppercase tracking-wide">
-                    Kantong 2: Setoran Kas Tiket & Kargo
+                    Kantong 2: Setoran Kas Tiket &amp; Kargo
                   </span>
                 </div>
                 <Badge
                   className={
-                    summary.kantong2Revenue.status === 'MATCHED'
+                    isRevenueMatched
                       ? 'bg-emerald-500 text-white'
                       : 'bg-amber-500 text-white'
                   }
                 >
-                  {summary.kantong2Revenue.status === 'MATCHED' ? 'MATCHED ✅' : 'PENDING SETORAN ⚠️'}
+                  {isRevenueMatched ? 'MATCHED ✅' : 'PENDING SETORAN ⚠️'}
                 </Badge>
               </div>
               <CardContent className="p-4 space-y-3 text-xs">
@@ -311,23 +410,23 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                 <div className="flex justify-between items-center py-1 border-b border-slate-100">
                   <span className="text-slate-500">Setoran Fisik Tercatat:</span>
                   <span className="font-mono font-medium text-slate-700">
-                    {formatRupiah(summary.kantong2Revenue.totalRemitted)}
+                    {formatRupiah(summary.kantong2Revenue.totalRemitted + remittanceAmount)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center pt-2 font-bold text-sm">
                   <span className="text-slate-700">Kekurangan Setoran:</span>
                   <span
                     className={
-                      summary.kantong2Revenue.balance === 0
+                      liveRevenueBalance === 0
                         ? 'font-mono text-emerald-600'
                         : 'font-mono text-amber-600'
                     }
                   >
-                    {formatRupiah(summary.kantong2Revenue.balance)}
+                    {formatRupiah(liveRevenueBalance)}
                   </span>
                 </div>
 
-                {summary.kantong2Revenue.balance > 0 && (
+                {liveRevenueBalance > 0 && (
                   <div className="pt-2">
                     <Button
                       type="button"
@@ -343,12 +442,12 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                     {showMusyawarahHelper && (
                       <div className="mt-2 p-2.5 bg-amber-100/70 rounded-lg border border-amber-300 text-[11px] space-y-2">
                         <p className="font-semibold text-amber-900">
-                          Kru patungan tunai di meja kasir untuk menggenapkan kekurangan setoran Rp {summary.kantong2Revenue.balance.toLocaleString('id-ID')}:
+                          Kru patungan tunai di meja kasir untuk menggenapkan kekurangan setoran Rp {liveRevenueBalance.toLocaleString('id-ID')}:
                         </p>
                         <div className="flex gap-2">
                           <Input
                             type="number"
-                            value={musyawarahAmount || summary.kantong2Revenue.balance}
+                            value={musyawarahAmount || liveRevenueBalance}
                             onChange={(e) => setMusyawarahAmount(Number(e.target.value))}
                             className="h-7 text-xs bg-white"
                           />
@@ -424,60 +523,85 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
           {/* RINGKASAN POSISI KAS MEJA KASIR & PEMBAYARAN KRU */}
           <Card className="border border-slate-200 bg-white p-4 rounded-xl space-y-3">
             <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-              <Receipt className="h-4 w-4 text-slate-600" /> Ringkasan Fisik Laci Kasir Pool (BKM & BKK)
+              <Receipt className="h-4 w-4 text-slate-600" /> Ringkasan Fisik Laci Kasir Pool (BKM &amp; BKK)
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <span className="text-slate-500 block text-[11px]">Total Fisik Masuk (BKM):</span>
                 <span className="font-mono font-bold text-emerald-700 text-base">
-                  {formatRupiah(summary.cashDesk.totalCashReceived + remittanceAmount)}
+                  {formatRupiah(liveTotalCashReceived)}
                 </span>
-                <span className="text-[10px] text-slate-400 block mt-0.5">Sisa UJ + Setoran Kas Kru</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">Sisa UJ ({formatRupiah(summary.kantong1Uj.totalReturned + ujReturnAmount)}) + Setoran Kas ({formatRupiah(summary.kantong2Revenue.totalRemitted + remittanceAmount)})</span>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <span className="text-slate-500 block text-[11px]">Hak Kru Dibayar Tunai (BKK):</span>
                 <span className="font-mono font-bold text-amber-700 text-base">
                   {cashPaidToCrew ? formatRupiah(summary.cashDesk.totalCrewCompensationPayable) : 'Rp 0'}
                 </span>
-                <span className="text-[10px] text-slate-400 block mt-0.5">Uang Makan / Komisi Kargo</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">Premi, Perpal &amp; Komisi Kargo</span>
               </div>
               <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200">
                 <span className="text-emerald-800 block text-[11px] font-semibold">Net Kas Bertambah di Pool:</span>
                 <span className="font-mono font-bold text-emerald-900 text-base">
-                  {formatRupiah(
-                    summary.cashDesk.totalCashReceived +
-                      remittanceAmount -
-                      (cashPaidToCrew ? summary.cashDesk.totalCrewCompensationPayable : 0),
-                  )}
+                  {formatRupiah(liveNetCashPosition)}
                 </span>
                 <span className="text-[10px] text-emerald-700 block mt-0.5">Fisik bersih masuk laci kasir</span>
               </div>
             </div>
 
-            {/* Opsi Pembayaran Tunai Kru & Catatan */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-              {summary.cashDesk.pendingMealPayments.length > 0 && (
-                <div className="flex items-center gap-2">
+            {/* KETERANGAN KEBIJAKAN PEMBAYARAN HAK KRU */}
+            {summary.cashDesk.pendingMealPayments.length > 0 && (
+              <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 text-xs space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <Info className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-semibold text-slate-800">
+                      Kebijakan Penyaluran Hak Kompensasi Kru ({formatRupiah(summary.cashDesk.totalCrewCompensationPayable)}):
+                    </p>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      • <strong>Standar SOP (Default: Tidak Dicentang):</strong> Hak kru (premi ritase, perpal, komisi kargo) ditampung sebagai kewajiban dan <em>akan ditransfer via Bank Transfer</em> oleh tim Finance kantor pusat. Kasir pool hanya menerima kas masuk bruto (BKM) tanpa mengeluarkan uang garasi.
+                    </p>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      • <strong>Pengecualian Tunai (Jika Dicentang):</strong> Kasir pool membayarkan uang tunai fisik langsung dari laci kasir pool ke kru saat kedatangan bus melalui voucher BKK resmi.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Checkbox Opsi Tunai */}
+                <div className="pt-2 flex items-center gap-2 border-t border-slate-200">
                   <input
                     type="checkbox"
                     id="cashPaid"
                     checked={cashPaidToCrew}
                     onChange={(e) => setCashPaidToCrew(e.target.checked)}
-                    className="rounded text-emerald-600 focus:ring-emerald-500"
+                    className="h-4 w-4 rounded text-amber-600 focus:ring-amber-500 border-slate-300 cursor-pointer"
                   />
-                  <Label htmlFor="cashPaid" className="text-xs text-slate-700 cursor-pointer">
-                    Bayarkan hak kru tunai dari kasir pool sekarang via BKK
+                  <Label htmlFor="cashPaid" className="text-xs font-semibold text-slate-800 cursor-pointer select-none">
+                    Bayarkan hak kru tunai langsung dari laci kasir pool sekarang (Voucher BKK)
                   </Label>
                 </div>
-              )}
-              <div>
-                <Input
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Catatan proses settlement..."
-                  className="text-xs bg-slate-50"
-                />
+
+                {/* Konfirmasi Pembayaran Tunai Muncul jika Dicentang */}
+                {cashPaidToCrew && (
+                  <div className="p-2.5 rounded-md bg-amber-50 border border-amber-300 text-[11px] text-amber-900 flex items-start gap-2 animate-in fade-in duration-200">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="font-semibold">Konfirmasi Pengeluaran Kas Fisik:</strong> Anda akan mengeluarkan uang tunai fisik sebesar{' '}
+                      <strong className="underline">{formatRupiah(summary.cashDesk.totalCrewCompensationPayable)}</strong> dari laci kasir pool kepada kru. Voucher BKK resmi akan terbit dan hak kru berstatus Lunas (PAID) tanpa proses transfer bank Finance kantor pusat.
+                    </div>
+                  </div>
+                )}
               </div>
+            )}
+
+            <div>
+              <Label className="text-[11px] text-slate-600">Catatan Proses Settlement (Opsional)</Label>
+              <Input
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Misal: Seluruh kas tiket fisik dan pengembalian UJ telah diterima kasir pool..."
+                className="text-xs bg-slate-50 mt-1"
+              />
             </div>
           </Card>
 
@@ -507,7 +631,7 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
 
         {/* FOOTER ACTIONS */}
         <div className="flex items-center justify-between border-t pt-4 mt-4">
-          <div>
+          <div className="flex items-center gap-2">
             {!canSettleImmediately && (
               <Button
                 type="button"
@@ -520,6 +644,18 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                 Lapis 2: Catat Selisih Kasir (Jalur Sistemik FM)
               </Button>
             )}
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="text-xs text-amber-800 border-amber-300 bg-amber-50 hover:bg-amber-100 font-semibold"
+              onClick={() => setShowReopenDialog(true)}
+              title="Kembalikan status SPJ ke IN_PROGRESS jika supir/agen membawa tiket atau nota susulan yang belum tercatat"
+            >
+              <RotateCcw className="h-3.5 w-3.5 mr-1 text-amber-600" />
+              Kembalikan ke Operasional (Reopen SPJ)
+            </Button>
           </div>
 
           <div className="flex gap-2">
@@ -528,22 +664,172 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
             </Button>
             <Button
               size="sm"
-              disabled={submitting || (!canSettleImmediately && summary.discrepancies.length === 0)}
-              onClick={handleProcessSettlement}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              disabled={submitting || !canSubmitSettlement}
+              onClick={() => setShowConfirmSettlementDialog(true)}
+              title={
+                !isOperationalCompleted
+                  ? 'Armada bus belum tiba di garasi (status belum COMPLETED)'
+                  : !canSettleImmediately
+                    ? 'Pastikan UJ Balanced dan Setoran Kas Matched'
+                    : 'Konfirmasi dan terbitkan BKM kasir pool'
+              }
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {submitting ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Memproses...
-                </>
-              ) : (
-                <>
-                  <Check className="mr-1.5 h-4 w-4" /> Selesaikan & Terbitkan BKM
-                </>
-              )}
+              <Check className="mr-1.5 h-4 w-4" /> Selesaikan &amp; Terbitkan BKM
             </Button>
           </div>
         </div>
+
+        {/* MODAL KONFIRMASI FINAL REKONSILIASI KASIR & PENERBITAN BKM */}
+        <Dialog open={showConfirmSettlementDialog} onOpenChange={setShowConfirmSettlementDialog}>
+          <DialogContent className="max-w-lg bg-white text-slate-900 border-none shadow-2xl p-6">
+            <DialogHeader className="border-b pb-3">
+              <DialogTitle className="text-base font-bold flex items-center gap-2 text-emerald-700">
+                <Check className="h-5 w-5 text-emerald-600" /> Konfirmasi Rekonsiliasi Kasir &amp; Terbitkan BKM
+              </DialogTitle>
+            </DialogHeader>
+
+            <div className="space-y-3.5 py-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div className="flex justify-between items-center text-slate-700">
+                  <span className="font-semibold">Dokumen SPJ:</span>
+                  <span className="font-mono font-bold text-slate-900">{summary.spj.spjNo} ({summary.spj.vehicle?.code})</span>
+                </div>
+                <div className="flex justify-between items-center text-slate-700">
+                  <span className="font-semibold">Status Operasional:</span>
+                  <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-300 font-bold">
+                    COMPLETED (Tiba di Pool) ✅
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="p-2.5 rounded-lg border border-blue-200 bg-blue-50/60">
+                  <span className="text-[11px] text-blue-900 block font-semibold">Kantong 1 (Uang Jalan):</span>
+                  <span className="font-mono font-bold text-blue-700 block text-xs mt-0.5">
+                    BALANCED ✅
+                  </span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">
+                    Sisa UJ Kembali: {formatRupiah(summary.kantong1Uj.totalReturned + ujReturnAmount)}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/60">
+                  <span className="text-[11px] text-emerald-900 block font-semibold">Kantong 2 (Setoran Kas):</span>
+                  <span className="font-mono font-bold text-emerald-700 block text-xs mt-0.5">
+                    MATCHED ✅
+                  </span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">
+                    Fisik Disetor: {formatRupiah(summary.kantong2Revenue.totalRemitted + remittanceAmount)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-100/80 border border-slate-200 space-y-1.5 font-mono text-[11px]">
+                <div className="flex justify-between text-slate-700">
+                  <span>Total Fisik Masuk (BKM):</span>
+                  <span className="font-bold text-emerald-700">{formatRupiah(liveTotalCashReceived)}</span>
+                </div>
+                <div className="flex justify-between text-slate-700">
+                  <span>Hak Kru Dibayar Tunai (BKK):</span>
+                  <span className="font-bold text-amber-700">
+                    {cashPaidToCrew ? formatRupiah(summary.cashDesk.totalCrewCompensationPayable) : 'Rp 0 (Transfer Bank)'}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-slate-300 pt-1 text-xs font-bold text-slate-900">
+                  <span>Net Kas Fisik Masuk Laci:</span>
+                  <span className="text-emerald-800">{formatRupiah(liveNetCashPosition)}</span>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                ⚠️ <strong>Perhatian:</strong> Dengan mengklik tombol di bawah, status SPJ akan resmi dikunci menjadi <strong>SETTLED</strong>, voucher bukti kas (BKM) akan diterbitkan, dan jurnal GL atomik akan langsung diposting ke Buku Besar.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t pt-3 mt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowConfirmSettlementDialog(false)}
+                disabled={submitting}
+              >
+                Tinjau Kembali
+              </Button>
+              <Button
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                disabled={submitting}
+                onClick={async () => {
+                  setShowConfirmSettlementDialog(false);
+                  await handleProcessSettlement();
+                }}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Memproses...
+                  </>
+                ) : (
+                  <>
+                    <Check className="mr-1.5 h-3.5 w-3.5" /> Ya, Selesaikan &amp; Terbitkan BKM
+                  </>
+                )}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* MODAL DIALOG KONFIRMASI REOPEN SPJ */}
+        <Dialog open={showReopenDialog} onOpenChange={setShowReopenDialog}>
+          <DialogContent className="max-w-md bg-white text-slate-900 border-none shadow-xl p-5">
+            <DialogHeader className="border-b pb-3">
+              <DialogTitle className="text-base font-bold flex items-center gap-2 text-amber-700">
+                <RotateCcw className="h-5 w-5" /> Kembalikan SPJ ke Operasional (Reopen)
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3 py-2 text-xs">
+              <p className="text-slate-600 leading-relaxed">
+                Anda akan mengembalikan status SPJ <strong>{summary.spj.spjNo}</strong> dari <code>COMPLETED</code> kembali ke <strong><code>IN_PROGRESS</code></strong>. Tombol input tiket agen dan pengeluaran operasional akan aktif kembali di sistem.
+              </p>
+              <div>
+                <Label className="text-[11px] font-bold text-slate-700">
+                  Alasan Pembukaan Kembali (Audit Trail) <span className="text-rose-500">*</span>
+                </Label>
+                <textarea
+                  value={reopenReason}
+                  onChange={(e) => setReopenReason(e.target.value)}
+                  placeholder="Contoh: Penambahan tiket agen transfer bank susulan / nota biaya yang belum dicatat operasional"
+                  className="w-full mt-1.5 p-2 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-amber-500 focus:outline-none min-h-[75px]"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 border-t pt-3 mt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowReopenDialog(false)}
+                disabled={reopening}
+              >
+                Batal
+              </Button>
+              <Button
+                size="sm"
+                className="bg-amber-600 hover:bg-amber-700 text-white font-semibold"
+                disabled={reopening || !reopenReason.trim()}
+                onClick={handleReopenSpj}
+              >
+                {reopening ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Membuka Kembali...
+                  </>
+                ) : (
+                  <>
+                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Konfirmasi Buka Kembali
+                  </>
+                )}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </DialogContent>
     </Dialog>
   );

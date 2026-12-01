@@ -29,11 +29,18 @@ export class CreateSettlementDto {
 
   @ApiPropertyOptional({
     description: 'Apakah hak kas kru (Uang makan / komisi kargo) dibayarkan tunai oleh kasir saat ini?',
-    default: true,
+    default: false,
   })
   @IsOptional()
   @IsBoolean()
   cashPaidToCrew?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Nominal sisa fisik UJ yang diserahkan supir ke kasir pool (Rp)',
+    example: 900000,
+  })
+  @IsOptional()
+  ujReturnAmount?: number;
 
   @ApiPropertyOptional({
     type: [CreateRemittanceDto],

@@ -34,6 +34,7 @@ import {
   RestaurantSettlementBatchEntity,
   SpjMealRecordEntity,
 } from '../@models';
+import { CrewMealPaymentEntity } from '../@models/trips/crew-meal-payment.entity';
 import { AccountsService } from './services/accounts.service';
 import { CashBankService } from './services/cash-bank.service';
 import { FundTransfersService } from './services/fund-transfers.service';
@@ -49,6 +50,7 @@ import { PeriodClosingService } from './services/period-closing.service';
 import { PettyCashService } from './services/petty-cash.service';
 import { CoordinationFeesService } from './services/coordination-fees.service';
 import { RestaurantSettlementsService } from './services/restaurant-settlements.service';
+import { CrewSettlementsService } from './services/crew-settlements.service';
 import { AccountsController } from './controllers/accounts.controller';
 import { CashAccountsController } from './controllers/cash-accounts.controller';
 import { BankAccountsController } from './controllers/bank-accounts.controller';
@@ -64,6 +66,7 @@ import { PeriodClosingController } from './controllers/period-closing.controller
 import { PettyCashController } from './controllers/petty-cash.controller';
 import { CoordinationFeesController } from './controllers/coordination-fees.controller';
 import { RestaurantSettlementsController } from './controllers/restaurant-settlements.controller';
+import { CrewSettlementsController } from './controllers/crew-settlements.controller';
 import { JWTService } from '../@services/jwt/jwt.service';
 
 @Module({
@@ -101,6 +104,7 @@ import { JWTService } from '../@services/jwt/jwt.service';
       SpjCoordinationFeeEntity,
       RestaurantSettlementBatchEntity,
       SpjMealRecordEntity,
+      CrewMealPaymentEntity,
     ]),
   ],
   controllers: [
@@ -119,6 +123,7 @@ import { JWTService } from '../@services/jwt/jwt.service';
     PettyCashController,
     CoordinationFeesController,
     RestaurantSettlementsController,
+    CrewSettlementsController,
   ],
   providers: [
     AccountsService,
@@ -136,6 +141,7 @@ import { JWTService } from '../@services/jwt/jwt.service';
     PettyCashService,
     CoordinationFeesService,
     RestaurantSettlementsService,
+    CrewSettlementsService,
     JWTService,
   ],
   exports: [
@@ -154,6 +160,7 @@ import { JWTService } from '../@services/jwt/jwt.service';
     PettyCashService,
     CoordinationFeesService,
     RestaurantSettlementsService,
+    CrewSettlementsService,
   ],
 })
 export class FinanceModule {}

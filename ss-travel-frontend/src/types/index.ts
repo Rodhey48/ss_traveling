@@ -1413,6 +1413,7 @@ export interface SpjRevenueDeclaration {
 export interface CrewMealPayment {
   id: string;
   spjId: string;
+  spj?: Spj;
   crewAssignmentId?: string;
   crewAssignment?: SpjCrewAssignment;
   crewId: string;
@@ -1656,6 +1657,80 @@ export interface CreateRestaurantSettlementBatchFormData {
 }
 
 /**
+ * --- PEMBAYARAN KOMPENSASI & HAK KRU OPERASIONAL (BATCH TRANSFER) ---
+ */
+export interface PendingCrewPaymentGroupItem {
+  id: string;
+  spjId: string;
+  spjNo: string;
+  vehicleCode?: string;
+  category: string;
+  categoryLabel: string;
+  amount: string;
+  payoutTiming: string;
+}
+
+export interface PendingCrewPaymentGroup {
+  crewId: string;
+  crewName: string;
+  crewRole?: string;
+  phone?: string;
+  totalAmount: string;
+  itemCount: number;
+  items: PendingCrewPaymentGroupItem[];
+}
+
+export interface PendingCrewSettlementsResponse {
+  totalPendingAmount: string;
+  totalPendingCount: number;
+  totalCrewCount: number;
+  byCrew: PendingCrewPaymentGroup[];
+  items: CrewMealPayment[];
+}
+
+export interface CrewSettlementBatch {
+  batchNo: string;
+  paidAt: string;
+  totalItems: number;
+  totalCrew: number;
+  totalAmount: string;
+  bankName: string;
+  accountNumber: string;
+}
+
+export interface CrewSettlementBatchDetail {
+  batchNo: string;
+  paidAt: string;
+  paidBy: string;
+  bankName: string;
+  accountNumber: string;
+  totalAmount: string;
+  totalCrew: number;
+  totalItems: number;
+  breakdownPerCrew: Array<{
+    crewName: string;
+    phone?: string;
+    total: string;
+    details: Array<{ label: string; amount: string; spjNo: string }>;
+  }>;
+  items: CrewMealPayment[];
+  whatsappTemplates: Array<{
+    crewName: string;
+    phone?: string;
+    total: string;
+    text: string;
+  }>;
+}
+
+export interface CreateCrewSettlementBatchFormData {
+  crewPaymentIds: string[];
+  bankAccountId: string;
+  paymentDate: string;
+  referenceNumber?: string;
+  notes?: string;
+}
+
+/**
  * --- TAHAP 7: MEJA KASIR POOL & SETTLEMENT KAS KRU (ANTI-NETTING) ---
  */
 export type CrewCashSettlementStatus = 'DRAFT' | 'SUBMITTED' | 'VERIFIED' | 'REJECTED';
@@ -1832,6 +1907,7 @@ export interface CreateSettlementFormData {
   cashAccountId: string;
   notes?: string;
   cashPaidToCrew?: boolean;
+  ujReturnAmount?: number;
   remittances?: CreateRemittanceFormData[];
 }
 
@@ -2418,6 +2494,8 @@ export interface TripProfitabilityItem {
   totalDirectCost: string;
   contributionMargin: string;
   contributionMarginRatio: number;
+  pendingCrewCompensation?: string;
+  netMarginAfterAllCrew?: string;
   status: string;
 }
 
@@ -2435,8 +2513,86 @@ export interface TripProfitabilityResponse {
   items: TripProfitabilityItem[];
 }
 
+export interface TripJournalLineItem {
+  lineId: string;
+  lineNo: number;
+  accountCode: string;
+  accountName: string;
+  debit: string;
+  credit: string;
+  description?: string;
+}
+
+export interface TripJournalEntryItem {
+  journalId: string;
+  journalNo: string;
+  journalDate: string;
+  sourceType: string;
+  description: string;
+  totalDebit: string;
+  totalCredit: string;
+  isBalanced?: boolean;
+  costCenterCode?: string;
+  lines?: TripJournalLineItem[];
+}
+
+export interface TripBookkeepingLedger {
+  cashInflow: {
+    totalCashDesk: string;
+    totalGrossRevenue: string;
+    items: Array<{
+      source: string;
+      channel: 'CASHIER_DRAWER' | 'BANK_TRANSFER' | 'UJ_RETURN';
+      amount: string;
+      reference?: string;
+      isCashDrawer: boolean;
+    }>;
+  };
+  cashOutflow: {
+    totalUjDisbursed: string;
+    totalSpentOnRoad: string;
+    totalUjReturned: string;
+    items: Array<{
+      category: string;
+      amount: string;
+      notes?: string;
+    }>;
+  };
+  outstandingLiabilities: {
+    totalLiabilities: string;
+    items: Array<{
+      partnerName: string;
+      category: string;
+      amount: string;
+      status: string;
+      dueDate?: string;
+      reference?: string;
+    }>;
+  };
+  outstandingReceivables: {
+    totalReceivables: string;
+    items: Array<{
+      debtorName: string;
+      category: string;
+      amount: string;
+      status: string;
+      dueDate?: string;
+      invoiceNo?: string;
+    }>;
+  };
+  summary: {
+    netCashierDeskCash: string;
+    realizedOperatingMargin: string;
+    pendingCrewPayroll: string;
+    netMarginAfterCrew: string;
+  };
+}
+
 export interface TripProfitabilityDetailResponse {
-  info: TripProfitabilityItem;
+  info: TripProfitabilityItem & {
+    pendingCrewCompensation?: string;
+    netMarginAfterAllCrew?: string;
+  };
   relatedSpjs?: Array<{
     id: string;
     spjNo: string;
@@ -2459,16 +2615,8 @@ export interface TripProfitabilityDetailResponse {
     costCenterCode?: string;
     costCenterName?: string;
   }>;
-  journalEntries: Array<{
-    journalId: string;
-    journalNo: string;
-    journalDate: string;
-    sourceType: string;
-    description: string;
-    totalDebit: string;
-    totalCredit: string;
-    costCenterCode?: string;
-  }>;
+  journalEntries: TripJournalEntryItem[];
+  bookkeeping?: TripBookkeepingLedger;
 }
 
 // ==========================================

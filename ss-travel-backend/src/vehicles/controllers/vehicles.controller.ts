@@ -13,7 +13,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions } from '../../@guards/permissions/permissions.decorator';
+import {
+  RequirePermissions,
+  RequireAnyPermissions,
+} from '../../@guards/permissions/permissions.decorator';
 import { VehiclesService } from '../services/vehicles.service';
 import {
   CreateVehicleDto,
@@ -31,7 +34,7 @@ export class VehiclesController {
   constructor(private readonly vehiclesService: VehiclesService) {}
 
   @Get()
-  @RequirePermissions('vehicles:read')
+  @RequireAnyPermissions('Vehicles:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
   @ApiOperation({ summary: 'Get all vehicles with pagination and filters' })
   async findAll(
     @Query() query: VehicleQueryFilterDto,
@@ -47,7 +50,7 @@ export class VehiclesController {
   }
 
   @Get(':id')
-  @RequirePermissions('vehicles:read')
+  @RequireAnyPermissions('Vehicles:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
   @ApiOperation({ summary: 'Get single vehicle details' })
   async findOne(@Param('id') id: string): Promise<ResponseInterface> {
     return this.vehiclesService.findOne(id);

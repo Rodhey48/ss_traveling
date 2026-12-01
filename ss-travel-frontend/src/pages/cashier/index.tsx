@@ -478,10 +478,29 @@ export default function CashierPage() {
                       <div className="text-[11px] text-muted-foreground font-mono">{spj.vehicle?.plateNumber} ({spj.serviceType})</div>
                     </TableCell>
                     <TableCell>
-                      {spj.legs && spj.legs.length > 0 ? (
-                        <div className="text-foreground font-medium">
+                      {spj.route ? (
+                        <div className="text-foreground font-medium flex items-center flex-wrap">
+                          {spj.route.origin} <ArrowRight className="inline h-3 w-3 text-muted-foreground mx-1" />{' '}
+                          {spj.route.destination}
+                          {spj.legs && spj.legs.length > 1 && (
+                            <Badge variant="outline" className="text-[10px] ml-1.5 px-1 py-0 font-semibold text-muted-foreground">
+                              PP
+                            </Badge>
+                          )}
+                        </div>
+                      ) : spj.legs && spj.legs.length > 0 ? (
+                        <div className="text-foreground font-medium flex items-center flex-wrap">
                           {spj.legs[0].origin} <ArrowRight className="inline h-3 w-3 text-muted-foreground mx-1" />{' '}
-                          {spj.legs[spj.legs.length - 1].destination}
+                          {spj.legs.length > 1 ? (
+                            <>
+                              {spj.legs[0].destination}
+                              <Badge variant="outline" className="text-[10px] ml-1.5 px-1 py-0 font-semibold text-muted-foreground">
+                                PP
+                              </Badge>
+                            </>
+                          ) : (
+                            spj.legs[0].destination
+                          )}
                         </div>
                       ) : (
                         <span className="text-muted-foreground">-</span>

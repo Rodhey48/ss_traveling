@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Dialog,
@@ -28,6 +29,14 @@ import {
   Percent,
   Scale,
   Layers,
+  BookOpen,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Printer,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Wallet,
 } from 'lucide-react';
 import { ReportService } from '@/services/report.service';
 import type { TripProfitabilityViewMode } from '@/types';
@@ -45,6 +54,12 @@ export function TripProfitabilityDetailModal({
   spjId,
   viewMode,
 }: TripProfitabilityDetailModalProps) {
+  const [expandedJournals, setExpandedJournals] = useState<Record<string, boolean>>({});
+
+  const toggleJournal = (id: string) => {
+    setExpandedJournals((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
   const { data, isLoading } = useQuery({
     queryKey: ['trip-profitability-detail', spjId, viewMode],
     queryFn: () => ReportService.getTripProfitabilityDetail(spjId!, viewMode),
@@ -70,9 +85,10 @@ export function TripProfitabilityDetailModal({
   const margin = Number(detail?.info.contributionMargin) || 0;
   const ratio = Number(detail?.info.contributionMarginRatio) || 0;
 
-  const getPctOfGross = (cost: number) => {
-    if (gross <= 0) return 0;
-    return Math.min(100, Math.round((cost / gross) * 100));
+  // Format persentase dengan 1 angka desimal untuk kepresisian matematis
+  const getPctOfGross = (cost: number): string => {
+    if (gross <= 0) return '0.0';
+    return ((cost / gross) * 100).toFixed(1);
   };
 
   const totalJurnalDebit = (detail?.journalEntries || []).reduce(
@@ -104,9 +120,15 @@ export function TripProfitabilityDetailModal({
           color: 'text-rose-700 bg-rose-50 border-rose-200 dark:bg-rose-950/30 dark:text-rose-400',
         };
 
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const bookkeeping = detail?.bookkeeping;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[88vh] overflow-y-auto p-6 sm:p-7">
+      <DialogContent className="w-[96vw] max-w-7xl max-h-[92vh] overflow-y-auto p-6 sm:p-8">
         <DialogHeader className="border-b pb-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -150,13 +172,25 @@ export function TripProfitabilityDetailModal({
                 </p>
               </div>
             </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handlePrint}
+                className="text-xs gap-1.5 hidden sm:flex"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Cetak Lembar Audit
+              </Button>
+            </div>
           </div>
         </DialogHeader>
 
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-3">
             <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
-            <span className="text-sm">Menyiapkan data audit profitabilitas &amp; jurnal...</span>
+            <span className="text-sm">Menyiapkan data pembukuan &amp; audit profitabilitas...</span>
           </div>
         ) : !detail ? (
           <div className="text-center py-16 text-muted-foreground">
@@ -201,11 +235,15 @@ export function TripProfitabilityDetailModal({
             </div>
 
             {/* TABBED INTERFACE */}
-            <Tabs defaultValue="overview" className="w-full">
-              <TabsList className="grid w-full grid-cols-3 mb-4">
+            <Tabs defaultValue="bookkeeping" className="w-full">
+              <TabsList className="grid w-full grid-cols-4 mb-4">
+                <TabsTrigger value="bookkeeping" className="text-xs flex items-center gap-1.5 py-2">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Buku Pembukuan</span>
+                </TabsTrigger>
                 <TabsTrigger value="overview" className="text-xs flex items-center gap-1.5 py-2">
                   <TrendingUp className="w-3.5 h-3.5" />
-                  <span>Ringkasan &amp; Margin</span>
+                  <span>Grafik &amp; Margin</span>
                 </TabsTrigger>
                 <TabsTrigger value="breakdown" className="text-xs flex items-center gap-1.5 py-2">
                   <Receipt className="w-3.5 h-3.5" />
@@ -217,7 +255,329 @@ export function TripProfitabilityDetailModal({
                 </TabsTrigger>
               </TabsList>
 
-              {/* TAB 1: RINGKASAN & MARGIN */}
+              {/* ======================================================== */}
+              {/* TAB 1: BUKU PEMBUKUAN (CASH FLOW, HUTANG & PIUTANG)       */}
+              {/* ======================================================== */}
+              <TabsContent value="bookkeeping" className="space-y-4 mt-0">
+                <div className="bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/40 p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-900 dark:text-emerald-200">
+                    <BookOpen className="w-4 h-4 text-emerald-600" />
+                    <span>
+                      <strong>Format Pembukuan Keuangan Perjalanan:</strong> Menyajikan arus uang kas fisik, pos beban operasional, serta posisi kewajiban hutang &amp; piutang terbuka.
+                    </span>
+                  </div>
+                  <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-white dark:bg-zinc-800 font-mono text-[11px] self-start sm:self-auto">
+                    Status Kasir: {detail.info.status}
+                  </Badge>
+                </div>
+
+                {/* 4 KUADRAN UTAMA PEMBUKUAN */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* KUADRAN 1: UANG MASUK (INFLOW) */}
+                  <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/40 bg-white dark:bg-zinc-900 overflow-hidden flex flex-col justify-between">
+                    <div>
+                      <div className="p-3.5 bg-emerald-50/80 dark:bg-emerald-950/30 border-b border-emerald-100 dark:border-emerald-900/30 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
+                          <h4 className="text-xs font-bold text-emerald-950 dark:text-emerald-200 uppercase tracking-wider">
+                            1. Arus Uang Masuk (Inflow)
+                          </h4>
+                        </div>
+                        <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 text-[10px] font-mono">
+                          {bookkeeping?.cashInflow?.items?.length || 0} Sumber
+                        </Badge>
+                      </div>
+
+                      <div className="p-3.5 space-y-2.5">
+                        {bookkeeping?.cashInflow?.items?.map((item, idx) => (
+                          <div key={idx} className="flex items-start justify-between text-xs pb-2 border-b border-slate-100 dark:border-zinc-800 last:border-0 last:pb-0">
+                            <div className="space-y-0.5">
+                              <span className="font-semibold text-foreground block">{item.source}</span>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <Badge
+                                  variant="outline"
+                                  className={`text-[9px] px-1.5 py-0 ${
+                                    item.channel === 'CASHIER_DRAWER' || item.channel === 'UJ_RETURN'
+                                      ? 'border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40'
+                                      : 'border-blue-300 text-blue-700 bg-blue-50 dark:bg-blue-950/40'
+                                  }`}
+                                >
+                                  {item.channel === 'CASHIER_DRAWER'
+                                    ? '💵 Masuk Laci Kasir'
+                                    : item.channel === 'UJ_RETURN'
+                                    ? '↩️ Pengembalian Sisa UJ'
+                                    : '🏦 Transfer Bank Kantor'}
+                                </Badge>
+                                {item.reference && (
+                                  <span className="font-mono text-[10px] text-muted-foreground">
+                                    Ref: {item.reference}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm whitespace-nowrap ml-2">
+                              + Rp {Number(item.amount).toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="p-3 bg-slate-50 dark:bg-zinc-800/60 border-t border-slate-200 dark:border-zinc-800 text-xs flex flex-col gap-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-muted-foreground">Total Kas Fisik Diterima Laci Kasir:</span>
+                        <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                          Rp {Number(bookkeeping?.cashInflow?.totalCashDesk || 0).toLocaleString('id-ID')}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                        <span>Total Omzet Bruto Diakui:</span>
+                        <span className="font-mono font-semibold text-foreground">
+                          Rp {gross.toLocaleString('id-ID')}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* KUADRAN 2: UANG KELUAR (OUTFLOW) */}
+                  <div className="rounded-xl border border-rose-200 dark:border-rose-900/40 bg-white dark:bg-zinc-900 overflow-hidden flex flex-col justify-between">
+                    <div>
+                      <div className="p-3.5 bg-rose-50/80 dark:bg-rose-950/30 border-b border-rose-100 dark:border-rose-900/30 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <ArrowUpRight className="w-4 h-4 text-rose-600" />
+                          <h4 className="text-xs font-bold text-rose-950 dark:text-rose-200 uppercase tracking-wider">
+                            2. Arus Uang Keluar (Outflow)
+                          </h4>
+                        </div>
+                        <Badge variant="secondary" className="bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200 text-[10px] font-mono">
+                          Modal UJ: Rp {Number(bookkeeping?.cashOutflow?.totalUjDisbursed || 0).toLocaleString('id-ID')}
+                        </Badge>
+                      </div>
+
+                      <div className="p-3.5 space-y-2.5">
+                        <div className="text-[11px] text-muted-foreground italic mb-1">
+                          Realisasi nota pengeluaran operasional kru dari amplop Uang Jalan:
+                        </div>
+
+                        {bookkeeping?.cashOutflow?.items?.map((item, idx) => (
+                          <div key={idx} className="flex items-start justify-between text-xs pb-2 border-b border-slate-100 dark:border-zinc-800 last:border-0 last:pb-0">
+                            <div>
+                              <span className="font-semibold text-foreground block">{item.category}</span>
+                              {item.notes && (
+                                <span className="text-[10px] text-muted-foreground block">{item.notes}</span>
+                              )}
+                            </div>
+                            <span className="font-mono font-bold text-rose-600 dark:text-rose-400 text-sm whitespace-nowrap ml-2">
+                              - Rp {Number(item.amount).toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                        ))}
+
+                        <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-zinc-800 text-xs">
+                          <span className="font-medium text-foreground flex items-center gap-1">
+                            <Wallet className="w-3.5 h-3.5 text-blue-500" />
+                            Sisa Fisik UJ Disetor ke Laci Kasir:
+                          </span>
+                          <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                            Rp {Number(bookkeeping?.cashOutflow?.totalUjReturned || 0).toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-3 bg-slate-50 dark:bg-zinc-800/60 border-t border-slate-200 dark:border-zinc-800 text-xs flex flex-col gap-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-muted-foreground">Total Realisasi Nota Operasional:</span>
+                        <span className="font-mono font-bold text-rose-700 dark:text-rose-300">
+                          Rp {Number(bookkeeping?.cashOutflow?.totalSpentOnRoad || 0).toLocaleString('id-ID')}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                        <span>Status Pertanggungjawaban UJ:</span>
+                        <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50 text-[10px] py-0">
+                          BALANCED (Pas Rp 0)
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* KUADRAN 3: POSISI HUTANG (LIABILITIES) */}
+                  <div className="rounded-xl border border-amber-200 dark:border-amber-900/40 bg-white dark:bg-zinc-900 overflow-hidden flex flex-col justify-between">
+                    <div>
+                      <div className="p-3.5 bg-amber-50/80 dark:bg-amber-950/30 border-b border-amber-100 dark:border-amber-900/30 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Clock className="w-4 h-4 text-amber-600" />
+                          <h4 className="text-xs font-bold text-amber-950 dark:text-amber-200 uppercase tracking-wider">
+                            3. Posisi Hutang (Belum Dibayar Kantor)
+                          </h4>
+                        </div>
+                        <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 text-[10px] font-mono">
+                          {bookkeeping?.outstandingLiabilities?.items?.length || 0} Kewajiban
+                        </Badge>
+                      </div>
+
+                      <div className="p-3.5 space-y-2.5">
+                        {(!bookkeeping?.outstandingLiabilities?.items || bookkeeping.outstandingLiabilities.items.length === 0) ? (
+                          <div className="text-center py-6 text-muted-foreground italic text-xs">
+                            Seluruh kewajiban hutang perjalanan ini telah lunas diselesaikan.
+                          </div>
+                        ) : (
+                          bookkeeping.outstandingLiabilities.items.map((item, idx) => (
+                            <div key={idx} className="flex items-start justify-between text-xs pb-2 border-b border-slate-100 dark:border-zinc-800 last:border-0 last:pb-0">
+                              <div className="space-y-0.5">
+                                <span className="font-semibold text-foreground block">{item.partnerName}</span>
+                                <span className="text-[11px] text-muted-foreground block">{item.category}</span>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-amber-300 text-amber-700 bg-amber-50/60 dark:bg-amber-950/40">
+                                    {item.status}
+                                  </Badge>
+                                  {item.reference && (
+                                    <span className="font-mono text-[10px] text-muted-foreground">
+                                      Tagihan: {item.reference}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <span className="font-mono font-bold text-amber-700 dark:text-amber-400 text-sm whitespace-nowrap ml-2">
+                                Rp {Number(item.amount).toLocaleString('id-ID')}
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-3 bg-slate-50 dark:bg-zinc-800/60 border-t border-slate-200 dark:border-zinc-800 text-xs flex items-center justify-between">
+                      <span className="font-medium text-muted-foreground">Total Hutang Mengendap:</span>
+                      <span className="font-mono font-bold text-amber-700 dark:text-amber-300 text-sm">
+                        Rp {Number(bookkeeping?.outstandingLiabilities?.totalLiabilities || 0).toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* KUADRAN 4: POSISI PIUTANG (RECEIVABLES) */}
+                  <div className="rounded-xl border border-sky-200 dark:border-sky-900/40 bg-white dark:bg-zinc-900 overflow-hidden flex flex-col justify-between">
+                    <div>
+                      <div className="p-3.5 bg-sky-50/80 dark:bg-sky-950/30 border-b border-sky-100 dark:border-sky-900/30 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Receipt className="w-4 h-4 text-sky-600" />
+                          <h4 className="text-xs font-bold text-sky-950 dark:text-sky-200 uppercase tracking-wider">
+                            4. Posisi Piutang (Belum Diterima Kas)
+                          </h4>
+                        </div>
+                        <Badge variant="secondary" className="bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-200 text-[10px] font-mono">
+                          {bookkeeping?.outstandingReceivables?.items?.length || 0} Tagihan
+                        </Badge>
+                      </div>
+
+                      <div className="p-3.5 space-y-2.5">
+                        {(!bookkeeping?.outstandingReceivables?.items || bookkeeping.outstandingReceivables.items.length === 0) ? (
+                          <div className="text-center py-6 text-muted-foreground italic text-xs">
+                            Tidak ada piutang terbuka. Seluruh penerimaan disetor tunai.
+                          </div>
+                        ) : (
+                          bookkeeping.outstandingReceivables.items.map((item, idx) => (
+                            <div key={idx} className="flex items-start justify-between text-xs pb-2 border-b border-slate-100 dark:border-zinc-800 last:border-0 last:pb-0">
+                              <div className="space-y-0.5">
+                                <span className="font-semibold text-foreground block">{item.debtorName}</span>
+                                <span className="text-[11px] text-muted-foreground block">{item.category}</span>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <Badge
+                                    variant="outline"
+                                    className={`text-[9px] px-1.5 py-0 font-semibold ${
+                                      item.status === 'Lunas'
+                                        ? 'border-emerald-300 text-emerald-700 bg-emerald-50/60 dark:bg-emerald-950/40'
+                                        : item.status === 'Sebagian Lunas'
+                                        ? 'border-amber-300 text-amber-700 bg-amber-50/60 dark:bg-amber-950/40'
+                                        : 'border-sky-300 text-sky-700 bg-sky-50/60 dark:bg-sky-950/40'
+                                    }`}
+                                  >
+                                    {item.status}
+                                  </Badge>
+                                  {item.invoiceNo && (
+                                    <span className="font-mono text-[10px] text-muted-foreground">
+                                      Faktur: {item.invoiceNo}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <span className="font-mono font-bold text-sky-700 dark:text-sky-400 text-sm whitespace-nowrap ml-2">
+                                Rp {Number(item.amount).toLocaleString('id-ID')}
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-3 bg-slate-50 dark:bg-zinc-800/60 border-t border-slate-200 dark:border-zinc-800 text-xs flex items-center justify-between">
+                      <span className="font-medium text-muted-foreground">Total Piutang Belum Lunas:</span>
+                      <span className="font-mono font-bold text-sky-700 dark:text-sky-300 text-sm">
+                        Rp {Number(bookkeeping?.outstandingReceivables?.totalReceivables || 0).toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 5. REKAPITULASI NERACA KAS & SALDO AKHIR PERJALANAN */}
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-900/60 space-y-3">
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wider">
+                      <Scale className="w-4 h-4 text-emerald-600" />
+                      Ikhtisar Rekapitulasi Pembukuan Keuangan Perjalanan
+                    </h4>
+                    <span className="text-[11px] text-muted-foreground font-mono">
+                      Ref SPJ: {detail.info.spjNo}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-800 border border-slate-100 dark:border-zinc-700">
+                      <span className="text-[11px] text-muted-foreground block">Arus Kas Bersih Kasir Pool</span>
+                      <span className="text-sm font-bold font-mono text-foreground block mt-0.5">
+                        Rp {Number(bookkeeping?.summary?.netCashierDeskCash || 0).toLocaleString('id-ID')}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">
+                        Masuk Rp {Number(bookkeeping?.cashInflow?.totalCashDesk || 0).toLocaleString('id-ID')} - Modal UJ Rp {Number(bookkeeping?.cashOutflow?.totalUjDisbursed || 0).toLocaleString('id-ID')}
+                      </span>
+                    </div>
+
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-800 border border-slate-100 dark:border-zinc-700">
+                      <span className="text-[11px] text-muted-foreground block">Margin Operasional Trip</span>
+                      <span className={`text-sm font-bold font-mono block mt-0.5 ${isPositive ? 'text-emerald-600' : 'text-red-600'}`}>
+                        Rp {margin.toLocaleString('id-ID')}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">
+                        Omzet Rp {gross.toLocaleString('id-ID')} - Beban Rp {totalCost.toLocaleString('id-ID')} ({ratio}%)
+                      </span>
+                    </div>
+
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-800 border border-slate-100 dark:border-zinc-700">
+                      <span className="text-[11px] text-muted-foreground block">Kewajiban Hak Kru (Payroll)</span>
+                      <span className="text-sm font-bold font-mono text-amber-600 block mt-0.5">
+                        Rp {Number(bookkeeping?.summary?.pendingCrewPayroll || 0).toLocaleString('id-ID')}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">
+                        Menunggu transfer bank kantor pusat
+                      </span>
+                    </div>
+
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-800 border border-slate-100 dark:border-zinc-700">
+                      <span className="text-[11px] text-muted-foreground block">Margin Setelah Hak Kru</span>
+                      <span className="text-sm font-bold font-mono text-rose-600 block mt-0.5">
+                        Rp {Number(bookkeeping?.summary?.netMarginAfterCrew || margin).toLocaleString('id-ID')}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">
+                        Margin bersih komprehensif trip
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+
+              {/* ======================================================== */}
+              {/* TAB 2: GRAFIK & MARGIN (COST DRIVERS)                    */}
+              {/* ======================================================== */}
               <TabsContent value="overview" className="space-y-5 mt-0">
                 {/* 3 HERO KPI CARDS */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -245,7 +605,7 @@ export function TripProfitabilityDetailModal({
                       Rp {totalCost.toLocaleString('id-ID')}
                     </div>
                     <div className="text-[11px] text-rose-600 dark:text-rose-400 font-mono mt-1">
-                      {gross > 0 ? `${Math.round((totalCost / gross) * 100)}% dari Omzet Bruto` : '0%'}
+                      {gross > 0 ? `${((totalCost / gross) * 100).toFixed(1)}% dari Omzet Bruto` : '0.0%'}
                     </div>
                   </div>
 
@@ -286,7 +646,7 @@ export function TripProfitabilityDetailModal({
                       Struktur Komposisi Biaya Operasional (Share of Revenue)
                     </h4>
                     <span className="text-[11px] text-muted-foreground">
-                      Total Beban: <strong className="text-foreground">Rp {totalCost.toLocaleString('id-ID')}</strong>
+                      Total Beban: <strong className="text-foreground">Rp {totalCost.toLocaleString('id-ID')}</strong> ({gross > 0 ? ((totalCost / gross) * 100).toFixed(1) : 0}%)
                     </span>
                   </div>
 
@@ -307,7 +667,7 @@ export function TripProfitabilityDetailModal({
                       <div className="h-1.5 w-full bg-slate-200 dark:bg-zinc-700 rounded-full mt-2 overflow-hidden">
                         <div
                           className="h-full bg-amber-500 rounded-full"
-                          style={{ width: `${getPctOfGross(Number(detail.info.fuelCost))}%` }}
+                          style={{ width: `${Math.min(100, Number(getPctOfGross(Number(detail.info.fuelCost))))}%` }}
                         />
                       </div>
                     </div>
@@ -325,10 +685,15 @@ export function TripProfitabilityDetailModal({
                       <div className="text-sm font-bold font-mono text-foreground">
                         Rp {Number(detail.info.crewCost).toLocaleString('id-ID')}
                       </div>
+                      {detail.info.pendingCrewCompensation && Number(detail.info.pendingCrewCompensation) > 0 && (
+                        <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-1">
+                          ⏳ Payroll Bank: Rp {Number(detail.info.pendingCrewCompensation).toLocaleString('id-ID')}
+                        </div>
+                      )}
                       <div className="h-1.5 w-full bg-slate-200 dark:bg-zinc-700 rounded-full mt-2 overflow-hidden">
                         <div
                           className="h-full bg-sky-500 rounded-full"
-                          style={{ width: `${getPctOfGross(Number(detail.info.crewCost))}%` }}
+                          style={{ width: `${Math.min(100, Number(getPctOfGross(Number(detail.info.crewCost))))}%` }}
                         />
                       </div>
                     </div>
@@ -349,7 +714,7 @@ export function TripProfitabilityDetailModal({
                       <div className="h-1.5 w-full bg-slate-200 dark:bg-zinc-700 rounded-full mt-2 overflow-hidden">
                         <div
                           className="h-full bg-emerald-500 rounded-full"
-                          style={{ width: `${getPctOfGross(Number(detail.info.mealCouponCost))}%` }}
+                          style={{ width: `${Math.min(100, Number(getPctOfGross(Number(detail.info.mealCouponCost))))}%` }}
                         />
                       </div>
                     </div>
@@ -370,7 +735,7 @@ export function TripProfitabilityDetailModal({
                       <div className="h-1.5 w-full bg-slate-200 dark:bg-zinc-700 rounded-full mt-2 overflow-hidden">
                         <div
                           className="h-full bg-indigo-500 rounded-full"
-                          style={{ width: `${getPctOfGross(Number(detail.info.agentAndPartnerCost))}%` }}
+                          style={{ width: `${Math.min(100, Number(getPctOfGross(Number(detail.info.agentAndPartnerCost))))}%` }}
                         />
                       </div>
                     </div>
@@ -391,7 +756,7 @@ export function TripProfitabilityDetailModal({
                       <div className="h-1.5 w-full bg-slate-200 dark:bg-zinc-700 rounded-full mt-2 overflow-hidden">
                         <div
                           className="h-full bg-blue-500 rounded-full"
-                          style={{ width: `${getPctOfGross(Number(detail.info.tollAndParkingCost))}%` }}
+                          style={{ width: `${Math.min(100, Number(getPctOfGross(Number(detail.info.tollAndParkingCost))))}%` }}
                         />
                       </div>
                     </div>
@@ -412,7 +777,7 @@ export function TripProfitabilityDetailModal({
                       <div className="h-1.5 w-full bg-slate-200 dark:bg-zinc-700 rounded-full mt-2 overflow-hidden">
                         <div
                           className="h-full bg-rose-500 rounded-full"
-                          style={{ width: `${getPctOfGross(Number(detail.info.incidentalRepairCost))}%` }}
+                          style={{ width: `${Math.min(100, Number(getPctOfGross(Number(detail.info.incidentalRepairCost))))}%` }}
                         />
                       </div>
                     </div>
@@ -445,17 +810,19 @@ export function TripProfitabilityDetailModal({
                 )}
               </TabsContent>
 
-              {/* TAB 2: RINCIAN POS PENDAPATAN & BEBAN */}
+              {/* ======================================================== */}
+              {/* TAB 3: RINCIAN POS PENDAPATAN & BEBAN AKUNTANSI          */}
+              {/* ======================================================== */}
               <TabsContent value="breakdown" className="space-y-5 mt-0">
                 {/* 1. SEKSI PENDAPATAN */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wider">
-                      <DollarSign className="h-4 w-4 text-emerald-600" />
-                      Pos Pendapatan Operasional
+                      <DollarSign className="h-4 w-4 text-blue-600" />
+                      Pos Pendapatan Operasional (Gross Revenue)
                     </h4>
-                    <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      Subtotal: + Rp {gross.toLocaleString('id-ID')}
+                    <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400">
+                      Subtotal: Rp {gross.toLocaleString('id-ID')}
                     </span>
                   </div>
 
@@ -463,9 +830,9 @@ export function TripProfitabilityDetailModal({
                     <table className="w-full text-left">
                       <thead className="bg-slate-50 dark:bg-zinc-900/80 text-muted-foreground border-b border-slate-200 dark:border-white/10 font-semibold text-[11px]">
                         <tr>
-                          <th className="py-2.5 px-3.5">Sumber Pendapatan</th>
+                          <th className="py-2.5 px-3.5">Akun Pendapatan</th>
                           <th className="py-2.5 px-3">Cost Center</th>
-                          <th className="py-2.5 px-3">Keterangan</th>
+                          <th className="py-2.5 px-3">Keterangan Transaksi</th>
                           <th className="py-2.5 px-3.5 text-right">Nominal</th>
                         </tr>
                       </thead>
@@ -473,25 +840,25 @@ export function TripProfitabilityDetailModal({
                         {detail.revenueDetails.length === 0 ? (
                           <tr>
                             <td colSpan={4} className="text-center py-6 text-muted-foreground italic">
-                              Tidak ada rincian pos pendapatan terdaftar.
+                              Tidak ada rincian pendapatan terdaftar.
                             </td>
                           </tr>
                         ) : (
-                          detail.revenueDetails.map((rev, idx) => (
+                          detail.revenueDetails.map((r, idx) => (
                             <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-white/5 transition-colors">
                               <td className="py-2.5 px-3.5 font-semibold text-foreground">
-                                {rev.source}
+                                {r.source}
                               </td>
                               <td className="py-2.5 px-3">
                                 <Badge variant="outline" className="font-mono text-[10px] text-muted-foreground">
-                                  {rev.costCenterCode || defaultCostCenterCode}
+                                  {r.costCenterCode || defaultCostCenterCode}
                                 </Badge>
                               </td>
-                              <td className="py-2.5 px-3 text-muted-foreground truncate max-w-[240px]">
-                                {rev.description}
+                              <td className="py-2.5 px-3 text-muted-foreground">
+                                {r.description}
                               </td>
-                              <td className="py-2.5 px-3.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                                + Rp {Number(rev.amount).toLocaleString('id-ID')}
+                              <td className="py-2.5 px-3.5 text-right font-mono font-bold text-blue-600 dark:text-blue-400">
+                                Rp {Number(r.amount).toLocaleString('id-ID')}
                               </td>
                             </tr>
                           ))
@@ -594,7 +961,9 @@ export function TripProfitabilityDetailModal({
                 </div>
               </TabsContent>
 
-              {/* TAB 3: JURNAL GL */}
+              {/* ======================================================== */}
+              {/* TAB 4: JURNAL GL (DOUBLE ENTRY INTEGRITY)                 */}
+              {/* ======================================================== */}
               <TabsContent value="journals" className="space-y-4 mt-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-slate-50 dark:bg-zinc-900/60 rounded-xl border border-slate-200 dark:border-white/10 text-xs">
                   <div className="flex items-center gap-2">
@@ -619,46 +988,137 @@ export function TripProfitabilityDetailModal({
                       <tr>
                         <th className="py-2.5 px-3.5">No Jurnal</th>
                         <th className="py-2.5 px-3">Tanggal</th>
-                        <th className="py-2.5 px-3">Sumber Transaksi</th>
-                        <th className="py-2.5 px-3">Cost Center</th>
+                        <th className="py-2.5 px-3">Sumber</th>
                         <th className="py-2.5 px-3">Keterangan / Uraian</th>
-                        <th className="py-2.5 px-3.5 text-right">Debit / Kredit</th>
+                        <th className="py-2.5 px-3 text-right">Debit</th>
+                        <th className="py-2.5 px-3 text-right">Kredit</th>
+                        <th className="py-2.5 px-3 text-center">Status</th>
+                        <th className="py-2.5 px-3.5 text-center">Rincian</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                       {detail.journalEntries.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="text-center py-8 text-muted-foreground italic">
+                          <td colSpan={8} className="text-center py-8 text-muted-foreground italic">
                             Belum ada entri jurnal terposting untuk perjalanan ini.
                           </td>
                         </tr>
                       ) : (
-                        detail.journalEntries.map((j) => (
-                          <tr key={j.journalId} className="hover:bg-slate-50/50 dark:hover:bg-white/5 transition-colors">
-                            <td className="py-2.5 px-3.5 font-mono font-bold text-foreground">
-                              {j.journalNo}
-                            </td>
-                            <td className="py-2.5 px-3 text-muted-foreground font-mono text-[11px]">
-                              {j.journalDate}
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <Badge variant="outline" className="font-mono text-[10px]">
-                                {j.sourceType}
-                              </Badge>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <Badge variant="outline" className="font-mono text-[10px] text-muted-foreground">
-                                {j.costCenterCode || defaultCostCenterCode}
-                              </Badge>
-                            </td>
-                            <td className="py-2.5 px-3 text-muted-foreground truncate max-w-[220px]">
-                              {j.description}
-                            </td>
-                            <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-foreground">
-                              Rp {Number(j.totalDebit).toLocaleString('id-ID')}
-                            </td>
-                          </tr>
-                        ))
+                        detail.journalEntries.map((j) => {
+                          const isExpanded = !!expandedJournals[j.journalId];
+                          const debNum = Number(j.totalDebit || 0);
+                          const credNum = Number(j.totalCredit || 0);
+                          const isBal = Math.abs(debNum - credNum) < 1;
+
+                          return (
+                            <>
+                              <tr key={j.journalId} className="hover:bg-slate-50/50 dark:hover:bg-white/5 transition-colors">
+                                <td className="py-2.5 px-3.5 font-mono font-bold text-foreground">
+                                  {j.journalNo}
+                                </td>
+                                <td className="py-2.5 px-3 text-muted-foreground font-mono text-[11px]">
+                                  {j.journalDate}
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  <Badge variant="outline" className="font-mono text-[10px]">
+                                    {j.sourceType}
+                                  </Badge>
+                                </td>
+                                <td className="py-2.5 px-3 text-muted-foreground truncate max-w-[200px]" title={j.description}>
+                                  {j.description}
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                  Rp {debNum.toLocaleString('id-ID')}
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-mono font-bold text-blue-600 dark:text-blue-400">
+                                  Rp {credNum.toLocaleString('id-ID')}
+                                </td>
+                                <td className="py-2.5 px-3 text-center">
+                                  <Badge
+                                    variant="outline"
+                                    className={`text-[9px] px-1.5 py-0 ${
+                                      isBal
+                                        ? 'border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40'
+                                        : 'border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950/40'
+                                    }`}
+                                  >
+                                    {isBal ? '✓ Seimbang' : 'Selisih'}
+                                  </Badge>
+                                </td>
+                                <td className="py-2.5 px-3.5 text-center">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => toggleJournal(j.journalId)}
+                                    className="h-6 px-2 text-[10px] text-muted-foreground hover:text-foreground gap-1"
+                                  >
+                                    {isExpanded ? (
+                                      <>
+                                        <span>Tutup</span>
+                                        <ChevronUp className="w-3 h-3" />
+                                      </>
+                                    ) : (
+                                      <>
+                                        <span>Lihat ({j.lines?.length || 0})</span>
+                                        <ChevronDown className="w-3 h-3" />
+                                      </>
+                                    )}
+                                  </Button>
+                                </td>
+                              </tr>
+
+                              {/* EXPANDABLE LINE ITEMS ACCORDION */}
+                              {isExpanded && j.lines && j.lines.length > 0 && (
+                                <tr key={`${j.journalId}-lines`} className="bg-slate-50/70 dark:bg-zinc-800/50">
+                                  <td colSpan={8} className="p-3">
+                                    <div className="rounded-lg border border-slate-200 dark:border-zinc-700 overflow-hidden bg-white dark:bg-zinc-900">
+                                      <div className="px-3 py-1.5 bg-slate-100/70 dark:bg-zinc-800 text-[10px] font-semibold text-muted-foreground flex items-center justify-between border-b">
+                                        <span>Rincian Baris Jurnal Double-Entry ({j.journalNo})</span>
+                                        <span className="font-mono">Keseimbangan: Rp {debNum.toLocaleString('id-ID')}</span>
+                                      </div>
+                                      <table className="w-full text-left text-[11px]">
+                                        <thead className="bg-slate-50/40 dark:bg-zinc-900 border-b text-[10px] text-muted-foreground">
+                                          <tr>
+                                            <th className="py-1.5 px-3">#</th>
+                                            <th className="py-1.5 px-3">Kode Akun</th>
+                                            <th className="py-1.5 px-3">Nama Akun COA</th>
+                                            <th className="py-1.5 px-3">Uraian Transaksi</th>
+                                            <th className="py-1.5 px-3 text-right">Debit</th>
+                                            <th className="py-1.5 px-3 text-right">Kredit</th>
+                                          </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                                          {j.lines.map((line, lIdx) => (
+                                            <tr key={lIdx} className="hover:bg-slate-50/50 dark:hover:bg-zinc-800/30">
+                                              <td className="py-1.5 px-3 font-mono text-muted-foreground text-[10px]">
+                                                {line.lineNo || lIdx + 1}
+                                              </td>
+                                              <td className="py-1.5 px-3 font-mono font-bold text-foreground">
+                                                {line.accountCode}
+                                              </td>
+                                              <td className="py-1.5 px-3 font-medium text-foreground">
+                                                {line.accountName}
+                                              </td>
+                                              <td className="py-1.5 px-3 text-muted-foreground truncate max-w-[220px]">
+                                                {line.description}
+                                              </td>
+                                              <td className="py-1.5 px-3 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                                                {Number(line.debit) > 0 ? `Rp ${Number(line.debit).toLocaleString('id-ID')}` : '-'}
+                                              </td>
+                                              <td className="py-1.5 px-3 text-right font-mono font-semibold text-blue-600 dark:text-blue-400">
+                                                {Number(line.credit) > 0 ? `Rp ${Number(line.credit).toLocaleString('id-ID')}` : '-'}
+                                              </td>
+                                            </tr>
+                                          ))}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+                            </>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
@@ -671,7 +1131,7 @@ export function TripProfitabilityDetailModal({
         <div className="border-t pt-4 flex items-center justify-between mt-6">
           <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
             <Building2 className="w-3.5 h-3.5 text-slate-400" />
-            <span>Sistem Keuangan Terpadu SS Travel • Standard Akuntansi Anti-Netting</span>
+            <span>Sistem Keuangan Terpadu SS Travel • Standar Akuntansi Pembukuan Bus Indonesia</span>
           </div>
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
             Tutup

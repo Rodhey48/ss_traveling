@@ -2,6 +2,69 @@
 
 ## Phase 3: Core Implementation (In Progress)
 
+### 2026-12-01: Implementasi Modul Baru "Pembayaran Kompensasi Kru" (`/finance/crew-settlements`), Rincian Hak Kru Per Personil di Buku Pembukuan, dan Sinkronisasi Status Pembayaran AR Tiket Agen
+- **Rincian Hak Kompensasi Kru Per Personil di Buku Pembukuan (Bukan Gelondongan)**:
+  - Memperbaiki kalkulasi Kuadran 3 (Posisi Hutang) pada `trip-profitability.service.ts` agar mengelompokkan hak kru per individu personil:
+    * `Pak Budi (Driver 1 SS-01)`: Rp 420.000 (Premi Ritase, Uang Perpal, Komisi Kargo)
+    * `Pak Joko (Driver 2 SS-01)`: Rp 350.000 (Premi Ritase, Uang Perpal)
+    * `Mas Anto (Kondektur SS-01)`: Rp 250.000 (Premi Ritase, Uang Perpal)
+    * Total Hak Kru: Rp 1.020.000 (Total Hutang Tetap Rp 1.700.000).
+- **Implementasi Modul Baru: "Pembayaran Kompensasi & Hak Kru" (`/finance/crew-settlements`)**:
+  - Melengkapi trio sub-ledger pembayaran operasional kantor pusat (Restoran Mitra, Uang Koordinasi, dan Kompensasi Kru).
+  - **Backend**:
+    * Menambahkan DTO `CrewSettlementFilterDto` dan `CreateCrewSettlementBatchDto`.
+    * Membangun `CrewSettlementsService` dan `CrewSettlementsController` (`/api/v1/finance/crew-settlements`) dengan endpoint `pending`, `batches`, dan `batches/:batchNo`.
+    * Logika transfer batch bank otomatis memposting jurnal GL atomik (Debit Beban `53101`/`53102`/`53103`/`53104` vs Kredit Bank `11104` BCA), memperbarui status pembayaran menjadi `PAID`, dan mencatat `receipt_ref` (`BATCH-KRU-YYMM-XXXX`).
+    * Menghasilkan teks konfirmasi transfer resmi WhatsApp otomatis per kru.
+    * Mendaftarkan menu `Kompensasi & Hak Kru` di tabel `menus` dan menyalin izin akses `role-menus` untuk seluruh role keuangan/operasional relevan.
+  - **Frontend**:
+    * Membangun halaman `/finance/crew-settlements` dengan UI Glassmorphic (3 Hero KPI Card, Tab Pending dengan multi-select checkbox, Tab Grouping per Kru, Tab Riwayat Batch).
+    * Modal eksekusi transfer bank dengan dropdown pilihan akun Bank/Kas, tanggal, dan no. mutasi.
+    * Modal detail batch dengan tombol salin teks pesan konfirmasi WhatsApp.
+    * Menambahkan tombol pintas navigasi `Kelola Transfer Bank ➔` di Bagian 6 Keuangan SPJ (`/spjs/:id/finance`).
+- **Penyelarasan Status Pembayaran AR Tiket Agen Lintas Modul**:
+  - Memisahkan kondisi status pembayaran pada `section-revenues.tsx`: tiket transfer bank OTA (Traveloka) kini merujuk langsung ke status faktur AR riil (`arInvoice.status`), menampilkan `⏳ Piutang Belum Lunas (AR)` selaras dengan modul Faktur AR (`APPROVED`, Belum Diterima) dan Buku Pembukuan (`Belum Lunas`).
+- **Pelebaran Modal Buku Pembukuan & Kepresisian Label**:
+  - Memperlebar modal menjadi `w-[96vw] max-w-7xl` untuk kenyamanan visual pembacaan 4 kuadran pembukuan.
+  - Memperjelas label piutang menjadi `Belum Lunas` / `Lunas`.
+- **Verifikasi Kualitas Penuh**:
+  - Backend NestJS `yarn build` lulus 100%.
+  - Frontend Vite React `yarn build` lulus 100%.
+
+### 2026-12-01: Penyelesaian Siklus Penuh UAT-FEAT-01 (Skenario 1 - Operasional Normal AKAP PP): Meja Kasir Pool, Tiket Transfer Bank, Rekonsiliasi Dua Kantong, Guard Operasional, dan Jurnal Akuntansi Atomik
+- **Keberhasilan Penuh UAT-FEAT-01 (`SPJ/AKP/2612/0003` - Armada SS-01)**:
+  - Menyelesaikan seluruh 5 tahap pengujian end-to-end dari pembuatan jadwal & SPJ, pencairan UJ kasir, operasional lapangan, hingga rekonsiliasi kasir pool dan audit jurnal GL.
+- **Implementasi Guard Integritas Operasional Meja Kasir Pool**:
+  - Backend (`cashier-settlement.service.ts`): Menambahkan validasi guard ketat yang menolak settlement jika `spj.operationalStatus !== SpjOperationalStatus.COMPLETED` (mencegah penyelesaian keuangan saat bus masih di perjalanan tol).
+  - Frontend (`CashierSettlementModal.tsx`): Menampilkan banner peringatan status operasional dan menonaktifkan tombol submit jika bus belum tiba di garasi.
+  - Menambahkan Modal Pop-Up Konfirmasi Final sebelum penerbitan BKM dengan ringkasan lengkap angka Kantong 1, Kantong 2, dan fisik laci kasir untuk mencegah salah klik.
+- **Implementasi Fitur Reopen SPJ (Kembalikan ke Operasional) dari Meja Kasir Pool**:
+  - Backend: Endpoint `POST /api/v1/spjs/:id/reopen` menerima alasan audit trail dan mengembalikan status dari `COMPLETED` ke `IN_PROGRESS` serta mereset segmen leg dan penugasan kru.
+  - Frontend: Tombol `🔄 Kembalikan ke Operasional (Reopen SPJ)` di Meja Kasir Pool lengkap dengan modal input alasan audit.
+- **Penyelesaian Celah Akses Rekening Bank untuk Dispatcher (`OPS_ADMIN`)**:
+  - Mengubah guard `bank-accounts.controller.ts` dan `cash-accounts.controller.ts` menggunakan `@RequireAnyPermissions('CashBank:read', 'SPJ:read', 'SPJ:update', 'SPJ:create')`.
+  - Frontend `finance/index.tsx`: Memisahkan pemanggilan `findAllBankAccounts` agar selalu dimuat tanpa dibatasi `canDisburseUj`.
+- **UAT Tiket Agen via Transfer Bank (`BANK_TRANSFER`) & Pemisahan UI**:
+  - Transaksi Traveloka (2 pax @ Rp 250.000 = Rp 500.000, komisi Rp 40.000) sukses terbit otomatis ke Faktur Piutang `INV/AR/2612/0002` dan Faktur Utang `BILL/2612/0002` berstatus `APPROVED`.
+  - Terbukti Anti-Netting di Meja Kasir: Tiket transfer bank tidak membebani setoran fisik kru supir (target kas supir tetap Rp 1.350.000, Kantong 2 `MATCHED`, Kantong 1 `BALANCED`).
+  - UI Bagian 3 disempurnakan: Kolom diubah menjadi `Pendapatan Bruto` dengan pemisahan tegas badge `💵 Kas Fisik di Kru (Kantong 2)` vs `🏦 Transfer Bank (Bukan Fisik Kru)`.
+- **Hasil Akhir Rekonsiliasi Meja Kasir Pool & Audit Buku Besar GL**:
+  - Terbit dokumen Settlement `SETTLE/2612/0004` dan Bukti Kas Masuk `BKM/2612/0004` sebesar **Rp 2.250.000**.
+  - Jurnal GL Atomik Rekonsiliasi `JV/2612/0015` terposting di Buku Besar:
+    * *(D) 11103 Kas Pool AKAP:* Rp 2.250.000
+    * *(D) 51101 Beban BBM Solar:* Rp 1.600.000
+    * *(D) 52101 Beban Tol Trans Jawa:* Rp 900.000
+    * *(D) 52103 Beban Parkir & TPR:* Rp 100.000
+    * *(K) 13101 Uang Jalan Kru Bus:* Rp 3.500.000 (Kliring lunas modal UJ)
+    * *(K) 41101 Pendapatan Tiket Langsung:* Rp 1.000.000
+    * *(K) 43101 Pendapatan Kargo Motor:* Rp 350.000
+    * Total Debit = Total Kredit = **Rp 4.850.000 (Seimbang 100%)**.
+  - Laporan Profitabilitas Perjalanan (`/reports/trip-profitability/80f35cae-2d63-4c4d-83e5-b3ed6625d84f`) mengintegrasikan kelima jurnal siklus trip (`JV/2612/0011` s/d `0015`) dengan Omzet Bruto Rp 1.850.000 dan Total Biaya Langsung Rp 3.280.000.
+- **Verifikasi Kualitas Penuh**:
+  - Seluruh unit test `cashier-settlement.service.spec.ts` (9/9) dan `spj.service.spec.ts` (13/13) lulus 100%.
+  - Build frontend Vite React dan backend NestJS lulus tanpa error.
+  - Dokumen UAT `.gemini/uat/uat-feat-01-spj-operasional-akap-pp.md` resmi ditandatangani **`PASSED`**.
+
 ### 2026-11-25: Penyelarasan Hak Kompensasi Kru (Fitur 6): Koreksi Mapping Akun Beban GL, Fitur Hapus Draf PENDING, dan Penyelarasan Wewenang Operasional
 - **Koreksi Pemetaan Akun Beban GL pada Pencairan di Muka (*Early Payout* — Skenario 2)**:
   - Mengoreksi mapping `targetAccCode` di `CrewMealPaymentsService.disburseEarly` agar memetakan kategori kompensasi secara presisi:

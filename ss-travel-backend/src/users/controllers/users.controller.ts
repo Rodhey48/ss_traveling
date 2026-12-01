@@ -1,4 +1,7 @@
-import { RequirePermissions } from '@guards/permissions/permissions.decorator';
+import {
+  RequirePermissions,
+  RequireAnyPermissions,
+} from '@guards/permissions/permissions.decorator';
 import { PermissionsGuard } from '@guards/permissions/permissions.guard';
 import { RequestInterface, ResponseInterface } from '@interfaces';
 import {
@@ -36,7 +39,14 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  @Roles('SUPER_ADMIN', 'SUPERADMIN', 'ADMIN')
+  @RequireAnyPermissions(
+    'User:read',
+    'TripSchedules:read',
+    'TripSchedules:create',
+    'SPJ:read',
+    'SPJ:create',
+    'CashBank:read',
+  )
   @ApiOperation({ summary: 'Get all users with pagination and search' })
   async findAll(
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,

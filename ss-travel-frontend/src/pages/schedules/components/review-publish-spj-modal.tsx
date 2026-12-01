@@ -195,12 +195,19 @@ export default function ReviewPublishSpjModal({
 
   const loadMasterData = async () => {
     try {
-      const [usersRes, ratesRes] = await Promise.all([
+      const [usersRes, ratesRes] = await Promise.allSettled([
         UserService.findAll({ limit: 100 }),
         CrewRateService.findAll(),
       ]);
-      setAvailableUsers(usersRes.data?.data || []);
-      setCrewRules(ratesRes.data || []);
+      if (usersRes.status === 'fulfilled') {
+        setAvailableUsers(usersRes.value.data?.data || []);
+      }
+      if (ratesRes.status === 'fulfilled') {
+        setCrewRules(ratesRes.value.data || []);
+      }
+      if (usersRes.status === 'rejected' && ratesRes.status === 'rejected') {
+        toast.error('Gagal memuat master kru dan tarif.');
+      }
     } catch {
       toast.error('Gagal memuat master kru dan tarif.');
     }

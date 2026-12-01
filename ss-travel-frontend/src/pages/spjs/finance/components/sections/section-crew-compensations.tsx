@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -9,7 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { CrewMealPayment } from '@/types';
-import { CreditCard, Hotel, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { CreditCard, Hotel, Lock, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { formatRupiah } from '../../utils';
 
 interface SectionCrewCompensationsProps {
@@ -22,6 +23,8 @@ interface SectionCrewCompensationsProps {
   isTripCompleted: boolean;
   canDisburseUj: boolean;
   canUpdateSpj?: boolean;
+  vehicleCapacity?: number;
+  maxOccupancyPax?: number;
   onOpenPerpal: () => void;
   onOpenFullSeat: () => void;
   onSyncCrewPayments: () => void;
@@ -39,13 +42,20 @@ export default function SectionCrewCompensations({
   isTripCompleted,
   canDisburseUj,
   canUpdateSpj = false,
+  vehicleCapacity = 24,
+  maxOccupancyPax = 0,
   onOpenPerpal,
   onOpenFullSeat,
   onSyncCrewPayments,
   onOpenEarlyPayout,
   onDeleteCrewPayment,
 }: SectionCrewCompensationsProps) {
+  const navigate = useNavigate();
   const canManageComp = canDisburseUj || canUpdateSpj;
+  const isFullSeatEligible =
+    !isWisata &&
+    vehicleCapacity > 0 &&
+    maxOccupancyPax >= vehicleCapacity;
 
   return (
     <div className="space-y-4 pt-6">
@@ -86,6 +96,16 @@ export default function SectionCrewCompensations({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => navigate('/finance/crew-settlements')}
+            className="h-8 text-xs font-semibold gap-1.5 border-purple-300 text-purple-700 bg-purple-50/50 hover:bg-purple-100 dark:border-purple-800 dark:text-purple-300 dark:bg-purple-950/30"
+            title="Buka menu Pembayaran Kompensasi Kru untuk transfer bank"
+          >
+            <CreditCard className="w-3.5 h-3.5 text-purple-600" />
+            <span>Kelola Transfer Bank ➔</span>
+          </Button>
           {canManageComp && (
             <>
               <Button
@@ -106,21 +126,34 @@ export default function SectionCrewCompensations({
               </Button>
               <Button
                 size="sm"
-                disabled={isWisata || (!isTripInProgress && !isTripCompleted)}
+                disabled={isWisata || (!isTripInProgress && !isTripCompleted) || !isFullSeatEligible}
                 onClick={onOpenFullSeat}
-                className={`h-8 text-xs font-semibold gap-1.5 ${isWisata || (!isTripInProgress && !isTripCompleted)
-                    ? 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed hover:bg-muted'
+                className={`h-8 text-xs font-semibold gap-1.5 transition-all ${
+                  isWisata || (!isTripInProgress && !isTripCompleted) || !isFullSeatEligible
+                    ? 'border border-slate-200 dark:border-zinc-800 bg-slate-100/80 text-slate-400 dark:bg-zinc-800/60 dark:text-zinc-500 opacity-60 cursor-not-allowed hover:bg-slate-100/80 dark:hover:bg-zinc-800/60 shadow-none'
                     : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                  }`}
+                }`}
                 title={
                   isWisata
                     ? 'Khusus Layanan AKAP (Bonus Full Seat tidak berlaku untuk charter wisata)'
                     : !isTripInProgress && !isTripCompleted
                       ? 'Klaim bonus full seat dilakukan saat armada bus sedang beroperasi (IN_PROGRESS) atau setelah tiba'
-                      : 'Klaim bonus full seat kru (okupansi 100%)'
+                      : !isFullSeatEligible
+                        ? `Terkunci: Bonus Full Seat membutuhkan okupansi 100% (${vehicleCapacity} kursi). Manifes tertinggi saat ini baru ${maxOccupancyPax} pax.`
+                        : 'Klaim bonus full seat kru (okupansi 100% terpenuhi)'
                 }
               >
-                <Sparkles className="w-3.5 h-3.5" /> + Klaim Bonus Full Seat
+                {!isFullSeatEligible ? (
+                  <>
+                    <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
+                    <span>Bonus Full Seat ({maxOccupancyPax}/{vehicleCapacity})</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>+ Klaim Bonus Full Seat</span>
+                  </>
+                )}
               </Button>
               <Button
                 size="sm"

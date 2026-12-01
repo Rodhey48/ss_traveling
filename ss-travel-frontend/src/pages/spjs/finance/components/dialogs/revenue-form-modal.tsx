@@ -29,6 +29,7 @@ interface RevenueFormModalProps {
   spjId?: string;
   isWisata?: boolean;
   crewAssignments?: any[];
+  legs?: any[];
   onSuccess: () => void;
 }
 
@@ -38,11 +39,15 @@ export default function RevenueFormModal({
   spjId,
   isWisata = false,
   crewAssignments = [],
+  legs = [],
   onSuccess,
 }: RevenueFormModalProps) {
   const [revType, setRevType] = useState<SpjRevenueDeclarationType>(
     isWisata ? 'CHARTER_CASH' : 'CARGO_MOTORCYCLE',
   );
+  const [revLegId, setRevLegId] = useState('');
+  const [revTicketCount, setRevTicketCount] = useState<number>(1);
+  const [revTicketPrice, setRevTicketPrice] = useState('250.000');
   const [revAmount, setRevAmount] = useState('');
   const [revRef, setRevRef] = useState('');
   const [revCargoCommissionPct, setRevCargoCommissionPct] = useState('20.00');
@@ -59,6 +64,9 @@ export default function RevenueFormModal({
   useEffect(() => {
     if (open) {
       setRevType(isWisata ? 'CHARTER_CASH' : 'CARGO_MOTORCYCLE');
+      if (legs && legs.length > 0) {
+        setRevLegId(legs[0].id);
+      }
       if (crewAssignments && crewAssignments.length > 0) {
         const defaultDriver = crewAssignments.find((c) => c.role === 'DRIVER') || crewAssignments[0];
         if (defaultDriver) {
@@ -66,7 +74,7 @@ export default function RevenueFormModal({
         }
       }
     }
-  }, [open, isWisata, crewAssignments]);
+  }, [open, isWisata, crewAssignments, legs]);
 
   const resetForm = () => {
     setRevAmount('');
@@ -79,12 +87,26 @@ export default function RevenueFormModal({
     setRevNotes('');
     setRevCargoCommissionPct('20.00');
     setRevCargoCommissionAmount('70000');
+    setRevTicketCount(1);
+    setRevTicketPrice('250.000');
     setRevType(isWisata ? 'CHARTER_CASH' : 'CARGO_MOTORCYCLE');
+    if (legs && legs.length > 0) {
+      setRevLegId(legs[0].id);
+    }
     if (crewAssignments && crewAssignments.length > 0) {
       const defaultDriver = crewAssignments.find((c) => c.role === 'DRIVER') || crewAssignments[0];
       if (defaultDriver) {
         setRevRecipientCrewAssignmentId(defaultDriver.id);
       }
+    }
+  };
+
+  const handleTypeChange = (type: SpjRevenueDeclarationType) => {
+    setRevType(type);
+    if (type === 'TICKET_CASH') {
+      const cnt = revTicketCount || 1;
+      const prc = Number(cleanDots(revTicketPrice)) || 250000;
+      setRevAmount(formatNumberWithDots(String(cnt * prc)));
     }
   };
 
@@ -94,6 +116,8 @@ export default function RevenueFormModal({
     setSubmitting(true);
     try {
       const isCargo = revType === 'CARGO_MOTORCYCLE' || revType === 'CARGO_BOX';
+      const isTicketCash = revType === 'TICKET_CASH';
+
       await SpjFinanceService.createRevenue(spjId, {
         declarationType: revType,
         amount: cleanDots(revAmount),
@@ -106,6 +130,9 @@ export default function RevenueFormModal({
         cargoReceiverName: isCargo ? revReceiverName : undefined,
         cargoReceiverPhone: isCargo ? revReceiverPhone : undefined,
         cargoItemDescription: isCargo ? revItemDesc : undefined,
+        spjLegId: isTicketCash ? (revLegId || legs?.[0]?.id) : undefined,
+        ticketCount: isTicketCash ? Number(revTicketCount) || 1 : undefined,
+        ticketPrice: isTicketCash ? cleanDots(revTicketPrice) : undefined,
         notes: revNotes,
       });
       toast.success('Deklarasi penerimaan kas kru berhasil dicatat!');
@@ -137,7 +164,7 @@ export default function RevenueFormModal({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-foreground">Jenis Penerimaan</Label>
-              <Select value={revType} onValueChange={(val: any) => setRevType(val)}>
+              <Select value={revType} onValueChange={(val: any) => handleTypeChange(val)}>
                 <SelectTrigger className="h-9 text-xs">
                   <SelectValue />
                 </SelectTrigger>
@@ -169,8 +196,69 @@ export default function RevenueFormModal({
             </div>
           </div>
 
+          {/* Khusus Tiket Tunai Langsung: Pilihan Leg & Input Pax Manifes */}
+          {revType === 'TICKET_CASH' && (
+            <div className="space-y-3 p-3 bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-900/40 rounded-xl">
+              {legs && legs.length > 0 && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-foreground">Leg Perjalanan (Arah) *</Label>
+                  <Select value={revLegId || legs[0]?.id} onValueChange={setRevLegId}>
+                    <SelectTrigger className="h-9 text-xs bg-background">
+                      <SelectValue placeholder="Pilih Leg Perjalanan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {legs.map((leg) => (
+                        <SelectItem key={leg.id} value={leg.id}>
+                          Leg {leg.sequenceNo}: {leg.origin} ➔ {leg.destination} ({leg.direction})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-foreground">Jumlah Penumpang (Pax) *</Label>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="100"
+                    value={revTicketCount}
+                    onChange={(e) => {
+                      const cnt = Math.max(1, parseInt(e.target.value, 10) || 1);
+                      setRevTicketCount(cnt);
+                      const prc = Number(cleanDots(revTicketPrice)) || 0;
+                      setRevAmount(formatNumberWithDots(String(cnt * prc)));
+                    }}
+                    className="h-9 text-xs font-semibold bg-background"
+                    required
+                  />
+                  <p className="text-[10px] text-muted-foreground">Otomatis masuk ke manifes bus</p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-foreground">Tarif per Orang (Rp) *</Label>
+                  <Input
+                    type="text"
+                    value={revTicketPrice}
+                    onChange={(e) => {
+                      const cleanPrc = cleanDots(e.target.value);
+                      setRevTicketPrice(formatNumberWithDots(cleanPrc));
+                      const prc = Number(cleanPrc) || 0;
+                      setRevAmount(formatNumberWithDots(String(revTicketCount * prc)));
+                    }}
+                    className="h-9 text-xs font-semibold bg-background"
+                    placeholder="250.000"
+                    required
+                  />
+                  <p className="text-[10px] text-muted-foreground">Harga tiket per penumpang</p>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-foreground">Nominal Bruto Kas Diterima</Label>
+            <Label className="text-xs font-medium text-foreground">Nominal Bruto Kas Diterima (Rp) *</Label>
             <div className="relative">
               <span className="absolute left-3 top-2.5 text-xs font-semibold text-muted-foreground select-none">Rp</span>
               <Input
@@ -190,6 +278,7 @@ export default function RevenueFormModal({
               />
             </div>
           </div>
+
 
           {(revType === 'CARGO_MOTORCYCLE' || revType === 'CARGO_BOX') && (
             <div className="p-3.5 bg-slate-50 dark:bg-zinc-900/40 border border-slate-200/80 dark:border-white/10 rounded-xl space-y-3">

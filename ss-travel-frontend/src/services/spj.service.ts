@@ -39,6 +39,11 @@ export const SpjService = {
     return response.data.data;
   },
 
+  reopenSpj: async (id: string, reason: string): Promise<Spj> => {
+    const response = await api.post(`api/v1/spjs/${id}/reopen`, { reason });
+    return response.data.data;
+  },
+
   cancelSpj: async (id: string, reason?: string): Promise<Spj> => {
     const response = await api.post(`api/v1/spjs/${id}/cancel`, { reason });
     return response.data.data;

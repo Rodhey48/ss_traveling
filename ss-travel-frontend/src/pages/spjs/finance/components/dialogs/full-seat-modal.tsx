@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { SpjFinanceService } from '@/services/spj-finance.service';
 import type { Spj } from '@/types';
-import { Check, CheckCircle2, Sparkles } from 'lucide-react';
+import { Check, CheckCircle2, Lock, Sparkles } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { cleanDots, formatNumberWithDots, formatRupiah } from '../../utils';
@@ -32,7 +32,7 @@ export default function FullSeatModal({
   open,
   onOpenChange,
   spjId,
-  vehicleCapacity = 28,
+  vehicleCapacity = 24,
   crewAssignments,
   totalTicketsSold,
   totalManifestPax,
@@ -42,6 +42,9 @@ export default function FullSeatModal({
   const [fullSeatSelectedCrew, setFullSeatSelectedCrew] = useState<string[]>([]);
   const [fullSeatNotes, setFullSeatNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const currentOccupancy = Math.max(totalTicketsSold, totalManifestPax);
+  const isEligible = vehicleCapacity > 0 && currentOccupancy >= vehicleCapacity;
 
   useEffect(() => {
     if (open && crewAssignments && crewAssignments.length > 0) {
@@ -60,6 +63,12 @@ export default function FullSeatModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!spjId) return;
+
+    if (!isEligible) {
+      toast.error(`Klaim bonus full seat ditolak: Okupansi (${currentOccupancy} pax) belum memenuhi kapasitas penuh 100% (${vehicleCapacity} kursi).`);
+      return;
+    }
+
     if (fullSeatSelectedCrew.length === 0) {
       toast.error('Pilih minimal satu personil kru yang menerima bonus full seat.');
       return;
@@ -112,18 +121,28 @@ export default function FullSeatModal({
               </span>
             </div>
             <div className="pt-1 flex items-center gap-1.5">
-              {totalTicketsSold >= vehicleCapacity ? (
+              {isEligible ? (
                 <Badge variant="default" className="text-[11px] bg-emerald-600 font-semibold gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   Target Okupansi 100% Terpenuhi Sempurna!
                 </Badge>
               ) : (
-                <Badge variant="outline" className="text-[11px] border-amber-400 text-amber-700 dark:text-amber-300 bg-amber-50/50">
-                  Okupansi: {totalTicketsSold} / {vehicleCapacity} Kursi (Klaim Kebijakan Manajemen)
+                <Badge variant="outline" className="text-[11px] border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 bg-rose-50/80 dark:bg-rose-950/40 font-bold gap-1">
+                  <Lock className="w-3 h-3" />
+                  Terkunci: Okupansi {currentOccupancy} / {vehicleCapacity} Kursi (Belum 100%)
                 </Badge>
               )}
             </div>
           </div>
+
+          {!isEligible && (
+            <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl flex items-start gap-2.5 text-xs text-rose-900 dark:text-rose-200">
+              <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <p>
+                <strong>Klaim Bonus Full Seat Terkunci:</strong> Berdasarkan kebijakan operasional (Blueprint Bab 2), bonus full seat hanya dapat diklaim jika seluruh kursi penumpang ({vehicleCapacity} seat) terisi penuh 100%. Manifes/penjualan tiket saat ini baru mencapai <strong>{currentOccupancy} pax</strong>.
+              </p>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-foreground">
@@ -218,10 +237,24 @@ export default function FullSeatModal({
             <Button
               type="submit"
               size="sm"
-              disabled={submitting}
-              className="font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs"
+              disabled={!isEligible || submitting}
+              className={`font-semibold shadow-2xs gap-1.5 ${
+                !isEligible
+                  ? 'border border-slate-200 dark:border-zinc-800 bg-slate-100 text-slate-400 dark:bg-zinc-800 dark:text-zinc-500 cursor-not-allowed opacity-60'
+                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+              }`}
             >
-              {submitting ? 'Menyimpan...' : 'Konfirmasi Bonus Full Seat'}
+              {!isEligible ? (
+                <>
+                  <Lock className="w-3.5 h-3.5" /> Bonus Terkunci (Belum 100%)
+                </>
+              ) : submitting ? (
+                'Menyimpan...'
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5" /> Konfirmasi Bonus Full Seat
+                </>
+              )}
             </Button>
           </div>
         </form>
