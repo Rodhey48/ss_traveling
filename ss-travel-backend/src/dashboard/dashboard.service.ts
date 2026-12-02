@@ -237,7 +237,7 @@ export class DashboardService {
           const q = await this.dataSource.query(
             `SELECT COALESCE(SUM(CAST(jl.debit AS numeric)) - SUM(CAST(jl.credit AS numeric)), 0) as balance 
              FROM journal_lines jl INNER JOIN journal_entries j ON j.id = jl.journal_entry_id 
-             WHERE j.status = 'POSTED' AND jl.account_id = $1`,
+             WHERE j.status IN ('POSTED', 'REVERSED') AND jl.account_id = $1`,
             [c.accountId],
           );
           bal = Number(q[0]?.balance || 0).toFixed(2);
@@ -258,7 +258,7 @@ export class DashboardService {
           const q = await this.dataSource.query(
             `SELECT COALESCE(SUM(CAST(jl.debit AS numeric)) - SUM(CAST(jl.credit AS numeric)), 0) as balance 
              FROM journal_lines jl INNER JOIN journal_entries j ON j.id = jl.journal_entry_id 
-             WHERE j.status = 'POSTED' AND jl.account_id = $1`,
+             WHERE j.status IN ('POSTED', 'REVERSED') AND jl.account_id = $1`,
             [b.accountId],
           );
           bal = Number(q[0]?.balance || 0).toFixed(2);

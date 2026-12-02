@@ -214,10 +214,10 @@ export class PeriodClosingService {
       `
       SELECT 
         a.id, a.code, a.name,
-        COALESCE(SUM(CAST(jl.debit AS numeric)) - SUM(CAST(jl.credit AS numeric)), 0) AS "balance"
+        COALESCE(SUM(CASE WHEN j.id IS NOT NULL AND j.status IN ('POSTED', 'REVERSED') AND j.journal_date <= $1 THEN CAST(jl.debit AS numeric) - CAST(jl.credit AS numeric) ELSE 0 END), 0) AS "balance"
       FROM accounts a
       LEFT JOIN journal_lines jl ON jl.account_id = a.id
-      LEFT JOIN journal_entries j ON j.id = jl.journal_entry_id AND j.status = 'POSTED' AND j.journal_date <= $1
+      LEFT JOIN journal_entries j ON j.id = jl.journal_entry_id
       WHERE a.code = '11999'
       GROUP BY a.id, a.code, a.name
     `,
@@ -265,10 +265,10 @@ export class PeriodClosingService {
       `
       SELECT 
         a.code, a.name,
-        COALESCE(SUM(CAST(jl.debit AS numeric)) - SUM(CAST(jl.credit AS numeric)), 0) AS "balance"
+        COALESCE(SUM(CASE WHEN j.id IS NOT NULL AND j.status IN ('POSTED', 'REVERSED') AND j.journal_date <= $1 THEN CAST(jl.debit AS numeric) - CAST(jl.credit AS numeric) ELSE 0 END), 0) AS "balance"
       FROM accounts a
       LEFT JOIN journal_lines jl ON jl.account_id = a.id
-      LEFT JOIN journal_entries j ON j.id = jl.journal_entry_id AND j.status = 'POSTED' AND j.journal_date <= $1
+      LEFT JOIN journal_entries j ON j.id = jl.journal_entry_id
       WHERE a.code IN ('11101', '11102', '11103', '11104', '11105')
       GROUP BY a.code, a.name
       ORDER BY a.code ASC

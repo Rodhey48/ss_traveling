@@ -4,7 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, DataSource } from 'typeorm';
 import {
   SpjEntity,
   SpjLegEntity,
@@ -13,6 +13,7 @@ import {
   BankAccountEntity,
   RestaurantEntity,
   JournalSourceType,
+  AccountingEventEntity,
 } from '../../@models';
 import {
   SpjMealRecordEntity,
@@ -57,6 +58,7 @@ export class RestaurantSettlementsService {
 
     private readonly accountingPostingService: AccountingPostingService,
     private readonly journalReversalService: JournalReversalService,
+    private readonly dataSource: DataSource,
   ) {}
 
   /**
@@ -217,7 +219,7 @@ export class RestaurantSettlementsService {
   async getSpjMealRecords(spjId: string): Promise<SpjMealRecordEntity[]> {
     return this.mealRecordRepo.find({
       where: { spjId },
-      relations: ['restaurant', 'spjLeg', 'settlementBatch'],
+      relations: ['restaurant', 'spjLeg', 'settlementBatch', 'settlementBatch.journal'],
       order: { createdAt: 'ASC' },
     });
   }
@@ -310,13 +312,20 @@ export class RestaurantSettlementsService {
     const records = await this.mealRecordRepo.find({
       where: {
         id: In(dto.spjMealRecordIds),
-        status: SpjMealRecordStatus.UNPAID,
       },
       relations: ['spj', 'spjLeg', 'restaurant'],
     });
 
     if (records.length === 0) {
       throw new BadRequestException('Tidak ada data kupon makan valid yang siap dibayar.');
+    }
+
+    // Jika seluruh record ternyata sudah PAID dan sudah terikat settlementBatchId, kembalikan batch yang sudah ada (Idempotent response)
+    const allPaid = records.every(
+      (r) => r.status === SpjMealRecordStatus.PAID && r.settlementBatchId,
+    );
+    if (allPaid && records[0].settlementBatchId) {
+      return this.getBatchDetail(records[0].settlementBatchId);
     }
 
     const restaurant = await this.restaurantRepo.findOne({
@@ -369,72 +378,112 @@ export class RestaurantSettlementsService {
     const uniqueSpjIds = new Set(records.map((r) => r.spjId));
     const totalSpjs = uniqueSpjIds.size;
 
-    const dateStr = dto.paymentDate.replace(/-/g, '').slice(0, 6);
-    const countToday = await this.batchRepo.count();
-    const batchNo = `BATCH-RM-${dateStr}-${String(countToday + 1).padStart(4, '0')}`;
+    const savedBatchId = await this.dataSource.transaction(async (manager) => {
+      const dateStr = dto.paymentDate.replace(/-/g, '').slice(0, 6);
+      const countToday = await manager.count(RestaurantSettlementBatchEntity);
+      const batchNo = `BATCH-RM-${dateStr}-${String(countToday + 1).padStart(4, '0')}`;
+      const idempotencyKey = `BATCH-RM-PAY-${batchNo}`;
 
-    // Jurnal Pelunasan Utang Restoran Gelondongan via Bank
-    const jv = await this.accountingPostingService.postJournal(
-      {
-        journalDate: dto.paymentDate,
-        sourceType: JournalSourceType.BANK_TRANSACTION,
-        description: `Pembayaran Gelondongan Kupon Makan (${batchNo}) - ${restaurant.name} (${totalSpjs} SPJ / ${totalCoupons} Kupon)`,
-        lines: [
-          {
-            accountId: payableAcc.id,
-            debit: totalAmount,
-            credit: 0,
-            description: `Pelunasan Utang Restoran ${restaurant.name} (${batchNo})`,
-          },
-          {
-            accountId: targetCreditAccountId,
-            debit: 0,
-            credit: totalAmount,
-            description: `Pengeluaran ${paymentSourceLabel} untuk Kupon Makan Restoran`,
-          },
-        ],
-        idempotencyKey: `BATCH-RM-PAY-${batchNo}`,
-      },
-      userId,
-    );
+      // 1. Cek apakah batch sudah tersimpan sebelumnya
+      const existingBatch = await manager.findOne(RestaurantSettlementBatchEntity, {
+        where: { batchNo },
+      });
+      if (existingBatch) {
+        return existingBatch.id;
+      }
 
-    const batch = this.batchRepo.create({
-      companyId: records[0].companyId,
-      batchNo,
-      restaurantId: restaurant.id,
-      restaurantName: restaurant.name,
-      totalSpjs,
-      totalCoupons,
-      totalAmount,
-      paymentDate: dto.paymentDate,
-      bankAccountId: dto.bankAccountId,
-      referenceNumber: dto.referenceNumber,
-      receiptUrl: dto.receiptUrl,
-      journalId: jv.id,
-      status: 'COMPLETED',
-      notes: dto.notes,
-      createdById: userId,
+      // 2. Cek apakah ada accounting event / jurnal yang sudah pernah terposting dengan kunci idempotensi ini
+      const existingEvent = await manager.findOne(AccountingEventEntity, {
+        where: { idempotencyKey },
+      });
+
+      let journalId: string;
+      if (existingEvent && existingEvent.journalEntryId) {
+        // Pulihkan dari jurnal yang sudah ada
+        journalId = existingEvent.journalEntryId;
+      } else {
+        const jv = await this.accountingPostingService.postJournal(
+          {
+            journalDate: dto.paymentDate,
+            sourceType: JournalSourceType.BANK_TRANSACTION,
+            description: `Pembayaran Gelondongan Kupon Makan (${batchNo}) - ${restaurant.name} (${totalSpjs} SPJ / ${totalCoupons} Kupon)`,
+            lines: [
+              {
+                accountId: payableAcc.id,
+                debit: totalAmount,
+                credit: 0,
+                description: `Pelunasan Utang Restoran ${restaurant.name} (${batchNo})`,
+              },
+              {
+                accountId: targetCreditAccountId,
+                debit: 0,
+                credit: totalAmount,
+                description: `Pengeluaran ${paymentSourceLabel} untuk Kupon Makan Restoran`,
+              },
+            ],
+            idempotencyKey,
+          },
+          userId,
+          manager,
+        );
+        journalId = jv.id;
+      }
+
+      const batch = manager.create(RestaurantSettlementBatchEntity, {
+        companyId: records[0].companyId,
+        batchNo,
+        restaurantId: restaurant.id,
+        restaurantName: restaurant.name,
+        totalSpjs,
+        totalCoupons,
+        totalAmount,
+        paymentDate: dto.paymentDate,
+        bankAccountId: dto.bankAccountId,
+        referenceNumber: dto.referenceNumber,
+        receiptUrl: dto.receiptUrl,
+        journalId,
+        status: 'COMPLETED',
+        notes: dto.notes,
+        createdById: userId,
+      });
+
+      const savedBatch = await manager.save(batch);
+
+      for (const r of records) {
+        r.status = SpjMealRecordStatus.PAID;
+        r.settlementBatchId = savedBatch.id;
+        await manager.save(r);
+      }
+
+      return savedBatch.id;
     });
 
-    const savedBatch = await this.batchRepo.save(batch);
-
-    for (const r of records) {
-      r.status = SpjMealRecordStatus.PAID;
-      r.settlementBatchId = savedBatch.id;
-      await this.mealRecordRepo.save(r);
-    }
-
-    return this.getBatchDetail(savedBatch.id);
+    return this.getBatchDetail(savedBatchId);
   }
 
   /**
    * Mengambil riwayat batch pembayaran gelondongan restoran
    */
   async getBatches(): Promise<RestaurantSettlementBatchEntity[]> {
-    return this.batchRepo.find({
-      relations: ['restaurant', 'bankAccount', 'createdBy'],
+    const batches = await this.batchRepo.find({
+      relations: ['journal', 'restaurant', 'bankAccount', 'createdBy'],
       order: { createdAt: 'DESC' },
     });
+
+    for (const b of batches) {
+      if (!b.bankAccount && b.bankAccountId) {
+        const bank = await this.bankAccountRepo.findOne({ where: { id: b.bankAccountId } });
+        if (bank) {
+          b.bankAccount = {
+            id: bank.id,
+            name: `${bank.bankName} - ${bank.accountName}`,
+            code: bank.code,
+          } as any;
+        }
+      }
+    }
+
+    return batches;
   }
 
   /**
@@ -444,6 +493,7 @@ export class RestaurantSettlementsService {
     const batch = await this.batchRepo.findOne({
       where: { id: batchId },
       relations: [
+        'journal',
         'restaurant',
         'bankAccount',
         'createdBy',
@@ -456,6 +506,17 @@ export class RestaurantSettlementsService {
 
     if (!batch) {
       throw new NotFoundException(`Batch ID '${batchId}' tidak ditemukan.`);
+    }
+
+    if (!batch.bankAccount && batch.bankAccountId) {
+      const bank = await this.bankAccountRepo.findOne({ where: { id: batch.bankAccountId } });
+      if (bank) {
+        batch.bankAccount = {
+          id: bank.id,
+          name: `${bank.bankName} - ${bank.accountName}`,
+          code: bank.code,
+        } as any;
+      }
     }
 
     // Format WhatsApp remitan rincian kupon

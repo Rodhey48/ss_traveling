@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -26,6 +27,7 @@ import { MoneyHelper } from '../../@common/helpers/money.helper';
 import { AccountingPostingService } from '../../finance/services/accounting-posting.service';
 import { JournalReversalService } from '../../finance/services/journal-reversal.service';
 import { DocumentSequenceService } from '../../finance/services/document-sequence.service';
+import { CoordinationFeesService } from '../../finance/services/coordination-fees.service';
 import { AccountEntity } from '../../@models/finance/account.entity';
 import { AgentEntity, AgentType, AgentSettlementType } from '../../@models/master-rules/agent.entity';
 import { BankAccountEntity } from '../../@models/finance/bank-account.entity';
@@ -72,6 +74,8 @@ export class SpjRevenueService {
     private readonly documentSequenceService: DocumentSequenceService,
     private readonly accountingPostingService: AccountingPostingService,
     private readonly journalReversalService: JournalReversalService,
+    @Optional()
+    private readonly coordinationFeesService?: CoordinationFeesService,
   ) {}
 
   private async updateLegPassengerCount(legId?: string): Promise<void> {
@@ -464,6 +468,14 @@ export class SpjRevenueService {
       await this.updateLegPassengerCount(savedDeclaration.spjLegId);
     }
 
+    if (this.coordinationFeesService) {
+      try {
+        await this.coordinationFeesService.syncSpjCoordinationFees(savedDeclaration.spjId, userId);
+      } catch (syncErr) {
+        console.error('Error auto-syncing coordination fees on revenue create:', syncErr);
+      }
+    }
+
     return savedDeclaration;
   }
 
@@ -743,9 +755,18 @@ export class SpjRevenueService {
     }
 
     const legId = declaration.spjLegId;
+    const spjId = declaration.spjId;
     await this.revRepo.remove(declaration);
     if (legId) {
       await this.updateLegPassengerCount(legId);
+    }
+
+    if (this.coordinationFeesService) {
+      try {
+        await this.coordinationFeesService.syncSpjCoordinationFees(spjId, userId);
+      } catch (syncErr) {
+        console.error('Error auto-syncing coordination fees on revenue delete:', syncErr);
+      }
     }
     return { success: true };
   }

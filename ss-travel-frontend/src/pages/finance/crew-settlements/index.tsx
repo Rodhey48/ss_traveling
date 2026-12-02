@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Users,
+  User,
   Search,
   Filter,
   CheckCircle2,
@@ -16,6 +17,7 @@ import {
   RotateCcw,
   Info,
   X,
+  BookOpen,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -194,6 +196,35 @@ export default function CrewSettlementsPage() {
   const selectedTotalAmount = selectedPayments.reduce((acc, p) => acc + Number(p.amount || 0), 0);
   const selectedCrewCount = new Set(selectedPayments.map((p) => p.crewId)).size;
 
+  const selectedCrewBreakdown = useMemo(() => {
+    const map = new Map<string, { crewId: string; crewName: string; totalAmount: number; itemCount: number; categories: string[] }>();
+    for (const p of selectedPayments) {
+      const cId = p.crewId;
+      const cName = p.crew?.name || 'Kru';
+      let catLabel = 'Kompensasi';
+      if (p.paymentCategory === 'TRIP_INCENTIVE') catLabel = 'Premi Ritase';
+      else if (p.paymentCategory === 'PERPAL_ALLOWANCE') catLabel = 'Uang Perpal';
+      else if (p.paymentCategory === 'CARGO_COMMISSION') catLabel = 'Komisi Kargo';
+      else if (p.paymentCategory === 'MEAL_ALLOWANCE') catLabel = 'Uang Makan';
+      else if (p.paymentCategory === 'FULL_SEAT_BONUS') catLabel = 'Bonus Full Seat';
+
+      const existing = map.get(cId) || {
+        crewId: cId,
+        crewName: cName,
+        totalAmount: 0,
+        itemCount: 0,
+        categories: [],
+      };
+      existing.totalAmount += Number(p.amount || 0);
+      existing.itemCount += 1;
+      if (!existing.categories.includes(catLabel)) {
+        existing.categories.push(catLabel);
+      }
+      map.set(cId, existing);
+    }
+    return Array.from(map.values()).sort((a, b) => b.totalAmount - a.totalAmount);
+  }, [selectedPayments]);
+
   // Pagination metrics for Tab 1 (Pending)
   const totalPendingCount = pendingItems.length;
   const totalPendingPages = Math.ceil(totalPendingCount / pendingLimit) || 1;
@@ -357,7 +388,7 @@ export default function CrewSettlementsPage() {
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Rekapitulasi snapshot hak kompensasi kru per SPJ (Beban 53101-53104) dan eksekusi pembayaran transfer bank korporat (BCA 11104).
+            Rekapitulasi snapshot hak kompensasi kru per SPJ (Beban 53101-53104) dan eksekusi pembayaran transfer bank korporat (Bank BCA Operasional AKAP 11121).
           </p>
         </div>
 
@@ -463,7 +494,7 @@ export default function CrewSettlementsPage() {
             Tata Kelola Kompensasi &amp; Hak Kru (Payroll Operasional)
           </p>
           <p className="leading-relaxed">
-            Kompensasi kru supir dan kondektur (Premi Ritase `53102`, Uang Perpal `53101`, Komisi Kargo `53104`, dan Bonus Full Seat `53103`) dikelola secara transparan dan <strong>tidak boleh dipotongkan sepihak dari setoran kas penumpang</strong> (Prinsip Anti-Netting). Pencairan dapat dieksekusi via transfer bank korporat secara batch, yang otomatis membukukan pemotongan saldo Bank BCA Operasional (`11104`) di Buku Besar GL serta menerbitkan bukti transfer resmi WhatsApp.
+            Kompensasi kru supir dan kondektur (Premi Ritase `53102`, Uang Perpal `53101`, Komisi Kargo `53104`, dan Bonus Full Seat `53103`) dikelola secara transparan dan <strong>tidak boleh dipotongkan sepihak dari setoran kas penumpang</strong> (Prinsip Anti-Netting). Pencairan dapat dieksekusi via transfer bank korporat secara batch, yang otomatis membukukan pemotongan saldo Bank BCA Operasional (`11121`) di Buku Besar GL serta menerbitkan bukti transfer resmi WhatsApp.
           </p>
         </div>
       </div>
@@ -922,7 +953,14 @@ export default function CrewSettlementsPage() {
                   paginatedBatches.map((b) => (
                     <TableRow key={b.batchNo} className="hover:bg-muted/20">
                       <TableCell className="font-mono font-bold text-xs text-foreground">
-                        {b.batchNo}
+                        <div>{b.batchNo}</div>
+                        {b.journalNo ? (
+                          <div className="flex items-center gap-1 mt-0.5">
+                            <Badge variant="outline" className="text-[10px] font-mono border-blue-300 text-blue-700 dark:text-blue-300 bg-blue-50/60 dark:bg-blue-950/30 px-1 py-0 h-4">
+                              📖 {b.journalNo}
+                            </Badge>
+                          </div>
+                        ) : null}
                       </TableCell>
                       <TableCell className="text-xs font-mono text-muted-foreground">
                         {b.paidAt ? new Date(b.paidAt).toLocaleDateString('id-ID') : '-'}
@@ -1024,7 +1062,7 @@ export default function CrewSettlementsPage() {
       {/* MODAL 1: EKSEKUSI TRANSFER BANK BATCH                     */}
       {/* ========================================================= */}
       <Dialog open={paymentModalOpen} onOpenChange={setPaymentModalOpen}>
-        <DialogContent className="sm:max-w-xl p-6">
+        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto p-6">
           <DialogHeader className="border-b pb-3">
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-purple-600" />
@@ -1052,6 +1090,43 @@ export default function CrewSettlementsPage() {
               </div>
             </div>
 
+            {/* RINCIAN NOMINAL PER PERSONIL KRU */}
+            {selectedCrewBreakdown.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-1">
+                  <span>Rincian Nominal per Kru ({selectedCrewBreakdown.length} Personil)</span>
+                  <span>Nominal Transfer</span>
+                </div>
+                <div className="rounded-xl border border-purple-200/80 dark:border-purple-800/60 overflow-hidden bg-white dark:bg-zinc-950 shadow-2xs max-h-48 overflow-y-auto divide-y divide-purple-100 dark:divide-purple-900/30">
+                  {selectedCrewBreakdown.map((crew) => (
+                    <div
+                      key={crew.crewId}
+                      className="p-2.5 flex items-center justify-between hover:bg-purple-50/40 dark:hover:bg-purple-950/30 transition-colors"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="font-bold text-xs text-foreground flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                          <span>{crew.crewName}</span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+                          <span className="font-semibold text-purple-700 dark:text-purple-300 bg-purple-100/60 dark:bg-purple-900/50 px-1.5 py-0.5 rounded font-mono text-[10px]">
+                            {crew.itemCount} pos
+                          </span>
+                          <span>•</span>
+                          <span className="truncate max-w-[260px]">{crew.categories.join(', ')}</span>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-mono font-bold text-xs text-purple-700 dark:text-purple-300">
+                          {formatRupiah(crew.totalAmount)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* FORM INPUT DANA & BANK */}
             <div className="space-y-3 text-xs">
               <div>
@@ -1065,7 +1140,7 @@ export default function CrewSettlementsPage() {
                   <SelectContent>
                     {bankAccounts.map((b) => (
                       <SelectItem key={b.id} value={b.id}>
-                        🏦 Bank {b.bankName} - {b.accountName} ({b.accountNumberMasked || b.accountNumber})
+                        🏦 Bank {b.bankName} - {b.accountName} ({b.accountNumberMasked || b.accountNumber}) {b.account?.code ? `[COA ${b.account.code}]` : ''}
                       </SelectItem>
                     ))}
                     {cashAccounts.map((c) => (
@@ -1075,6 +1150,21 @@ export default function CrewSettlementsPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                {selectedBankId && (
+                  <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-1.5 bg-purple-50/50 dark:bg-purple-950/30 p-2 rounded-lg border border-purple-200/60 dark:border-purple-800/60">
+                    <Info className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                    <span>
+                      Jurnal GL otomatis mengkredit Rekening Pengirim:{' '}
+                      <strong className="text-foreground">
+                        {bankAccounts.find((b) => b.id === selectedBankId)
+                          ? `${bankAccounts.find((b) => b.id === selectedBankId)?.bankName} (COA ${bankAccounts.find((b) => b.id === selectedBankId)?.account?.code || '11121'})`
+                          : cashAccounts.find((c) => c.id === selectedBankId)
+                          ? `${cashAccounts.find((c) => c.id === selectedBankId)?.name} (Kas)`
+                          : 'Bank/Kas Operasional'}
+                      </strong>
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1199,6 +1289,38 @@ export default function CrewSettlementsPage() {
                     {formatRupiah(selectedBatchDetail.totalAmount)}
                   </span>
                 </div>
+              </div>
+
+              {/* JURNAL PELUNASAN GL */}
+              <div className="p-3 bg-blue-50/40 dark:bg-blue-950/20 border border-blue-200/60 dark:border-blue-900/40 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span className="text-muted-foreground font-medium">Jurnal Pelunasan GL:</span>
+                  {selectedBatchDetail.journalNo ? (
+                    <Badge variant="outline" className="font-mono text-xs font-bold border-blue-400 text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60">
+                      📖 {selectedBatchDetail.journalNo} ({selectedBatchDetail.journalStatus || 'POSTED'})
+                    </Badge>
+                  ) : selectedBatchDetail.journalId ? (
+                    <span className="font-mono text-xs text-foreground font-medium">
+                      ID: {selectedBatchDetail.journalId}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground text-xs">-</span>
+                  )}
+                </div>
+                {selectedBatchDetail.journalNo && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      navigator.clipboard.writeText(selectedBatchDetail.journalNo!);
+                      toast.success(`Nomor jurnal ${selectedBatchDetail.journalNo!} disalin!`);
+                    }}
+                    className="h-6 text-[11px] gap-1 px-2 text-blue-700 dark:text-blue-300 hover:bg-blue-100/60 dark:hover:bg-blue-900/40 w-fit"
+                  >
+                    <Copy className="w-3 h-3" /> Salin No. Jurnal
+                  </Button>
+                )}
               </div>
 
               {/* RINCIAN PER PERSONIL & TEMPLATE WHATSAPP */}

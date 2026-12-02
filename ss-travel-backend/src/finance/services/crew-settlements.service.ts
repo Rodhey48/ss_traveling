@@ -4,13 +4,15 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, DataSource } from 'typeorm';
 import {
   AccountEntity,
   CashAccountEntity,
   BankAccountEntity,
   JournalSourceType,
+  AccountingEventEntity,
 } from '../../@models';
+import { JournalEntryEntity } from '../../@models/finance/journal-entry.entity';
 import { CrewMealPaymentEntity } from '../../@models/trips/crew-meal-payment.entity';
 import {
   CrewMealPaymentCategory,
@@ -58,7 +60,14 @@ export class CrewSettlementsService {
     @InjectRepository(BankAccountEntity)
     private readonly bankAccountRepo: Repository<BankAccountEntity>,
 
+    @InjectRepository(JournalEntryEntity)
+    private readonly journalRepo: Repository<JournalEntryEntity>,
+
+    @InjectRepository(AccountingEventEntity)
+    private readonly eventRepo: Repository<AccountingEventEntity>,
+
     private readonly accountingPostingService: AccountingPostingService,
+    private readonly dataSource: DataSource,
   ) {}
 
   /**
@@ -173,6 +182,7 @@ export class CrewSettlementsService {
     // Tentukan akun kredit (Bank atau Kas)
     let targetCreditAccountId: string | undefined;
     let paymentSourceLabel = 'Bank/Kas';
+    let isBank = false;
 
     const bankAccount = await this.bankAccountRepo.findOne({
       where: { id: dto.bankAccountId },
@@ -182,6 +192,7 @@ export class CrewSettlementsService {
     if (bankAccount && bankAccount.accountId) {
       targetCreditAccountId = bankAccount.accountId;
       paymentSourceLabel = `Bank ${bankAccount.bankName} (${bankAccount.accountNumberMasked || bankAccount.accountNumber})`;
+      isBank = true;
     } else {
       const cashAccount = await this.cashAccountRepo.findOne({
         where: { id: dto.bankAccountId },
@@ -215,6 +226,7 @@ export class CrewSettlementsService {
       .getRawOne();
     const count = parseInt(countRaw?.cnt || '0', 10);
     const batchNo = `BATCH-KRU-${dateStr}-${String(count + 1).padStart(4, '0')}`;
+    const idempotencyKey = `CREW-BATCH-${batchNo}`;
 
     let totalAmount = '0.00';
     const journalLines: any[] = [];
@@ -285,72 +297,96 @@ export class CrewSettlementsService {
       description: `Pembayaran Kompensasi Hak Kru (${batchNo}) via ${paymentSourceLabel}${dto.referenceNumber ? ` [Ref: ${dto.referenceNumber}]` : ''}`,
     });
 
-    // 1. Post Jurnal Bank Atomik
     const totalCrewCount = crewBreakdownMap.size;
-    const jv = await this.accountingPostingService.postJournal(
-      {
-        journalDate: dto.paymentDate,
-        sourceType: JournalSourceType.BANK_TRANSACTION,
-        sourceId: batchNo,
-        description: `Pembayaran Transfer Bank Kompensasi Kru (${batchNo}) - ${totalCrewCount} Personil [${payments.length} Item]`,
-        lines: journalLines,
-        idempotencyKey: `CREW-BATCH-${batchNo}`,
-      },
-      userId,
-    );
 
-    // 2. Update status masing-masing record menjadi PAID
-    for (const pay of payments) {
-      pay.status = CrewMealPaymentStatus.PAID;
-      pay.paidAt = new Date(dto.paymentDate);
-      pay.paidBy = userId;
-      pay.paymentMethod = SpjPaymentMethod.BANK_TRANSFER;
-      pay.bankAccountId = dto.bankAccountId;
-      pay.receiptRef = batchNo;
-      if (dto.notes) {
-        pay.notes = pay.notes ? `${pay.notes} | ${dto.notes}` : dto.notes;
+    return this.dataSource.transaction(async (manager) => {
+      // 1. Cek apakah ada accounting event / jurnal yang sudah pernah terposting dengan kunci idempotensi ini
+      const existingEvent = await manager.findOne(AccountingEventEntity, {
+        where: { idempotencyKey },
+      });
+
+      let journalId: string;
+      let journalNo: string;
+
+      if (existingEvent && existingEvent.journalEntryId) {
+        journalId = existingEvent.journalEntryId;
+        const jv = await manager.findOne(JournalEntryEntity, { where: { id: journalId } });
+        journalNo = jv?.journalNo || '';
+      } else {
+        const jv = await this.accountingPostingService.postJournal(
+          {
+            journalDate: dto.paymentDate,
+            sourceType: JournalSourceType.BANK_TRANSACTION,
+            description: `Pembayaran Transfer Bank Kompensasi Kru (${batchNo}) - ${totalCrewCount} Personil [${payments.length} Item]`,
+            lines: journalLines,
+            idempotencyKey,
+          },
+          userId,
+          manager,
+        );
+        journalId = jv.id;
+        journalNo = jv.journalNo;
       }
-      await this.paymentRepo.save(pay);
-    }
 
-    // 3. Format Template WhatsApp Konfirmasi Bukti Transfer
-    const whatsappTemplates = Array.from(crewBreakdownMap.values()).map((c) => {
-      const detailLines = c.details
-        .map((d) => `  • ${d.label} (SPJ ${d.spjNo}): Rp ${Number(d.amount).toLocaleString('id-ID')}`)
-        .join('\n');
-      const text = `*BUKTI TRANSFER KOMPENSASI KRU SS TRAVEL*\n` +
-        `-----------------------------------------\n` +
-        `Kepada Yth: *${c.crewName}*\n` +
-        `Ref Batch: *${batchNo}*\n` +
-        `Tanggal: ${dto.paymentDate}\n` +
-        `Sumber Dana: ${paymentSourceLabel}\n` +
-        `${dto.referenceNumber ? `No. Mutasi Bank: ${dto.referenceNumber}\n` : ''}` +
-        `-----------------------------------------\n` +
-        `*Rincian Hak Kompensasi:*\n` +
-        `${detailLines}\n` +
-        `-----------------------------------------\n` +
-        `*TOTAL DITRANSFER: Rp ${Number(c.total).toLocaleString('id-ID')}*\n\n` +
-        `_Dana telah berhasil diproses oleh Divisi Keuangan PT SS Traveling. Terima kasih atas dedikasi dan kerja keras Anda di perjalanan._`;
+      // 2. Update status masing-masing record menjadi PAID
+      for (const pay of payments) {
+        pay.status = CrewMealPaymentStatus.PAID;
+        pay.paidAt = new Date(dto.paymentDate);
+        pay.paidBy = userId;
+        pay.paymentMethod = isBank ? SpjPaymentMethod.BANK_TRANSFER : SpjPaymentMethod.CASH;
+        if (isBank) {
+          pay.bankAccountId = dto.bankAccountId;
+          pay.cashAccountId = undefined;
+        } else {
+          pay.cashAccountId = dto.bankAccountId;
+          pay.bankAccountId = undefined;
+        }
+        pay.receiptRef = batchNo;
+        if (dto.notes) {
+          pay.notes = pay.notes ? `${pay.notes} | ${dto.notes}` : dto.notes;
+        }
+        await manager.save(pay);
+      }
+
+      // 3. Format Template WhatsApp Konfirmasi Bukti Transfer
+      const whatsappTemplates = Array.from(crewBreakdownMap.values()).map((c) => {
+        const detailLines = c.details
+          .map((d) => `  • ${d.label} (SPJ ${d.spjNo}): Rp ${Number(d.amount).toLocaleString('id-ID')}`)
+          .join('\n');
+        const text = `*BUKTI TRANSFER KOMPENSASI KRU SS TRAVEL*\n` +
+          `-----------------------------------------\n` +
+          `Kepada Yth: *${c.crewName}*\n` +
+          `Ref Batch: *${batchNo}*\n` +
+          `Tanggal: ${dto.paymentDate}\n` +
+          `Sumber Dana: ${paymentSourceLabel}\n` +
+          `${dto.referenceNumber ? `No. Mutasi Bank: ${dto.referenceNumber}\n` : ''}` +
+          `-----------------------------------------\n` +
+          `*Rincian Hak Kompensasi:*\n` +
+          `${detailLines}\n` +
+          `-----------------------------------------\n` +
+          `*TOTAL DITRANSFER: Rp ${Number(c.total).toLocaleString('id-ID')}*\n\n` +
+          `_Dana telah berhasil diproses oleh Divisi Keuangan PT SS Traveling. Terima kasih atas dedikasi dan kerja keras Anda di perjalanan._`;
+
+        return {
+          crewName: c.crewName,
+          phone: c.phone,
+          total: c.total,
+          text,
+        };
+      });
 
       return {
-        crewName: c.crewName,
-        phone: c.phone,
-        total: c.total,
-        text,
+        batchNo,
+        totalAmount,
+        totalCrew: totalCrewCount,
+        totalItems: payments.length,
+        paymentDate: dto.paymentDate,
+        journalEntryId: journalId,
+        journalNo,
+        whatsappTemplates,
+        breakdownPerCrew: Array.from(crewBreakdownMap.values()),
       };
     });
-
-    return {
-      batchNo,
-      totalAmount,
-      totalCrew: totalCrewCount,
-      totalItems: payments.length,
-      paymentDate: dto.paymentDate,
-      journalEntryId: jv.id,
-      journalNo: jv.journalNo,
-      whatsappTemplates,
-      breakdownPerCrew: Array.from(crewBreakdownMap.values()),
-    };
   }
 
   /**
@@ -372,15 +408,29 @@ export class CrewSettlementsService {
       .orderBy('MAX(p.paid_at)', 'DESC')
       .getRawMany();
 
-    return rawBatches.map((b) => ({
-      batchNo: b.batchNo,
-      paidAt: b.paidAt,
-      totalItems: parseInt(b.totalItems || '0', 10),
-      totalCrew: parseInt(b.totalCrew || '0', 10),
-      totalAmount: MoneyHelper.toAmount(b.totalAmount || '0'),
-      bankName: b.bankName || 'Bank',
-      accountNumber: b.accountNumber || '-',
-    }));
+    const batchKeys = rawBatches.map((b) => `CREW-BATCH-${b.batchNo}`);
+    const events = batchKeys.length > 0
+      ? await this.eventRepo.find({
+          where: { idempotencyKey: In(batchKeys) },
+          relations: ['journalEntry'],
+        })
+      : [];
+    const eventMap = new Map(events.map((e) => [e.idempotencyKey, e.journalEntry]));
+
+    return rawBatches.map((b) => {
+      const jv = eventMap.get(`CREW-BATCH-${b.batchNo}`);
+      return {
+        batchNo: b.batchNo,
+        paidAt: b.paidAt,
+        totalItems: parseInt(b.totalItems || '0', 10),
+        totalCrew: parseInt(b.totalCrew || '0', 10),
+        totalAmount: MoneyHelper.toAmount(b.totalAmount || '0'),
+        bankName: b.bankName || 'Bank',
+        accountNumber: b.accountNumber || '-',
+        journalNo: jv?.journalNo,
+        journalId: jv?.id,
+      };
+    });
   }
 
   /**
@@ -429,6 +479,11 @@ export class CrewSettlementsService {
     }
 
     const first = payments[0];
+    const event = await this.eventRepo.findOne({
+      where: { idempotencyKey: `CREW-BATCH-${batchNo}` },
+      relations: ['journalEntry'],
+    });
+    const jv = event?.journalEntry;
 
     // WhatsApp Templates
     const whatsappTemplates = Array.from(crewMap.values()).map((c) => {
@@ -468,6 +523,9 @@ export class CrewSettlementsService {
       breakdownPerCrew: Array.from(crewMap.values()),
       items: payments,
       whatsappTemplates,
+      journalNo: jv?.journalNo,
+      journalId: jv?.id,
+      journalStatus: jv?.status,
     };
   }
 }

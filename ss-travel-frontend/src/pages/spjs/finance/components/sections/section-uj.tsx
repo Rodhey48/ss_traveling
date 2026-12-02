@@ -85,6 +85,11 @@ export default function SectionUj({
               <Badge variant="outline" className="font-mono text-[11px] bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800">
                 Terpakai: {formatRupiah(uj?.totalSpent)}
               </Badge>
+              {Number(uj?.totalReturned || 0) > 0 && (
+                <Badge variant="outline" className="font-mono text-[11px] bg-teal-50/70 dark:bg-teal-950/30 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-800 font-semibold">
+                  Pengembalian Fisik: {formatRupiah(uj?.totalReturned)}
+                </Badge>
+              )}
               <Badge variant="outline" className="font-mono text-[11px] bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-800 font-bold">
                 Sisa Saldo: {formatRupiah(uj?.balance)}
               </Badge>

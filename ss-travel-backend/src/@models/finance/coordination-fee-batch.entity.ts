@@ -98,7 +98,7 @@ export class CoordinationFeeBatchEntity extends BaseEntity {
   @Column({ type: 'uuid', name: 'bank_account_id', nullable: true })
   bankAccountId?: string;
 
-  @ManyToOne(() => CashAccountEntity, { onDelete: 'SET NULL', nullable: true })
+  @ManyToOne(() => CashAccountEntity, { createForeignKeyConstraints: false, nullable: true })
   @JoinColumn({ name: 'bank_account_id' })
   bankAccount?: CashAccountEntity;
 

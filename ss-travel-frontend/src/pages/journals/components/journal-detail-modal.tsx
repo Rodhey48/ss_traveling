@@ -31,7 +31,9 @@ import {
   Building2,
   User as UserIcon,
   Layers,
+  Copy,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import type { JournalEntry } from '@/types';
 import { getNonManualReversalInfo } from '../index';
 
@@ -75,24 +77,56 @@ export default function JournalDetailModal({
               </div>
               <div>
                 <DialogTitle className="text-xl font-bold flex items-center gap-2">
-                  <span>{journal.journalNo}</span>
+                  <span className="font-mono text-2xl font-black text-blue-700 dark:text-blue-400 tracking-tight">
+                    {journal.journalNo}
+                  </span>
                   <Badge
                     variant={isReversed ? 'destructive' : 'default'}
                     className={
                       isReversed
                         ? 'bg-rose-100 text-rose-700 hover:bg-rose-200'
-                        : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                        : isReversalEntry
+                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-300'
+                          : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                     }
                   >
-                    {journal.status}
+                    {isReversalEntry ? 'REVERSAL (POSTED)' : journal.status}
                   </Badge>
                   <Badge variant="outline" className="font-mono text-xs">
                     {journal.sourceType}
                   </Badge>
                 </DialogTitle>
-                <p className="text-sm text-slate-500 mt-0.5">
-                  ID: {journal.id}
-                </p>
+                <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted-foreground">
+                  <span className="font-medium">ID Sistem:</span>
+                  <code className="font-mono text-[11px] bg-slate-100 dark:bg-white/10 px-1.5 py-0.5 rounded text-foreground select-all">
+                    {journal.id}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(journal.id);
+                      toast.success('ID Sistem berhasil disalin ke clipboard!');
+                    }}
+                    className="p-1 text-muted-foreground hover:text-foreground transition-colors rounded hover:bg-slate-100 dark:hover:bg-white/10"
+                    title="Salin ID Sistem"
+                  >
+                    <Copy className="h-3 w-3" />
+                  </button>
+
+                  <span className="text-slate-300 dark:text-zinc-700">•</span>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(journal.journalNo);
+                      toast.success(`Nomor Jurnal ${journal.journalNo} berhasil disalin!`);
+                    }}
+                    className="font-mono font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+                    title="Salin Nomor Jurnal"
+                  >
+                    <Copy className="h-3 w-3" /> Salin No Jurnal
+                  </button>
+                </div>
               </div>
             </div>
 

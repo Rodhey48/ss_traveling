@@ -179,9 +179,16 @@ export default function SectionMealServices({
                     <TableCell className="text-center">
                       {mealRec ? (
                         mealRec.status === 'PAID' ? (
-                          <Badge variant="default" className="text-[10px] bg-emerald-600 font-semibold gap-1">
-                            <CheckCircle2 className="w-3 h-3" /> Lunas pada Batch #{mealRec.settlementBatch?.batchNo || 'BATCH'}
-                          </Badge>
+                          <div className="flex flex-col items-center gap-1">
+                            <Badge variant="default" className="text-[10px] bg-emerald-600 font-semibold gap-1">
+                              <CheckCircle2 className="w-3 h-3" /> Lunas: #{mealRec.settlementBatch?.batchNo || 'BATCH'}
+                            </Badge>
+                            {(mealRec.settlementBatch as any)?.journal?.journalNo ? (
+                              <span className="font-mono text-[10px] text-muted-foreground flex items-center gap-1">
+                                GL: <span className="font-bold text-foreground">{(mealRec.settlementBatch as any).journal.journalNo}</span>
+                              </span>
+                            ) : null}
+                          </div>
                         ) : (
                           <Badge variant="outline" className="text-[10px] border-amber-400 text-amber-700 dark:text-amber-300 bg-amber-50/50">
                             🟡 Menunggu Transfer Kantor

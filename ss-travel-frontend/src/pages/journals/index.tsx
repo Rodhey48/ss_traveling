@@ -908,17 +908,30 @@ export default function JournalsPage() {
                       </span>
                     </TableCell>
                     <TableCell className="text-right font-mono font-bold text-foreground">
-                      {formatRupiah(journal.totalDebit)}
+                      {isReversalEntry ? (
+                        <div className="flex flex-col items-end">
+                          <span className="text-amber-700 dark:text-amber-400">
+                            -{formatRupiah(journal.totalDebit)}
+                          </span>
+                          <span className="text-[9px] font-sans font-normal text-amber-600/90 dark:text-amber-400/90">
+                            (Pembalik / Koreksi)
+                          </span>
+                        </div>
+                      ) : (
+                        formatRupiah(journal.totalDebit)
+                      )}
                     </TableCell>
                     <TableCell className="text-center">
                       <Badge
                         className={`text-[10px] font-bold ${
                           isReversed
                             ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 hover:bg-rose-200'
-                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 hover:bg-emerald-200'
+                            : isReversalEntry
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60'
+                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 hover:bg-emerald-200'
                         }`}
                       >
-                        {journal.status}
+                        {isReversalEntry ? 'REVERSAL (POSTED)' : journal.status}
                       </Badge>
                     </TableCell>
 

@@ -3,7 +3,6 @@ import { toast } from 'sonner';
 import {
   UtensilsCrossed,
   CheckCircle2,
-  Filter,
   Search,
   RefreshCw,
   Send,
@@ -13,6 +12,8 @@ import {
   Info,
   MapPin,
   Building2,
+  RotateCcw,
+  BookOpen,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -50,7 +51,9 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -61,6 +64,7 @@ import type {
   RestaurantSettlementBatch,
   Restaurant,
   CashAccount,
+  BankAccount,
 } from '@/types';
 
 export default function RestaurantSettlementsPage() {
@@ -71,7 +75,8 @@ export default function RestaurantSettlementsPage() {
   const [pendingRecords, setPendingRecords] = useState<SpjMealRecord[]>([]);
   const [batches, setBatches] = useState<RestaurantSettlementBatch[]>([]);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
-  const [bankAccounts, setBankAccounts] = useState<CashAccount[]>([]);
+  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+  const [cashAccounts, setCashAccounts] = useState<CashAccount[]>([]);
 
   // Filter states
   const [restaurantFilter, setRestaurantFilter] = useState<string>('ALL');
@@ -106,20 +111,36 @@ export default function RestaurantSettlementsPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [pendingRes, batchRes, restsRes, accountsRes] = await Promise.all([
+      const [pendingRes, batchRes, restsRes, banksRes, cashRes] = await Promise.all([
         RestaurantSettlementService.getPendingRecords({
           restaurantId: restaurantFilter === 'ALL' ? undefined : restaurantFilter,
           search: searchQuery || undefined,
         }),
         RestaurantSettlementService.getBatches(),
         RestaurantSettlementService.getRestaurants(),
+        CashBankService.findAllBankAccounts(),
         CashBankService.findAllCashAccounts({ includeInactive: false }),
       ]);
 
       setPendingRecords(pendingRes || []);
       setBatches(batchRes || []);
       setRestaurants(restsRes || []);
-      setBankAccounts(accountsRes.data || []);
+      
+      const banks = (banksRes.data || []).filter((b: BankAccount) => b.isActive);
+      const cash = (cashRes.data || []).filter((c: CashAccount) => c.isActive);
+      setBankAccounts(banks);
+      setCashAccounts(cash);
+
+      // Default payment bank: prefer BCA Ops AKAP
+      if (!batchBankAccountId && banks.length > 0) {
+        const preferredBank =
+          banks.find((b: BankAccount) => b.accountName?.includes('AKAP') || b.code?.includes('AKAP')) ||
+          banks.find((b: BankAccount) => b.bankName === 'BCA') ||
+          banks[0];
+        if (preferredBank) {
+          setBatchBankAccountId(preferredBank.id);
+        }
+      }
     } catch {
       toast.error('Gagal memuat data tagihan restoran mitra.');
     } finally {
@@ -149,6 +170,13 @@ export default function RestaurantSettlementsPage() {
   const selectedTotalAmount = selectedRecords.reduce((acc, r) => acc + Number(r.totalAmount || 0), 0);
   const selectedTotalCoupons = selectedRecords.reduce((acc, r) => acc + (r.actualPax || 0), 0);
 
+  // Target restaurant for the selected batch
+  const targetRestaurant =
+    selectedRecords.find((r) => r.restaurant)?.restaurant ||
+    (restaurantFilter !== 'ALL'
+      ? restaurants.find((rm) => rm.id === restaurantFilter)
+      : undefined);
+
   const handleExecuteBulkPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedRecordIds.length === 0) {
@@ -156,7 +184,7 @@ export default function RestaurantSettlementsPage() {
       return;
     }
     if (!batchBankAccountId) {
-      toast.error('Pilih rekening bank sumber pembayaran.');
+      toast.error('Pilih rekening bank kantor sumber pembayaran.');
       return;
     }
 
@@ -175,7 +203,7 @@ export default function RestaurantSettlementsPage() {
       });
 
       toast.success(
-        `Pembayaran gelondongan ${res.batchNo} berhasil dieksekusi via Bank! Jurnal pelunasan utang 21101 otomatis terposting.`,
+        `Pembayaran gelondongan ${res.batchNo} berhasil dieksekusi! Jurnal pelunasan utang 21101 otomatis terposting.`,
       );
       setBatchModalOpen(false);
       setSelectedRecordIds([]);
@@ -183,7 +211,15 @@ export default function RestaurantSettlementsPage() {
       setBatchNotes('');
       loadData();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Gagal memproses pembayaran gelondongan restoran.');
+      const msg = err.response?.data?.message || '';
+      if (msg.includes('sudah pernah diposting')) {
+        toast.info('Transaksi telah tercatat di pembukuan. Memperbarui status tagihan...');
+        setBatchModalOpen(false);
+        setSelectedRecordIds([]);
+        loadData();
+      } else {
+        toast.error(msg || 'Gagal memproses pembayaran gelondongan restoran.');
+      }
     } finally {
       setBatchSubmitting(false);
     }
@@ -208,6 +244,8 @@ export default function RestaurantSettlementsPage() {
     setTimeout(() => setCopiedWA(false), 3000);
   };
 
+  const isFilterActive = restaurantFilter !== 'ALL' || searchQuery.trim() !== '';
+
   return (
     <div className="p-6 space-y-6 max-w-full">
       {/* Header Halaman */}
@@ -218,14 +256,14 @@ export default function RestaurantSettlementsPage() {
               <span className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
                 <UtensilsCrossed className="w-6 h-6" />
               </span>
-              Pembayaran Kupon Servis Makan Restoran Mitra
+              Tagihan Restoran Servis Makan Penumpang
             </h1>
             <Badge variant="outline" className="font-mono text-xs border-amber-500/50 text-amber-700 dark:text-amber-300 bg-amber-50/50">
-              Prasmanan Penumpang AKAP
+              Mitra Rumah Makan Jalur AKAP
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Rekapitulasi snapshot kupon makan riil per tiket terjual atas SPJ bus (Beban 51102) dan eksekusi pembayaran transfer bank gelondongan (Pelunasan Utang 21101).
+            Rekapitulasi snapshot kewajiban servis makan kupon penumpang atas SPJ bus (Beban 51102) dan eksekusi transfer bank gelondongan (Pelunasan Utang 21101).
           </p>
         </div>
 
@@ -255,47 +293,66 @@ export default function RestaurantSettlementsPage() {
           </TabsTrigger>
           <TabsTrigger value="restaurants" className="text-xs font-semibold gap-1.5">
             <Building2 className="w-3.5 h-3.5" />
-            Daftar Restoran Mitra ({restaurants.length} Restoran)
+            Daftar Restoran Mitra Resmi ({restaurants.length} Restoran)
           </TabsTrigger>
         </TabsList>
 
         {/* ========================================================= */}
-        {/* TAB 1: TAGIHAN RESTORAN SIAP BAYAR GELONDONGAN            */}
+        {/* TAB 1: TAGIHAN SIAP BAYAR GELONDONGAN (OUTSTANDING SPJ)   */}
         {/* ========================================================= */}
         <TabsContent value="pending" className="space-y-4">
-          {/* Filter Bar */}
+          {/* Dynamic Filter Bar */}
           <Card className="border border-slate-200/80 dark:border-white/10 shadow-2xs">
-            <CardContent className="p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                <div className="flex items-center gap-1.5">
-                  <Filter className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span className="text-xs font-semibold text-foreground">Filter Restoran:</span>
-                </div>
-                <Select value={restaurantFilter} onValueChange={setRestaurantFilter}>
-                  <SelectTrigger className="h-8 text-xs w-64 font-normal">
-                    <SelectValue placeholder="Semua Restoran Mitra" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL" className="text-xs font-normal">
-                      Semua Restoran Mitra
-                    </SelectItem>
-                    {restaurants.map((rm) => (
-                      <SelectItem key={rm.id} value={rm.id} className="text-xs font-normal">
-                        🍽️ {rm.name} ({rm.city})
+            <CardContent className="p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                {/* Filter Restoran */}
+                <div className="flex items-center gap-1.5 min-w-56">
+                  <UtensilsCrossed className="w-4 h-4 text-amber-500 shrink-0" />
+                  <Select value={restaurantFilter} onValueChange={setRestaurantFilter}>
+                    <SelectTrigger className="h-8.5 text-xs">
+                      <SelectValue placeholder="Pilih Restoran Mitra" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL" className="text-xs font-semibold">
+                        Semua Restoran Mitra
                       </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                      {restaurants.map((rm) => (
+                        <SelectItem key={rm.id} value={rm.id} className="text-xs">
+                          [{rm.code}] {rm.name} ({rm.city})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Search Bar */}
+                <div className="relative w-full sm:w-60">
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
+                  <Input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari No. SPJ / Plat Bus / Restoran..."
+                    className="pl-8 h-8.5 text-xs font-normal"
+                  />
+                </div>
+
+                {isFilterActive && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setRestaurantFilter('ALL');
+                      setSearchQuery('');
+                    }}
+                    className="h-8.5 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reset Filter
+                  </Button>
+                )}
               </div>
 
-              <div className="relative w-full sm:w-72">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari No. SPJ / Plat Bus / Rute..."
-                  className="pl-8 h-8 text-xs font-normal"
-                />
+              <div className="text-xs text-muted-foreground font-medium self-end sm:self-center">
+                Menampilkan <strong className="text-foreground">{pendingRecords.length}</strong> SPJ siap bayar
               </div>
             </CardContent>
           </Card>
@@ -305,10 +362,10 @@ export default function RestaurantSettlementsPage() {
             <CardHeader className="p-4 pb-2 border-b border-border/50 bg-slate-50/50 dark:bg-zinc-900/30 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  Daftar SPJ Belum Dibayar Kupon Makannya
+                  Daftar Tagihan Kupon Makan SPJ Belum Ditransfer
                 </CardTitle>
                 <CardDescription className="text-xs text-muted-foreground">
-                  Centang beberapa SPJ untuk digabungkan ke dalam satu kali transfer bank gelondongan ke pemilik restoran.
+                  Centang beberapa SPJ dari restoran yang sama untuk diproses ke dalam satu kali transfer bank gelondongan.
                 </CardDescription>
               </div>
 
@@ -328,8 +385,8 @@ export default function RestaurantSettlementsPage() {
               <Table>
                 <TableHeader className="bg-slate-50 dark:bg-zinc-900/60">
                   <TableRow>
-                    <TableHead className="w-10 text-center">Pilih</TableHead>
-                    <TableHead className="text-xs font-semibold">No. SPJ &amp; Bus</TableHead>
+                    <TableHead className="w-10 text-center sticky left-0 z-20 bg-slate-50 dark:bg-zinc-900">Pilih</TableHead>
+                    <TableHead className="text-xs font-semibold sticky left-10 z-20 bg-slate-50 dark:bg-zinc-900 min-w-44 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">No. SPJ &amp; Bus</TableHead>
                     <TableHead className="text-xs font-semibold">Rute Perjalanan</TableHead>
                     <TableHead className="text-xs font-semibold">Restoran Mitra Singgah</TableHead>
                     <TableHead className="text-xs font-semibold text-center">Manifes Pax</TableHead>
@@ -367,25 +424,56 @@ export default function RestaurantSettlementsPage() {
                               : 'hover:bg-muted/20'
                           }`}
                         >
-                          <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                            <div
+                          <TableCell
+                            className={`text-center sticky left-0 z-10 ${
+                              isSelected
+                                ? 'bg-amber-50/95 dark:bg-amber-950/95'
+                                : 'bg-white dark:bg-zinc-950'
+                            }`}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked={isSelected}
+                              aria-label={`Pilih tagihan kupon makan SPJ ${record.spj?.spjNo || 'SPJ'}`}
                               onClick={() => toggleSelectRecord(record.id)}
-                              className={`w-4 h-4 rounded mx-auto flex items-center justify-center border cursor-pointer transition-colors ${
+                              onKeyDown={(e) => {
+                                if (e.key === ' ' || e.key === 'Enter') {
+                                  e.preventDefault();
+                                  toggleSelectRecord(record.id);
+                                }
+                              }}
+                              className={`w-4 h-4 rounded mx-auto flex items-center justify-center border cursor-pointer transition-colors focus:outline-hidden focus:ring-2 focus:ring-amber-500 focus:ring-offset-1 ${
                                 isSelected
                                   ? 'bg-amber-600 border-amber-600 text-white'
-                                  : 'border-slate-300 dark:border-zinc-700 bg-background'
+                                  : 'border-slate-300 dark:border-zinc-700 bg-background hover:border-amber-400'
                               }`}
                             >
                               {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                            </div>
+                            </button>
                           </TableCell>
-                          <TableCell className="text-xs">
+                          <TableCell
+                            className={`text-xs sticky left-10 z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] ${
+                              isSelected
+                                ? 'bg-amber-50/95 dark:bg-amber-950/95'
+                                : 'bg-white dark:bg-zinc-950'
+                            }`}
+                          >
                             <span className="font-bold font-mono text-foreground block">
                               {record.spj?.spjNo || 'SPJ'}
                             </span>
-                            <span className="text-[11px] text-muted-foreground font-mono">
+                            <span className="text-[11px] text-muted-foreground font-mono block">
                               🚌 {record.spj?.vehicle?.plateNumber || 'Armada'} ({record.spj?.vehicle?.nickname || record.spj?.vehicle?.bodyModel || 'Bus'})
                             </span>
+                            {record.journalId && (
+                              <Badge
+                                variant="outline"
+                                className="font-mono text-[9px] mt-1 py-0 px-1 border-blue-300 text-blue-700 bg-blue-50/70 dark:bg-blue-950/40 dark:text-blue-300 flex items-center gap-1 w-fit"
+                              >
+                                <span>📖</span> Akrual GL
+                              </Badge>
+                            )}
                           </TableCell>
                           <TableCell className="text-xs font-medium">
                             {record.spjLeg ? (
@@ -439,6 +527,11 @@ export default function RestaurantSettlementsPage() {
                   <div className="text-xs font-bold text-foreground flex items-center gap-2">
                     <span>Terpilih {selectedRecordIds.length} SPJ</span>
                     <span className="text-muted-foreground">({selectedTotalCoupons} Kupon Makan)</span>
+                    {targetRestaurant && (
+                      <Badge variant="outline" className="text-[10px] font-semibold border-amber-400 text-amber-700 dark:text-amber-300">
+                        Mitra: {targetRestaurant.name}
+                      </Badge>
+                    )}
                   </div>
                   <div className="text-sm font-mono font-extrabold text-amber-600 dark:text-amber-400">
                     Total Transfer Gelondongan: {formatRupiah(selectedTotalAmount)}
@@ -460,7 +553,7 @@ export default function RestaurantSettlementsPage() {
                   onClick={() => setBatchModalOpen(true)}
                   className="h-8 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-xs gap-1.5"
                 >
-                  <Send className="w-3.5 h-3.5" /> Bayar Gelondongan ke Restoran
+                  <Send className="w-3.5 h-3.5" /> Bayar Tagihan Restoran Terpilih
                 </Button>
               </div>
             </div>
@@ -474,10 +567,10 @@ export default function RestaurantSettlementsPage() {
           <Card className="border border-slate-200/80 dark:border-white/10 shadow-2xs overflow-hidden">
             <CardHeader className="p-4 pb-2 border-b border-border/50 bg-slate-50/50 dark:bg-zinc-900/30">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                Riwayat Pembayaran Gelondongan yang Telah Ditransfer
+                Riwayat Pembayaran Gelondongan Restoran yang Telah Ditransfer
               </CardTitle>
               <CardDescription className="text-xs text-muted-foreground">
-                Setiap batch transfer bank langsung terhubung ke buku besar (Pelunasan Utang 21101) dan siap diekspor ke format chat WhatsApp.
+                Setiap batch transfer bank terhubung ke buku besar (Pelunasan Utang 21101) dan dilengkapi format laporan remitan WhatsApp.
               </CardDescription>
             </CardHeader>
 
@@ -487,8 +580,8 @@ export default function RestaurantSettlementsPage() {
                   <TableRow>
                     <TableHead className="text-xs font-semibold">Nomor Batch</TableHead>
                     <TableHead className="text-xs font-semibold">Tanggal Transfer</TableHead>
-                    <TableHead className="text-xs font-semibold">Restoran Mitra</TableHead>
-                    <TableHead className="text-xs font-semibold">Rekening Asal Bank</TableHead>
+                    <TableHead className="text-xs font-semibold min-w-48">Restoran Mitra Penerima</TableHead>
+                    <TableHead className="text-xs font-semibold">Rekening Asal Kantor</TableHead>
                     <TableHead className="text-xs font-semibold">Ref Transfer</TableHead>
                     <TableHead className="text-xs font-semibold text-center">Volume SPJ / Kupon</TableHead>
                     <TableHead className="text-xs font-semibold text-right">Total Transfer</TableHead>
@@ -507,7 +600,18 @@ export default function RestaurantSettlementsPage() {
                     batches.map((batch) => (
                       <TableRow key={batch.id} className="hover:bg-muted/20">
                         <TableCell className="text-xs font-bold font-mono text-foreground">
-                          {batch.batchNo}
+                          <div>{batch.batchNo}</div>
+                          {batch.journal?.journalNo ? (
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <Badge variant="outline" className="text-[10px] font-mono border-blue-300 text-blue-700 dark:text-blue-300 bg-blue-50/60 dark:bg-blue-950/30 px-1 py-0 h-4">
+                                📖 {batch.journal.journalNo}
+                              </Badge>
+                            </div>
+                          ) : batch.journalId ? (
+                            <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                              JV: {batch.journalId.slice(0, 8)}...
+                            </div>
+                          ) : null}
                         </TableCell>
                         <TableCell className="text-xs font-mono text-muted-foreground">
                           {batch.paymentDate}
@@ -579,18 +683,29 @@ export default function RestaurantSettlementsPage() {
                       {formatRupiah(rm.ratePerPax)} / Pax
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Mekanisme Pembayaran:</span>
-                    <span className="font-medium text-foreground">
-                      {rm.settlementType === 'INVOICED_MONTHLY_AP'
-                        ? '🏢 Transfer Gelondongan Kantor'
-                        : '💵 Kas UJ Supir'}
+
+                  <div className="p-2.5 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 block">
+                      Rekening Penerima Transfer:
                     </span>
+                    {rm.bankName ? (
+                      <div className="font-mono font-semibold text-foreground">
+                        🏦 {rm.bankName} - {rm.bankAccountNumber}
+                        <div className="text-[11px] text-muted-foreground font-sans">
+                          A.N. {rm.bankAccountName || rm.name}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground italic text-[11px]">
+                        Belum diset rekening bank
+                      </span>
+                    )}
                   </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-border/50">
-                    <span className="text-muted-foreground">Rekening Restoran:</span>
-                    <span className="font-mono text-muted-foreground">
-                      {rm.bankName ? `${rm.bankName} - ${rm.bankAccountNumber}` : 'Transfer Bank Mitra'}
+
+                  <div className="flex items-center justify-between text-xs pt-1 border-t border-border/40">
+                    <span className="text-muted-foreground">Kontak PIC:</span>
+                    <span className="font-semibold text-foreground">
+                      {rm.contactPerson || '-'} {rm.phone ? `(${rm.phone})` : ''}
                     </span>
                   </div>
                 </CardContent>
@@ -601,37 +716,58 @@ export default function RestaurantSettlementsPage() {
       </Tabs>
 
       {/* ========================================================= */}
-      {/* MODAL 1: EKSEKUSI PEMBAYARAN GELONDONGAN (BULK TRANSFER)  */}
+      {/* MODAL 1: EKSEKUSI PEMBAYARAN RESTORAN (BULK TRANSFER)     */}
       {/* ========================================================= */}
       <Dialog open={batchModalOpen} onOpenChange={setBatchModalOpen}>
-        <DialogContent className="max-w-lg bg-background border border-border/70 rounded-2xl shadow-xl p-0 overflow-hidden">
+        <DialogContent className="max-w-xl bg-background border border-border/70 rounded-2xl shadow-xl p-0 overflow-hidden max-h-[90vh] flex flex-col">
           <DialogHeader className="p-5 pb-3 border-b border-border/50 bg-amber-50/50 dark:bg-amber-950/20">
             <DialogTitle className="text-base font-bold flex items-center gap-2 text-foreground">
               <Send className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-              Pembayaran Gelondongan Kupon Makan via Bank
+              Pembayaran Gelondongan Servis Makan Restoran Mitra via Bank
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Eksekusi pelunasan utang servis makan ({selectedRecordIds.length} SPJ terpilih) melalui transfer rekening bank kantor pusat.
+              Pelunasan utang servis prasmanan penumpang ({selectedRecordIds.length} SPJ terpilih) melalui mutasi transfer bank kantor pusat.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleExecuteBulkPayment} className="p-5 space-y-4">
-            {/* Box Ringkasan Nilai Transfer */}
-            <div className="p-3.5 bg-amber-500/10 border border-amber-200 dark:border-amber-800/40 rounded-xl space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground font-medium">Restoran Mitra:</span>
-                <span className="font-bold text-foreground">
-                  🍽️ {selectedRecords[0]?.restaurant?.name || 'Restoran Mitra'}
-                </span>
+          <form onSubmit={handleExecuteBulkPayment} className="p-5 space-y-4 overflow-y-auto flex-1">
+            {/* Box Info Penerima Restoran */}
+            {targetRestaurant && (
+              <div className="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-2 text-xs">
+                <div className="flex items-center justify-between font-bold">
+                  <span className="text-amber-800 dark:text-amber-300">
+                    Penerima Transfer: {targetRestaurant.name}
+                  </span>
+                  <Badge variant="outline" className="border-amber-400 font-mono text-[10px]">
+                    {targetRestaurant.code}
+                  </Badge>
+                </div>
+                {targetRestaurant.bankName && (
+                  <div className="p-2.5 bg-white dark:bg-zinc-900 rounded-lg border border-amber-500/20 flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] text-muted-foreground block">Rekening Bank Tujuan:</span>
+                      <span className="font-mono font-bold text-foreground">
+                        {targetRestaurant.bankName} - {targetRestaurant.bankAccountNumber}
+                      </span>{' '}
+                      <span className="text-muted-foreground">
+                        (A.N. {targetRestaurant.bankAccountName || targetRestaurant.name})
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
+            )}
+
+            {/* Box Ringkasan Nilai Transfer */}
+            <div className="p-3.5 bg-amber-500/10 border border-amber-200 dark:border-amber-800/40 rounded-xl space-y-1">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground font-medium">Volume Kupon:</span>
+                <span className="text-muted-foreground font-medium">Volume Kupon Terpilih:</span>
                 <span className="font-mono font-bold text-foreground">
-                  {selectedRecordIds.length} SPJ ({selectedTotalCoupons} Kupon Prasmanan)
+                  {selectedRecordIds.length} SPJ ({selectedTotalCoupons} Kupon Makan)
                 </span>
               </div>
               <div className="flex items-center justify-between text-xs pt-1 border-t border-amber-200/50">
-                <span className="text-foreground font-semibold">Total Nilai Ditransfer:</span>
+                <span className="text-foreground font-semibold">Total Nominal Ditransfer:</span>
                 <span className="font-mono font-extrabold text-base text-amber-700 dark:text-amber-300">
                   {formatRupiah(selectedTotalAmount)}
                 </span>
@@ -659,7 +795,7 @@ export default function RestaurantSettlementsPage() {
                 <Input
                   value={batchRefNumber}
                   onChange={(e) => setBatchRefNumber(e.target.value)}
-                  placeholder="Contoh: TRF-BCA-RM-0091"
+                  placeholder="Contoh: TRF-RESTO-BCA-202611-01"
                   className="h-9 text-xs font-mono"
                 />
               </div>
@@ -674,11 +810,28 @@ export default function RestaurantSettlementsPage() {
                   <SelectValue placeholder="Pilih Rekening Bank (BCA / Mandiri)" />
                 </SelectTrigger>
                 <SelectContent>
-                  {bankAccounts.map((acc) => (
-                    <SelectItem key={acc.id} value={acc.id} className="text-xs font-normal">
-                      🏦 {acc.name} ({acc.code})
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    <SelectLabel className="text-[11px] font-bold text-muted-foreground bg-muted/40 py-1 px-2">
+                      Rekening Bank Perusahaan
+                    </SelectLabel>
+                    {bankAccounts.map((b) => (
+                      <SelectItem key={b.id} value={b.id} className="text-xs font-normal">
+                        🏦 {b.bankName} - {b.accountName} ({b.accountNumberMasked})
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                  {cashAccounts.length > 0 && (
+                    <SelectGroup>
+                      <SelectLabel className="text-[11px] font-bold text-muted-foreground bg-muted/40 py-1 px-2">
+                        Kas Operasional Pool / Kantor
+                      </SelectLabel>
+                      {cashAccounts.map((c) => (
+                        <SelectItem key={c.id} value={c.id} className="text-xs font-normal">
+                          💵 {c.name} ({c.code})
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -756,12 +909,12 @@ export default function RestaurantSettlementsPage() {
                 <span className="font-mono font-semibold text-foreground">{selectedBatchDetail?.paymentDate}</span>
               </div>
               <div>
-                <span className="text-muted-foreground block text-[11px]">Restoran:</span>
+                <span className="text-muted-foreground block text-[11px]">Restoran Mitra:</span>
                 <span className="font-semibold text-foreground">{selectedBatchDetail?.restaurantName}</span>
               </div>
               <div>
-                <span className="text-muted-foreground block text-[11px]">Rekening Asal:</span>
-                <span className="text-foreground">{selectedBatchDetail?.bankAccount?.name || 'Bank BCA'}</span>
+                <span className="text-muted-foreground block text-[11px]">Rekening Asal Bank:</span>
+                <span className="text-foreground">{selectedBatchDetail?.bankAccount?.name || 'Bank Kantor'}</span>
               </div>
               <div>
                 <span className="text-muted-foreground block text-[11px]">Total Ditransfer:</span>
@@ -771,11 +924,43 @@ export default function RestaurantSettlementsPage() {
               </div>
             </div>
 
+            {/* Jurnal Pelunasan GL */}
+            <div className="p-3 bg-blue-50/40 dark:bg-blue-950/20 border border-blue-200/60 dark:border-blue-900/40 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="text-muted-foreground font-medium">Jurnal Pelunasan GL:</span>
+                {selectedBatchDetail?.journal?.journalNo ? (
+                  <Badge variant="outline" className="font-mono text-xs font-bold border-blue-400 text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60">
+                    📖 {selectedBatchDetail.journal.journalNo} ({selectedBatchDetail.journal.status})
+                  </Badge>
+                ) : selectedBatchDetail?.journalId ? (
+                  <span className="font-mono text-xs text-foreground font-medium">
+                    ID: {selectedBatchDetail.journalId}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground text-xs">-</span>
+                )}
+              </div>
+              {selectedBatchDetail?.journal?.journalNo && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    navigator.clipboard.writeText(selectedBatchDetail.journal!.journalNo);
+                    toast.success(`Nomor jurnal ${selectedBatchDetail.journal!.journalNo} disalin!`);
+                  }}
+                  className="h-6 text-[11px] gap-1 px-2 text-blue-700 dark:text-blue-300 hover:bg-blue-100/60 dark:hover:bg-blue-900/40 w-fit"
+                >
+                  <Copy className="w-3 h-3" /> Salin No. Jurnal
+                </Button>
+              )}
+            </div>
+
             {/* Kotak Format Teks WhatsApp Siap Kirim */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                  <Send className="w-3.5 h-3.5 text-emerald-600" /> Format Pesan WhatsApp ke Pengelola Rumah Makan:
+                  <Send className="w-3.5 h-3.5 text-emerald-600" /> Format Pesan WhatsApp ke Restoran:
                 </Label>
                 <Button
                   size="sm"
@@ -802,7 +987,7 @@ export default function RestaurantSettlementsPage() {
             {/* Tabel Rincian SPJ dalam Batch */}
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground">
-                Rincian SPJ Perjalanan dalam Batch Ini ({selectedBatchDetail?.items?.length || 0} SPJ):
+                Rincian Kupon Makan SPJ dalam Batch Ini ({selectedBatchDetail?.items?.length || 0} SPJ):
               </Label>
               <div className="border border-border/60 rounded-xl overflow-hidden bg-background">
                 <Table>
@@ -810,7 +995,8 @@ export default function RestaurantSettlementsPage() {
                     <TableRow>
                       <TableHead className="text-[11px] font-semibold">No. SPJ &amp; Bus</TableHead>
                       <TableHead className="text-[11px] font-semibold">Rute</TableHead>
-                      <TableHead className="text-[11px] font-semibold text-center">Kupon</TableHead>
+                      <TableHead className="text-[11px] font-semibold text-center">Manifes</TableHead>
+                      <TableHead className="text-[11px] font-semibold text-center">Kupon Riil</TableHead>
                       <TableHead className="text-[11px] font-semibold text-right">Tarif</TableHead>
                       <TableHead className="text-[11px] font-semibold text-right">Total Tagihan</TableHead>
                     </TableRow>
@@ -818,7 +1004,7 @@ export default function RestaurantSettlementsPage() {
                   <TableBody>
                     {!selectedBatchDetail?.items || selectedBatchDetail.items.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center py-4 text-xs text-muted-foreground">
+                        <TableCell colSpan={6} className="text-center py-4 text-xs text-muted-foreground">
                           Tidak ada rincian item SPJ.
                         </TableCell>
                       </TableRow>
@@ -831,7 +1017,10 @@ export default function RestaurantSettlementsPage() {
                           <TableCell className="text-xs">
                             {item.spjLeg ? `${item.spjLeg.origin} ➔ ${item.spjLeg.destination}` : '-'}
                           </TableCell>
-                          <TableCell className="text-xs text-center font-mono font-bold">
+                          <TableCell className="text-xs text-center font-mono text-muted-foreground">
+                            {item.manifestPax} Pax
+                          </TableCell>
+                          <TableCell className="text-xs text-center font-mono font-bold text-emerald-600">
                             {item.actualPax} Kupon
                           </TableCell>
                           <TableCell className="text-xs text-right font-mono text-muted-foreground">

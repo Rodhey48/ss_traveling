@@ -323,16 +323,36 @@ export function TripProfitabilityDetailModal({
                       </div>
                     </div>
 
-                    <div className="p-3 bg-slate-50 dark:bg-zinc-800/60 border-t border-slate-200 dark:border-zinc-800 text-xs flex flex-col gap-1">
+                    <div className="p-3 bg-slate-50 dark:bg-zinc-800/60 border-t border-slate-200 dark:border-zinc-800 text-xs flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
-                        <span className="font-medium text-muted-foreground">Total Kas Fisik Diterima Laci Kasir:</span>
+                        <span className="font-medium text-muted-foreground flex items-center gap-1">
+                          <span>💵</span> Kas Fisik Disetor Kru ke Laci:
+                        </span>
                         <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
                           Rp {Number(bookkeeping?.cashInflow?.totalCashDesk || 0).toLocaleString('id-ID')}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                        <span>Total Omzet Bruto Diakui:</span>
-                        <span className="font-mono font-semibold text-foreground">
+                      {(() => {
+                        const bankInflow = bookkeeping?.cashInflow?.items
+                          ?.filter((i) => i.channel === 'BANK_TRANSFER')
+                          ?.reduce((acc, curr) => acc + Number(curr.amount || 0), 0) || 0;
+                        if (bankInflow > 0) {
+                          return (
+                            <div className="flex items-center justify-between text-[11px] text-blue-700 dark:text-blue-300 font-medium">
+                              <span className="flex items-center gap-1">
+                                <span>🏦</span> Penerimaan via Transfer Bank (OTA):
+                              </span>
+                              <span className="font-mono font-bold">
+                                Rp {bankInflow.toLocaleString('id-ID')}
+                              </span>
+                            </div>
+                          );
+                        }
+                        return null;
+                      })()}
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground border-t border-slate-200/60 dark:border-zinc-700/60 pt-1">
+                        <span className="font-semibold text-foreground">Total Omzet Bruto Diakui:</span>
+                        <span className="font-mono font-bold text-foreground">
                           Rp {gross.toLocaleString('id-ID')}
                         </span>
                       </div>
@@ -472,8 +492,11 @@ export function TripProfitabilityDetailModal({
 
                       <div className="p-3.5 space-y-2.5">
                         {(!bookkeeping?.outstandingReceivables?.items || bookkeeping.outstandingReceivables.items.length === 0) ? (
-                          <div className="text-center py-6 text-muted-foreground italic text-xs">
-                            Tidak ada piutang terbuka. Seluruh penerimaan disetor tunai.
+                          <div className="text-center py-6 text-muted-foreground text-xs space-y-1">
+                            <p className="font-semibold text-foreground">Tidak ada piutang terbuka.</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Seluruh penerimaan telah lunas diterima (termasuk setor tunai kru dan transfer bank tiket OTA).
+                            </p>
                           </div>
                         ) : (
                           bookkeeping.outstandingReceivables.items.map((item, idx) => (
@@ -554,11 +577,25 @@ export function TripProfitabilityDetailModal({
 
                     <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-800 border border-slate-100 dark:border-zinc-700">
                       <span className="text-[11px] text-muted-foreground block">Kewajiban Hak Kru (Payroll)</span>
-                      <span className="text-sm font-bold font-mono text-amber-600 block mt-0.5">
+                      <span
+                        className={`text-sm font-bold font-mono block mt-0.5 ${
+                          Number(bookkeeping?.summary?.pendingCrewPayroll || 0) > 0
+                            ? 'text-amber-600'
+                            : 'text-emerald-600 dark:text-emerald-400'
+                        }`}
+                      >
                         Rp {Number(bookkeeping?.summary?.pendingCrewPayroll || 0).toLocaleString('id-ID')}
                       </span>
-                      <span className="text-[10px] text-muted-foreground">
-                        Menunggu transfer bank kantor pusat
+                      <span
+                        className={`text-[10px] ${
+                          Number(bookkeeping?.summary?.pendingCrewPayroll || 0) > 0
+                            ? 'text-muted-foreground'
+                            : 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                        }`}
+                      >
+                        {Number(bookkeeping?.summary?.pendingCrewPayroll || 0) > 0
+                          ? 'Menunggu transfer bank kantor pusat'
+                          : 'Lunas — dibayar via transfer bank'}
                       </span>
                     </div>
 
@@ -966,7 +1003,7 @@ export function TripProfitabilityDetailModal({
               {/* ======================================================== */}
               <TabsContent value="journals" className="space-y-4 mt-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-slate-50 dark:bg-zinc-900/60 rounded-xl border border-slate-200 dark:border-white/10 text-xs">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <CheckCircle2 className={`w-4 h-4 ${isJournalBalanced ? 'text-emerald-600' : 'text-amber-500'}`} />
                     <span className="font-semibold text-foreground">
                       Double-Entry Posting Integrity:
@@ -974,6 +1011,11 @@ export function TripProfitabilityDetailModal({
                     <Badge variant="outline" className={isJournalBalanced ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-amber-700 bg-amber-50'}>
                       {isJournalBalanced ? 'Seimbang (Balance)' : 'Discrepancy'}
                     </Badge>
+                    {detail.journalEntries.some((j) => j.status === 'REVERSED') && (
+                      <Badge variant="outline" className="text-[10px] border-rose-300 text-rose-700 bg-rose-50 dark:bg-rose-950/40 font-semibold">
+                        {detail.journalEntries.filter((j) => j.status === 'REVERSED').length} Jurnal Dibalik (Reversed)
+                      </Badge>
+                    )}
                   </div>
                   <div className="flex items-center gap-3 font-mono text-muted-foreground">
                     <span>Total Debit: <strong className="text-foreground">Rp {totalJurnalDebit.toLocaleString('id-ID')}</strong></span>
@@ -992,7 +1034,7 @@ export function TripProfitabilityDetailModal({
                         <th className="py-2.5 px-3">Keterangan / Uraian</th>
                         <th className="py-2.5 px-3 text-right">Debit</th>
                         <th className="py-2.5 px-3 text-right">Kredit</th>
-                        <th className="py-2.5 px-3 text-center">Status</th>
+                        <th className="py-2.5 px-3 text-center">Status GL</th>
                         <th className="py-2.5 px-3.5 text-center">Rincian</th>
                       </tr>
                     </thead>
@@ -1009,12 +1051,28 @@ export function TripProfitabilityDetailModal({
                           const debNum = Number(j.totalDebit || 0);
                           const credNum = Number(j.totalCredit || 0);
                           const isBal = Math.abs(debNum - credNum) < 1;
+                          const diffNum = Math.abs(debNum - credNum);
+                          const isReversed = j.status === 'REVERSED';
 
                           return (
                             <>
-                              <tr key={j.journalId} className="hover:bg-slate-50/50 dark:hover:bg-white/5 transition-colors">
+                              <tr
+                                key={j.journalId}
+                                className={`hover:bg-slate-50/50 dark:hover:bg-white/5 transition-colors ${
+                                  isReversed ? 'bg-rose-50/30 dark:bg-rose-950/20 opacity-80' : ''
+                                }`}
+                              >
                                 <td className="py-2.5 px-3.5 font-mono font-bold text-foreground">
-                                  {j.journalNo}
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className={isReversed ? 'line-through text-muted-foreground' : ''}>
+                                      {j.journalNo}
+                                    </span>
+                                    {isReversed && (
+                                      <Badge variant="outline" className="text-[9px] px-1 py-0 border-rose-300 text-rose-700 bg-rose-50 dark:bg-rose-950/40 font-semibold">
+                                        Dibalik
+                                      </Badge>
+                                    )}
+                                  </div>
                                 </td>
                                 <td className="py-2.5 px-3 text-muted-foreground font-mono text-[11px]">
                                   {j.journalDate}
@@ -1034,16 +1092,21 @@ export function TripProfitabilityDetailModal({
                                   Rp {credNum.toLocaleString('id-ID')}
                                 </td>
                                 <td className="py-2.5 px-3 text-center">
-                                  <Badge
-                                    variant="outline"
-                                    className={`text-[9px] px-1.5 py-0 ${
-                                      isBal
-                                        ? 'border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40'
-                                        : 'border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950/40'
-                                    }`}
-                                  >
-                                    {isBal ? '✓ Seimbang' : 'Selisih'}
-                                  </Badge>
+                                  <div className="flex flex-col items-center gap-0.5">
+                                    <Badge
+                                      variant="outline"
+                                      className={`text-[9px] px-1.5 py-0 font-bold ${
+                                        isReversed
+                                          ? 'border-rose-400 text-rose-700 bg-rose-50 dark:bg-rose-950/40'
+                                          : 'border-emerald-400 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40'
+                                      }`}
+                                    >
+                                      {isReversed ? 'REVERSED' : 'POSTED'}
+                                    </Badge>
+                                    <span className={`text-[9px] font-mono ${isBal ? 'text-muted-foreground' : 'text-amber-600 font-semibold'}`}>
+                                      {isBal ? '✓ Seimbang' : '⚠ Selisih'}
+                                    </span>
+                                  </div>
                                 </td>
                                 <td className="py-2.5 px-3.5 text-center">
                                   <Button
@@ -1072,9 +1135,29 @@ export function TripProfitabilityDetailModal({
                                 <tr key={`${j.journalId}-lines`} className="bg-slate-50/70 dark:bg-zinc-800/50">
                                   <td colSpan={8} className="p-3">
                                     <div className="rounded-lg border border-slate-200 dark:border-zinc-700 overflow-hidden bg-white dark:bg-zinc-900">
-                                      <div className="px-3 py-1.5 bg-slate-100/70 dark:bg-zinc-800 text-[10px] font-semibold text-muted-foreground flex items-center justify-between border-b">
-                                        <span>Rincian Baris Jurnal Double-Entry ({j.journalNo})</span>
-                                        <span className="font-mono">Keseimbangan: Rp {debNum.toLocaleString('id-ID')}</span>
+                                      <div className="px-3 py-1.5 bg-slate-100/70 dark:bg-zinc-800 text-[10px] font-semibold text-muted-foreground flex items-center justify-between border-b flex-wrap gap-2">
+                                        <div className="flex items-center gap-2">
+                                          <span>Rincian Baris Jurnal Double-Entry ({j.journalNo})</span>
+                                          <Badge
+                                            variant="outline"
+                                            className={`text-[9px] px-1.5 py-0 font-bold ${
+                                              isReversed
+                                                ? 'border-rose-400 text-rose-700 bg-rose-50 dark:bg-rose-950/40'
+                                                : 'border-emerald-400 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40'
+                                            }`}
+                                          >
+                                            Status: {isReversed ? 'REVERSED (Dibatalkan)' : 'POSTED (Aktif)'}
+                                          </Badge>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground flex-wrap">
+                                          <span>Debit: <strong className="text-foreground">Rp {debNum.toLocaleString('id-ID')}</strong></span>
+                                          <span>•</span>
+                                          <span>Kredit: <strong className="text-foreground">Rp {credNum.toLocaleString('id-ID')}</strong></span>
+                                          <span>•</span>
+                                          <span className={isBal ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 font-bold'}>
+                                            Selisih: Rp {diffNum.toLocaleString('id-ID')}
+                                          </span>
+                                        </div>
                                       </div>
                                       <table className="w-full text-left text-[11px]">
                                         <thead className="bg-slate-50/40 dark:bg-zinc-900 border-b text-[10px] text-muted-foreground">

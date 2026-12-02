@@ -247,12 +247,12 @@ export class FinancialReportsService {
     let grandTotalCredit = '0.00';
 
     for (const acc of accounts) {
-      // 1. Hitung Saldo Awal (semua jurnal POSTED sebelum startDate)
+      // 1. Hitung Saldo Awal (semua jurnal POSTED & REVERSED sebelum startDate)
       const openQb = this.lineRepo
         .createQueryBuilder('line')
         .innerJoin('line.journalEntry', 'j')
         .where('line.accountId = :accId', { accId: acc.id })
-        .andWhere('j.status = :status', { status: JournalStatus.POSTED })
+        .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
         .andWhere('j.journalDate < :startDate', { startDate })
         .select('SUM(CAST(line.debit AS numeric))', 'totalDebit')
         .addSelect('SUM(CAST(line.credit AS numeric))', 'totalCredit');
@@ -281,7 +281,7 @@ export class FinancialReportsService {
         .createQueryBuilder('line')
         .innerJoinAndSelect('line.journalEntry', 'j')
         .where('line.accountId = :accId', { accId: acc.id })
-        .andWhere('j.status = :status', { status: JournalStatus.POSTED })
+        .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
         .andWhere('j.journalDate >= :startDate AND j.journalDate <= :endDate', {
           startDate,
           endDate,
@@ -402,7 +402,7 @@ export class FinancialReportsService {
         .createQueryBuilder('line')
         .innerJoin('line.journalEntry', 'j')
         .where('line.accountId = :accId', { accId: acc.id })
-        .andWhere('j.status = :status', { status: JournalStatus.POSTED })
+        .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
         .andWhere('j.journalDate < :startDate', { startDate })
         .select('SUM(CAST(line.debit AS numeric))', 'debit')
         .addSelect('SUM(CAST(line.credit AS numeric))', 'credit')
@@ -425,7 +425,7 @@ export class FinancialReportsService {
         .createQueryBuilder('line')
         .innerJoin('line.journalEntry', 'j')
         .where('line.accountId = :accId', { accId: acc.id })
-        .andWhere('j.status = :status', { status: JournalStatus.POSTED })
+        .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
         .andWhere('j.journalDate >= :startDate AND j.journalDate <= :endDate', {
           startDate,
           endDate,
@@ -519,7 +519,7 @@ export class FinancialReportsService {
 
     const params: any[] = [startDate, endDate];
     let whereClause = `
-      WHERE j.status = 'POSTED'
+      WHERE j.status IN ('POSTED', 'REVERSED')
         AND j.journal_date >= $1 AND j.journal_date <= $2
         AND a.type IN ('REVENUE', 'EXPENSE')
     `;
@@ -608,7 +608,21 @@ export class FinancialReportsService {
         const amt = MoneyHelper.toAmount(r.netDebit);
         totalExpense = MoneyHelper.add(totalExpense, amt);
 
-        if (prefix2 === '51' || prefix2 === '52') {
+        if (r.accountCode === '52105' || prefix2 === '54') {
+          // Keagenan, Rekanan & Uang Koordinasi Lapangan (Korlap)
+          directCosts = MoneyHelper.add(directCosts, amt);
+          const groupKey = '54';
+          const groupName = 'Beban Komisi Agen & Korlap';
+          if (!agentGroups[groupKey]) {
+            agentGroups[groupKey] = { groupCode: groupKey, groupName, subtotal: '0.00', accounts: [] };
+          }
+          agentGroups[groupKey].accounts.push({
+            accountCode: r.accountCode,
+            accountName: r.accountName,
+            amount: amt,
+          });
+          agentGroups[groupKey].subtotal = MoneyHelper.add(agentGroups[groupKey].subtotal, amt);
+        } else if (prefix2 === '51' || prefix2 === '52') {
           // Beban Langsung Armada & Tol
           directCosts = MoneyHelper.add(directCosts, amt);
           const groupKey = prefix2;
@@ -639,20 +653,6 @@ export class FinancialReportsService {
             amount: amt,
           });
           crewGroups[groupKey].subtotal = MoneyHelper.add(crewGroups[groupKey].subtotal, amt);
-        } else if (prefix2 === '54') {
-          // Keagenan & Rekanan
-          directCosts = MoneyHelper.add(directCosts, amt);
-          const groupKey = prefix2;
-          const groupName = 'Beban Komisi Agen & Korlap';
-          if (!agentGroups[groupKey]) {
-            agentGroups[groupKey] = { groupCode: groupKey, groupName, subtotal: '0.00', accounts: [] };
-          }
-          agentGroups[groupKey].accounts.push({
-            accountCode: r.accountCode,
-            accountName: r.accountName,
-            amount: amt,
-          });
-          agentGroups[groupKey].subtotal = MoneyHelper.add(agentGroups[groupKey].subtotal, amt);
         } else if (prefix2 === '55') {
           // Bengkel & Perawatan
           const groupKey = prefix2;
@@ -755,11 +755,11 @@ export class FinancialReportsService {
         a.name AS "accountName",
         a.type AS "accountType",
         a.normal_balance AS "normalBalance",
-        COALESCE(SUM(CAST(jl.debit AS numeric)), 0) AS "totalDebit",
-        COALESCE(SUM(CAST(jl.credit AS numeric)), 0) AS "totalCredit"
+        COALESCE(SUM(CASE WHEN j.id IS NOT NULL AND j.status IN ('POSTED', 'REVERSED') AND j.journal_date <= $1 THEN CAST(jl.debit AS numeric) ELSE 0 END), 0) AS "totalDebit",
+        COALESCE(SUM(CASE WHEN j.id IS NOT NULL AND j.status IN ('POSTED', 'REVERSED') AND j.journal_date <= $1 THEN CAST(jl.credit AS numeric) ELSE 0 END), 0) AS "totalCredit"
       FROM accounts a
       LEFT JOIN journal_lines jl ON jl.account_id = a.id
-      LEFT JOIN journal_entries j ON j.id = jl.journal_entry_id AND j.status = 'POSTED' AND j.journal_date <= $1
+      LEFT JOIN journal_entries j ON j.id = jl.journal_entry_id
       WHERE a.is_postable = true
       GROUP BY a.code, a.name, a.type, a.normal_balance
       ORDER BY a.code ASC

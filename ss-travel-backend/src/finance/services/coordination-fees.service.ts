@@ -4,7 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, Not } from 'typeorm';
+import { Repository, In, Not, DataSource } from 'typeorm';
 import {
   SpjEntity,
   SpjLegEntity,
@@ -12,6 +12,10 @@ import {
   CashAccountEntity,
   BankAccountEntity,
   JournalSourceType,
+  SpjOperationalStatus,
+  SpjFinancialStatus,
+  SpjRevenueDeclarationType,
+  AccountingEventEntity,
 } from '../../@models';
 import {
   CoordinatorEntity,
@@ -70,6 +74,7 @@ export class CoordinationFeesService {
     private readonly accountingPostingService: AccountingPostingService,
     private readonly sequenceService: DocumentSequenceService,
     private readonly journalReversalService: JournalReversalService,
+    private readonly dataSource: DataSource,
   ) {}
 
   /**
@@ -132,23 +137,29 @@ export class CoordinationFeesService {
         },
       });
 
-      // Hitung total tiket riil dari deklarasi pendapatan untuk leg ini
-      let ticketCount = 0;
-      if (spj.revenueDeclarations && spj.revenueDeclarations.length > 0) {
-        const legTickets = spj.revenueDeclarations
-          .filter((r) => {
-            // 1. Jika terikat langsung ke leg ID
-            if (r.spjLegId) {
-              return r.spjLegId === leg.id;
-            }
-            // 2. Fallback: hanya jika leg pertama SPJ (awal keberangkatan)
-            return spj.legs?.[0]?.id === leg.id;
-          })
-          .reduce((acc, r) => acc + (r.ticketCount || 0), 0);
-        ticketCount = legTickets;
-      }
+      // Filter deklarasi tiket riil pada leg ini (atau leg keberangkatan awal jika belum terikat)
+      const legTicketDeclarations = (spj.revenueDeclarations || []).filter((r) => {
+        const hasTickets = Number(r.ticketCount) > 0;
+        const isTicketType =
+          r.declarationType === SpjRevenueDeclarationType.TICKET_CASH ||
+          r.declarationType === SpjRevenueDeclarationType.TICKET_AGENT ||
+          r.declarationType === SpjRevenueDeclarationType.AGENT_DEPOSIT ||
+          hasTickets;
 
-      // Jika tidak ada deklarasi pendapatan sama sekali pada SPJ ini, baru fallback ke passengerCount leg
+        if (!isTicketType) return false;
+
+        if (r.spjLegId) {
+          return r.spjLegId === leg.id;
+        }
+        return spj.legs?.[0]?.id === leg.id;
+      });
+
+      let ticketCount = legTicketDeclarations.reduce(
+        (acc, r) => acc + (Number(r.ticketCount) || 0),
+        0,
+      );
+
+      // Jika tidak ada deklarasi pendapatan tiket sama sekali pada SPJ ini, baru fallback ke passengerCount leg
       if (ticketCount === 0 && (!spj.revenueDeclarations || spj.revenueDeclarations.length === 0)) {
         ticketCount = leg.passengerCount || 0;
       }
@@ -162,6 +173,8 @@ export class CoordinationFeesService {
                 feeEntity.journalId,
                 { reason: `Pembatalan Akrual Uang Koordinasi Rute ${leg.origin}-${leg.destination} (0 Tiket Terjual) SPJ ${spj.spjNo}` },
                 userId,
+                undefined,
+                true,
               );
             } catch (err) {
               console.error('Error reversing coordination fee journal on zero tickets:', err);
@@ -176,6 +189,47 @@ export class CoordinationFeesService {
         MoneyHelper.mul(MoneyHelper.toAmount(feePerPax), ticketCount),
       );
 
+      // Rincian saluran tiket untuk dasar hitung transparan
+      const cashPax = legTicketDeclarations
+        .filter(
+          (r) =>
+            r.settlementType === 'CASH_TO_CREW' ||
+            r.declarationType === SpjRevenueDeclarationType.TICKET_CASH,
+        )
+        .reduce((sum, r) => sum + (Number(r.ticketCount) || 0), 0);
+
+      const bankPax = legTicketDeclarations
+        .filter(
+          (r) =>
+            r.settlementType === 'BANK_TRANSFER' ||
+            (r.declarationType === SpjRevenueDeclarationType.TICKET_AGENT &&
+              r.settlementType !== 'CASH_TO_CREW'),
+        )
+        .reduce((sum, r) => sum + (Number(r.ticketCount) || 0), 0);
+
+      const channelDetails: string[] = [];
+      if (cashPax > 0) channelDetails.push(`${cashPax} Tunai`);
+      if (bankPax > 0) {
+        const agentNames = Array.from(
+          new Set(
+            legTicketDeclarations
+              .filter((r) => r.settlementType === 'BANK_TRANSFER' && r.agent?.name)
+              .map((r) => r.agent?.name),
+          ),
+        );
+        const agentSuffix = agentNames.length > 0 ? ` (${agentNames.join(', ')})` : '';
+        channelDetails.push(`${bankPax} Transfer Bank${agentSuffix}`);
+      }
+      const breakdownText = channelDetails.length > 0 ? channelDetails.join(' + ') : `${ticketCount} Tiket`;
+      const notes = `Dasar Hitung: ${ticketCount} Pax (${breakdownText}) × Rp ${feePerPax.toLocaleString('id-ID')} = Rp ${totalFee.toLocaleString('id-ID')} | Rute ${leg.origin} ➔ ${leg.destination}`;
+
+      // Titik Beku (Freeze Point) Jurnal GL:
+      // Hanya diposting ke Buku Besar jika perjalanan sudah selesai (COMPLETED) atau diselesaikan kasir (SETTLED).
+      // Selama IN_PROGRESS, tagihan dihitung dinamis di tabel tanpa mempolusi GL dengan multi-reversal.
+      const isTripFinalized =
+        spj.operationalStatus === SpjOperationalStatus.COMPLETED ||
+        spj.financialStatus === SpjFinancialStatus.SETTLED;
+
       if (!feeEntity) {
         feeEntity = this.spjFeeRepo.create({
           companyId: spj.companyId,
@@ -189,14 +243,39 @@ export class CoordinationFeesService {
           coordinatorId: rule?.coordinatorId,
           coordinatorUserId: rule?.coordinatorUserId,
           status: SpjCoordinationFeeStatus.UNPAID,
-          notes: `Uang koordinasi Rute (${leg.origin} ➔ ${leg.destination})`,
+          notes,
         });
       } else {
+        // Jika perjalanan sudah final, tagihan UNPAID, nominal berubah, dan ada jurnal lama:
+        // Balikkan jurnal lama secara otomatis agar GL tetap sinkron
+        if (
+          isTripFinalized &&
+          feeEntity.status === SpjCoordinationFeeStatus.UNPAID &&
+          feeEntity.journalId &&
+          Number(feeEntity.totalFee) !== totalFee
+        ) {
+          try {
+            await this.journalReversalService.reverseJournal(
+              feeEntity.journalId,
+              {
+                reason: `Revisi Uang Koordinasi SPJ ${spj.spjNo} dari ${feeEntity.ticketCount} Pax (Rp ${Number(feeEntity.totalFee).toLocaleString('id-ID')}) ke ${ticketCount} Pax (Rp ${totalFee.toLocaleString('id-ID')})`,
+              },
+              userId,
+              undefined,
+              true, // allowOperationalReversal
+            );
+            feeEntity.journalId = undefined;
+          } catch (revErr) {
+            console.error('Error reversing outdated coordination fee accrual journal:', revErr);
+          }
+        }
+
         feeEntity.origin = leg.origin;
         feeEntity.destination = leg.destination;
         feeEntity.ticketCount = ticketCount;
         feeEntity.feePerPax = feePerPax;
         feeEntity.totalFee = totalFee;
+        feeEntity.notes = notes;
         if (rule?.coordinatorId) {
           feeEntity.coordinatorId = rule.coordinatorId;
         }
@@ -206,7 +285,9 @@ export class CoordinationFeesService {
       }
 
       // Otomasi Jurnal Akrual Beban Koordinasi Lapangan (Matching Principle)
+      // Hanya dijalankan jika trip sudah COMPLETED / SETTLED
       if (
+        isTripFinalized &&
         totalFee > 0 &&
         !feeEntity.journalId &&
         expenseAcc &&
@@ -243,7 +324,7 @@ export class CoordinationFeesService {
                   costCenterId: spj.costCenterId,
                 },
               ],
-              idempotencyKey: `SPJ-KOR-ACCRUAL-${spj.id}-${leg.id}`,
+              idempotencyKey: `SPJ-KOR-ACCRUAL-${spj.id}-${leg.id}-${Date.now()}`,
             },
             userId,
           );
@@ -325,7 +406,17 @@ export class CoordinationFeesService {
   async getSpjCoordinationFees(spjId: string): Promise<SpjCoordinationFeeEntity[]> {
     return this.spjFeeRepo.find({
       where: { spjId },
-      relations: ['spjLeg', 'settlementBatch', 'coordinator', 'coordinatorUser'],
+      relations: [
+        'spjLeg',
+        'settlementBatch',
+        'settlementBatch.journal',
+        'coordinator',
+        'coordinatorUser',
+        'journal',
+        'spj',
+        'spj.revenueDeclarations',
+        'spj.revenueDeclarations.agent',
+      ],
       order: { createdAt: 'ASC' },
     });
   }
@@ -343,6 +434,9 @@ export class CoordinationFeesService {
       .leftJoinAndSelect('fee.spjLeg', 'leg')
       .leftJoinAndSelect('fee.coordinator', 'coordinator')
       .leftJoinAndSelect('fee.coordinatorUser', 'coordinatorUser')
+      .leftJoinAndSelect('fee.journal', 'journal')
+      .leftJoinAndSelect('spj.revenueDeclarations', 'revenueDeclarations')
+      .leftJoinAndSelect('revenueDeclarations.agent', 'agent')
       .where('fee.status = :status', { status: SpjCoordinationFeeStatus.UNPAID })
       .andWhere('fee.total_fee > 0');
 
@@ -389,13 +483,20 @@ export class CoordinationFeesService {
     const fees = await this.spjFeeRepo.find({
       where: {
         id: In(dto.spjCoordinationFeeIds),
-        status: SpjCoordinationFeeStatus.UNPAID,
       },
       relations: ['spj', 'spjLeg', 'coordinator', 'coordinatorUser'],
     });
 
     if (fees.length === 0) {
       throw new BadRequestException('Tidak ada kewajiban koordinasi valid yang siap dibayar.');
+    }
+
+    // Jika seluruh fee ternyata sudah PAID dan sudah terikat settlementBatchId, kembalikan batch yang sudah ada (Idempotent response)
+    const allPaid = fees.every(
+      (f) => f.status === SpjCoordinationFeeStatus.PAID && f.settlementBatchId,
+    );
+    if (allPaid && fees[0].settlementBatchId) {
+      return this.getBatchDetail(fees[0].settlementBatchId);
     }
 
     let targetCreditAccountId: string | undefined;
@@ -448,82 +549,121 @@ export class CoordinationFeesService {
     const coordinatorUser = fees.find((f) => f.coordinatorUser)?.coordinatorUser;
     const coordinatorName = coordinator?.name || coordinatorUser?.name || `Koordinator Rute ${dto.origin}-${dto.destination}`;
 
-    // Generate batch number
-    const dateStr = dto.paymentDate.replace(/-/g, '').slice(0, 6);
-    const countToday = await this.batchRepo.count();
-    const batchNo = `BATCH-KOR-${dateStr}-${String(countToday + 1).padStart(4, '0')}`;
+    const savedBatchId = await this.dataSource.transaction(async (manager) => {
+      // Generate batch number
+      const dateStr = dto.paymentDate.replace(/-/g, '').slice(0, 6);
+      const countToday = await manager.count(CoordinationFeeBatchEntity);
+      const batchNo = `BATCH-KOR-${dateStr}-${String(countToday + 1).padStart(4, '0')}`;
+      const idempotencyKey = `BATCH-KOR-PAY-${batchNo}`;
 
-    // Post Jurnal Pengeluaran Bank (Pelunasan Utang Koordinasi Gelondongan)
-    const jv = await this.accountingPostingService.postJournal(
-      {
-        journalDate: dto.paymentDate,
-        sourceType: JournalSourceType.BANK_TRANSACTION,
-        description: `Pembayaran Gelondongan Fee Koordinasi Rute ${dto.origin}-${dto.destination} (${batchNo}) - ${totalSpjs} SPJ / ${totalTickets} Tiket`,
-        lines: [
-          {
-            accountId: payableAcc.id,
-            debit: totalAmount,
-            credit: 0,
-            description: `Pelunasan Utang Koordinasi Lapangan Rute ${dto.origin}-${dto.destination} (${batchNo})`,
-          },
-          {
-            accountId: targetCreditAccountId,
-            debit: 0,
-            credit: totalAmount,
-            description: `Pengeluaran ${paymentSourceLabel} untuk Fee Koordinasi Gelondongan`,
-          },
-        ],
-        idempotencyKey: `BATCH-KOR-PAY-${batchNo}`,
-      },
-      userId,
-    );
+      // 1. Cek apakah batch sudah tersimpan sebelumnya
+      const existingBatch = await manager.findOne(CoordinationFeeBatchEntity, {
+        where: { batchNo },
+      });
+      if (existingBatch) {
+        return existingBatch.id;
+      }
 
-    // Simpan data batch beserta snapshot rekening penerima
-    const batch = this.batchRepo.create({
-      companyId: fees[0].companyId,
-      batchNo,
-      origin: dto.origin,
-      destination: dto.destination,
-      coordinatorId: coordinator?.id,
-      coordinatorUserId: coordinatorUser?.id,
-      coordinatorName,
-      coordinatorBankName: coordinator?.bankName,
-      coordinatorBankAccountNo: coordinator?.bankAccountNumber,
-      coordinatorBankAccountHolder: coordinator?.bankAccountHolder,
-      coordinatorPhone: coordinator?.phone,
-      totalSpjs,
-      totalTickets,
-      totalAmount,
-      paymentDate: dto.paymentDate,
-      bankAccountId: dto.bankAccountId,
-      referenceNumber: dto.referenceNumber,
-      receiptUrl: dto.receiptUrl,
-      journalId: jv.id,
-      status: CoordinationFeeBatchStatus.COMPLETED,
-      notes: dto.notes,
-      createdById: userId,
+      // 2. Cek apakah ada accounting event / jurnal yang sudah pernah terposting dengan kunci idempotensi ini
+      const existingEvent = await manager.findOne(AccountingEventEntity, {
+        where: { idempotencyKey },
+      });
+
+      let journalId: string;
+      if (existingEvent && existingEvent.journalEntryId) {
+        journalId = existingEvent.journalEntryId;
+      } else {
+        const jv = await this.accountingPostingService.postJournal(
+          {
+            journalDate: dto.paymentDate,
+            sourceType: JournalSourceType.BANK_TRANSACTION,
+            description: `Pembayaran Gelondongan Fee Koordinasi Rute ${dto.origin}-${dto.destination} (${batchNo}) - ${totalSpjs} SPJ / ${totalTickets} Tiket`,
+            lines: [
+              {
+                accountId: payableAcc.id,
+                debit: totalAmount,
+                credit: 0,
+                description: `Pelunasan Utang Koordinasi Lapangan Rute ${dto.origin}-${dto.destination} (${batchNo})`,
+              },
+              {
+                accountId: targetCreditAccountId,
+                debit: 0,
+                credit: totalAmount,
+                description: `Pengeluaran ${paymentSourceLabel} untuk Fee Koordinasi Gelondongan`,
+              },
+            ],
+            idempotencyKey,
+          },
+          userId,
+          manager,
+        );
+        journalId = jv.id;
+      }
+
+      // Simpan data batch beserta snapshot rekening penerima
+      const batch = manager.create(CoordinationFeeBatchEntity, {
+        companyId: fees[0].companyId,
+        batchNo,
+        origin: dto.origin,
+        destination: dto.destination,
+        coordinatorId: coordinator?.id,
+        coordinatorUserId: coordinatorUser?.id,
+        coordinatorName,
+        coordinatorBankName: coordinator?.bankName,
+        coordinatorBankAccountNo: coordinator?.bankAccountNumber,
+        coordinatorBankAccountHolder: coordinator?.bankAccountHolder,
+        coordinatorPhone: coordinator?.phone,
+        totalSpjs,
+        totalTickets,
+        totalAmount,
+        paymentDate: dto.paymentDate,
+        bankAccountId: dto.bankAccountId,
+        referenceNumber: dto.referenceNumber,
+        receiptUrl: dto.receiptUrl,
+        journalId,
+        status: CoordinationFeeBatchStatus.COMPLETED,
+        notes: dto.notes,
+        createdById: userId,
+      });
+
+      const savedBatch = await manager.save(batch);
+
+      // Update seluruh fee yang dibayar
+      for (const f of fees) {
+        f.status = SpjCoordinationFeeStatus.PAID;
+        f.settlementBatchId = savedBatch.id;
+        await manager.save(f);
+      }
+
+      return savedBatch.id;
     });
 
-    const savedBatch = await this.batchRepo.save(batch);
-
-    // Update seluruh fee yang dibayar
-    for (const f of fees) {
-      f.status = SpjCoordinationFeeStatus.PAID;
-      f.settlementBatchId = savedBatch.id;
-      await this.spjFeeRepo.save(f);
-    }
-
-    return this.getBatchDetail(savedBatch.id);
+    return this.getBatchDetail(savedBatchId);
   }
 
   /**
    * Mengambil riwayat batch pembayaran gelondongan
    */
   async getBatches(): Promise<CoordinationFeeBatchEntity[]> {
-    return this.batchRepo.find({
-      relations: ['bankAccount', 'createdBy', 'coordinator', 'coordinatorUser'],
+    const batches = await this.batchRepo.find({
+      relations: ['journal', 'bankAccount', 'createdBy', 'coordinator', 'coordinatorUser'],
       order: { createdAt: 'DESC' },
     });
+
+    for (const b of batches) {
+      if (!b.bankAccount && b.bankAccountId) {
+        const bank = await this.bankAccountRepo.findOne({ where: { id: b.bankAccountId } });
+        if (bank) {
+          b.bankAccount = {
+            id: bank.id,
+            name: `${bank.bankName} - ${bank.accountName}`,
+            code: bank.code,
+          } as any;
+        }
+      }
+    }
+
+    return batches;
   }
 
   /**
@@ -533,6 +673,7 @@ export class CoordinationFeesService {
     const batch = await this.batchRepo.findOne({
       where: { id: batchId },
       relations: [
+        'journal',
         'bankAccount',
         'createdBy',
         'coordinator',
@@ -546,6 +687,17 @@ export class CoordinationFeesService {
 
     if (!batch) {
       throw new NotFoundException(`Batch ID '${batchId}' tidak ditemukan.`);
+    }
+
+    if (!batch.bankAccount && batch.bankAccountId) {
+      const bank = await this.bankAccountRepo.findOne({ where: { id: batch.bankAccountId } });
+      if (bank) {
+        batch.bankAccount = {
+          id: bank.id,
+          name: `${bank.bankName} - ${bank.accountName}`,
+          code: bank.code,
+        } as any;
+      }
     }
 
     // Format pesan WhatsApp rincian siap kirim

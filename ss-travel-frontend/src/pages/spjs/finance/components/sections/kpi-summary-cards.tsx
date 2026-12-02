@@ -69,7 +69,15 @@ export default function KpiSummaryCards({
           </CardTitle>
         </CardHeader>
         <CardContent className="px-4 pb-3">
-          <p className="text-[11px] text-muted-foreground">Wajib kembali ke kasir</p>
+          <p className="text-[11px] text-muted-foreground">
+            {Number(uj?.totalReturned || 0) > 0 ? (
+              <span className="text-emerald-700 dark:text-emerald-300 font-medium">
+                Pengembalian fisik {formatRupiah(uj?.totalReturned)}
+              </span>
+            ) : (
+              'Wajib kembali ke kasir'
+            )}
+          </p>
         </CardContent>
       </Card>
 

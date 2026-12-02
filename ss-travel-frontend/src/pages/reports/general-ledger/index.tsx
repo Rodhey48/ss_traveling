@@ -9,7 +9,9 @@ import {
   CheckCircle2,
   AlertTriangle,
   RotateCcw,
+  MapPin,
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -231,11 +233,17 @@ export default function GeneralLedgerPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL" className="text-xs">Semua Akun dengan Mutasi</SelectItem>
-                  {postableAccounts.map((acc) => (
-                    <SelectItem key={acc.id} value={acc.id} className="text-xs">
-                      {acc.code} - {acc.name}
-                    </SelectItem>
-                  ))}
+                  {postableAccounts.map((acc) => {
+                    const isPool =
+                      acc.code === '11101' ||
+                      acc.name.toLowerCase().includes('rempoa') ||
+                      acc.name.toLowerCase().includes('ciputat');
+                    return (
+                      <SelectItem key={acc.id} value={acc.id} className="text-xs">
+                        {acc.code} - {acc.name} {isPool ? '(Garasi Ciputat - Rempoa)' : ''}
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
@@ -308,104 +316,160 @@ export default function GeneralLedgerPage() {
             </div>
           ) : (
             <div className="space-y-6">
-              {glResponse.accounts.map((acc) => (
-                <div key={acc.accountId} className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md border border-slate-200/80 dark:border-white/10 rounded-xl shadow-xs overflow-hidden">
-                  {/* ACCOUNT HEADER */}
-                  <div className="bg-slate-50/80 dark:bg-white/5 px-4 py-3 border-b border-slate-200/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-sm text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 px-2 py-0.5 rounded">
-                        {acc.accountCode}
-                      </span>
-                      <span className="font-bold text-foreground text-sm">{acc.accountName}</span>
-                      <Badge variant="outline" className="text-[10px]">
-                        {acc.accountType}
-                      </Badge>
-                      <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                        Saldo Normal: {acc.normalBalance}
-                      </Badge>
+              {glResponse.accounts.map((acc) => {
+                const isNegativeAsset =
+                  acc.accountType === 'ASSET' &&
+                  acc.normalBalance === 'DEBIT' &&
+                  Number(acc.endingBalance) < 0;
+
+                const isPoolAccount =
+                  acc.accountCode === '11101' ||
+                  acc.accountName.toLowerCase().includes('rempoa') ||
+                  acc.accountName.toLowerCase().includes('ciputat');
+
+                return (
+                  <div key={acc.accountId} className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md border border-slate-200/80 dark:border-white/10 rounded-xl shadow-xs overflow-hidden">
+                    {/* ACCOUNT HEADER */}
+                    <div className="bg-slate-50/80 dark:bg-white/5 px-4 py-3 border-b border-slate-200/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-bold text-sm text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 px-2 py-0.5 rounded">
+                          {acc.accountCode}
+                        </span>
+                        <span className="font-bold text-foreground text-sm">{acc.accountName}</span>
+
+                        {isPoolAccount && (
+                          <Badge variant="outline" className="text-[10px] border-amber-400 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 gap-1 font-medium">
+                            <MapPin className="w-2.5 h-2.5 text-amber-600" /> Pool Ciputat - Rempoa
+                          </Badge>
+                        )}
+
+                        {isNegativeAsset && (
+                          <Badge variant="destructive" className="text-[10px] bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 gap-1 font-semibold animate-pulse">
+                            <AlertTriangle className="w-3 h-3 text-rose-600" /> Saldo Kas Negatif (Overdraft)
+                          </Badge>
+                        )}
+
+                        <Badge variant="outline" className="text-[10px]">
+                          {acc.accountType}
+                        </Badge>
+                        <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                          Saldo Normal: {acc.normalBalance}
+                        </Badge>
+                      </div>
+
+                      <div className="flex items-center gap-4 text-xs font-mono">
+                        <div>
+                          <span className="text-muted-foreground text-[10px] block font-sans">Saldo Awal</span>
+                          <span className="font-semibold text-foreground">
+                            Rp {Number(acc.openingBalance).toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground text-[10px] block font-sans">Mutasi Debit</span>
+                          <span className="font-semibold text-blue-700 dark:text-blue-400">
+                            Rp {Number(acc.totalDebit).toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground text-[10px] block font-sans">Mutasi Kredit</span>
+                          <span className="font-semibold text-rose-700 dark:text-rose-400">
+                            Rp {Number(acc.totalCredit).toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        <div className="border-l border-slate-200 dark:border-white/10 pl-4">
+                          <span className="text-muted-foreground text-[10px] block font-sans">Saldo Akhir</span>
+                          <span
+                            className={cn(
+                              'font-bold text-sm',
+                              isNegativeAsset
+                                ? 'text-rose-600 dark:text-rose-400 font-black'
+                                : 'text-emerald-800 dark:text-emerald-300',
+                            )}
+                          >
+                            Rp {Number(acc.endingBalance).toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-4 text-xs font-mono">
-                      <div>
-                        <span className="text-muted-foreground text-[10px] block font-sans">Saldo Awal</span>
-                        <span className="font-semibold text-foreground">
-                          Rp {Number(acc.openingBalance).toLocaleString('id-ID')}
-                        </span>
+                    {isNegativeAsset && (
+                      <div className="mx-4 my-2.5 p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-800 dark:text-rose-300 flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5">
+                          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="font-bold text-[12px]">Peringatan Audit Kas: Saldo Kas Mengalami Defisit (Overdraft Rp {Math.abs(Number(acc.endingBalance)).toLocaleString('id-ID')})</p>
+                            <p className="text-[11px] text-rose-700 dark:text-rose-300/90 mt-0.5">
+                              Pengeluaran kas fisik (pencairan UJ) telah dibukukan tanpa adanya saldo awal kas atau transfer pengisian kas (replenishment) dari Bank. Secara akuntansi neraca tetap seimbang, namun secara fisik laci kasir pool tidak boleh bernilai negatif.
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <span className="text-muted-foreground text-[10px] block font-sans">Mutasi Debit</span>
-                        <span className="font-semibold text-blue-700 dark:text-blue-400">
-                          Rp {Number(acc.totalDebit).toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground text-[10px] block font-sans">Mutasi Kredit</span>
-                        <span className="font-semibold text-rose-700 dark:text-rose-400">
-                          Rp {Number(acc.totalCredit).toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                      <div className="border-l border-slate-200 dark:border-white/10 pl-4">
-                        <span className="text-muted-foreground text-[10px] block font-sans">Saldo Akhir</span>
-                        <span className="font-bold text-emerald-800 dark:text-emerald-300 text-sm">
-                          Rp {Number(acc.endingBalance).toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                    )}
 
-                  {/* LINES TABLE */}
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50/50 dark:bg-white/5 text-muted-foreground border-b border-slate-100 dark:border-white/5 uppercase text-[10px] font-semibold">
-                        <tr>
-                          <th className="py-2.5 px-3">Tanggal</th>
-                          <th className="py-2.5 px-3">No Jurnal</th>
-                          <th className="py-2.5 px-3">Sumber</th>
-                          <th className="py-2.5 px-3">Keterangan Transaksi</th>
-                          <th className="py-2.5 px-3 text-right">Debit</th>
-                          <th className="py-2.5 px-3 text-right">Kredit</th>
-                          <th className="py-2.5 px-3 text-right">Saldo Berjalan</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-white/5 font-mono">
-                        {acc.lines.length === 0 ? (
+                    {/* LINES TABLE */}
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50/50 dark:bg-white/5 text-muted-foreground border-b border-slate-100 dark:border-white/5 uppercase text-[10px] font-semibold">
                           <tr>
-                            <td colSpan={7} className="text-center py-4 text-muted-foreground font-sans text-xs">
-                              Tidak ada mutasi dalam rentang tanggal ini. (Hanya membawa saldo awal)
-                            </td>
+                            <th className="py-2.5 px-3">Tanggal</th>
+                            <th className="py-2.5 px-3">No Jurnal</th>
+                            <th className="py-2.5 px-3">Sumber</th>
+                            <th className="py-2.5 px-3">Keterangan Transaksi</th>
+                            <th className="py-2.5 px-3 text-right">Debit</th>
+                            <th className="py-2.5 px-3 text-right">Kredit</th>
+                            <th className="py-2.5 px-3 text-right">Saldo Berjalan</th>
                           </tr>
-                        ) : (
-                          acc.lines.map((line) => (
-                            <tr key={line.lineId} className="hover:bg-slate-50/60 dark:hover:bg-white/5 transition-colors">
-                              <td className="py-2 px-3 text-muted-foreground font-sans">{line.journalDate}</td>
-                              <td className="py-2 px-3 font-bold text-blue-700 dark:text-blue-400">{line.journalNo}</td>
-                              <td className="py-2 px-3">
-                                <Badge variant="outline" className="text-[9px]">
-                                  {line.sourceType}
-                                </Badge>
-                              </td>
-                              <td className="py-2 px-3 text-foreground font-sans">{line.description}</td>
-                              <td className="py-2 px-3 text-right text-foreground">
-                                {Number(line.debit) > 0
-                                  ? `Rp ${Number(line.debit).toLocaleString('id-ID')}`
-                                  : '-'}
-                              </td>
-                              <td className="py-2 px-3 text-right text-foreground">
-                                {Number(line.credit) > 0
-                                  ? `Rp ${Number(line.credit).toLocaleString('id-ID')}`
-                                  : '-'}
-                              </td>
-                              <td className="py-2 px-3 text-right font-bold text-emerald-800 dark:text-emerald-300">
-                                Rp {Number(line.runningBalance).toLocaleString('id-ID')}
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-white/5 font-mono">
+                          {acc.lines.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="text-center py-4 text-muted-foreground font-sans text-xs">
+                                Tidak ada mutasi dalam rentang tanggal ini. (Hanya membawa saldo awal)
                               </td>
                             </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
+                          ) : (
+                            acc.lines.map((line) => {
+                              const isNegativeLine = Number(line.runningBalance) < 0 && acc.accountType === 'ASSET' && acc.normalBalance === 'DEBIT';
+                              return (
+                                <tr key={line.lineId} className="hover:bg-slate-50/60 dark:hover:bg-white/5 transition-colors">
+                                  <td className="py-2 px-3 text-muted-foreground font-sans">{line.journalDate}</td>
+                                  <td className="py-2 px-3 font-bold text-blue-700 dark:text-blue-400">{line.journalNo}</td>
+                                  <td className="py-2 px-3">
+                                    <Badge variant="outline" className="text-[9px]">
+                                      {line.sourceType}
+                                    </Badge>
+                                  </td>
+                                  <td className="py-2 px-3 text-foreground font-sans">{line.description}</td>
+                                  <td className="py-2 px-3 text-right text-foreground">
+                                    {Number(line.debit) > 0
+                                      ? `Rp ${Number(line.debit).toLocaleString('id-ID')}`
+                                      : '-'}
+                                  </td>
+                                  <td className="py-2 px-3 text-right text-foreground">
+                                    {Number(line.credit) > 0
+                                      ? `Rp ${Number(line.credit).toLocaleString('id-ID')}`
+                                      : '-'}
+                                  </td>
+                                  <td
+                                    className={cn(
+                                      'py-2 px-3 text-right font-bold',
+                                      isNegativeLine
+                                        ? 'text-rose-600 dark:text-rose-400 font-black'
+                                        : 'text-emerald-800 dark:text-emerald-300',
+                                    )}
+                                  >
+                                    Rp {Number(line.runningBalance).toLocaleString('id-ID')}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </TabsContent>
@@ -470,6 +534,19 @@ export default function GeneralLedgerPage() {
             )}
           </div>
 
+          {/* BANNER PERINGATAN INTEGRITAS KAS JIKA ADA KAS DEFISIT/OVERDRAFT */}
+          {tbResponse &&
+            tbResponse.items.some(
+              (i) => i.accountType === 'ASSET' && i.normalBalance === 'DEBIT' && Number(i.endingCredit) > 0,
+            ) && (
+              <div className="p-3.5 bg-amber-50 dark:bg-amber-950/20 border border-amber-300/80 dark:border-amber-700/50 rounded-xl text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold">Peringatan Integritas Kas &amp; Bank:</span> Neraca saldo tercatat seimbang (Debit = Kredit), namun terdeteksi akun kas fisik dengan saldo posisi Kredit (kas defisit/negatif). Di operasional nyata, laci kasir pool memerlukan pencatatan Saldo Awal Kas atau transaksi Fund Transfer (replenishment) dari Bank sebelum pencairan UJ.
+                </div>
+              </div>
+            )}
+
           {isTbLoading ? (
             <div className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md p-16 text-center text-muted-foreground rounded-xl border border-slate-200/80 dark:border-white/10">
               <RefreshCw className="h-6 w-6 animate-spin mx-auto text-blue-600 mb-2" />
@@ -508,34 +585,65 @@ export default function GeneralLedgerPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-white/5 font-mono text-[11px]">
-                    {tbResponse.items.map((item) => (
-                      <tr key={item.accountId} className="hover:bg-slate-50/70 dark:hover:bg-white/5 transition-colors">
-                        <td className="py-2 px-3 font-bold text-foreground border-r border-slate-100 dark:border-white/5">
-                          {item.accountCode}
-                        </td>
-                        <td className="py-2 px-3 font-sans text-foreground border-r border-slate-100 dark:border-white/5">
-                          {item.accountName}
-                        </td>
-                        <td className="py-2 px-2.5 text-right border-r border-slate-100 dark:border-white/5">
-                          {Number(item.openingDebit) > 0 ? Number(item.openingDebit).toLocaleString('id-ID') : '-'}
-                        </td>
-                        <td className="py-2 px-2.5 text-right border-r border-slate-100 dark:border-white/5">
-                          {Number(item.openingCredit) > 0 ? Number(item.openingCredit).toLocaleString('id-ID') : '-'}
-                        </td>
-                        <td className="py-2 px-2.5 text-right border-r border-slate-100 dark:border-white/5 text-blue-800 dark:text-blue-400">
-                          {Number(item.periodDebit) > 0 ? Number(item.periodDebit).toLocaleString('id-ID') : '-'}
-                        </td>
-                        <td className="py-2 px-2.5 text-right border-r border-slate-100 dark:border-white/5 text-rose-800 dark:text-rose-400">
-                          {Number(item.periodCredit) > 0 ? Number(item.periodCredit).toLocaleString('id-ID') : '-'}
-                        </td>
-                        <td className="py-2 px-2.5 text-right border-r border-slate-100 dark:border-white/5 font-bold text-foreground">
-                          {Number(item.endingDebit) > 0 ? Number(item.endingDebit).toLocaleString('id-ID') : '-'}
-                        </td>
-                        <td className="py-2 px-2.5 text-right font-bold text-foreground">
-                          {Number(item.endingCredit) > 0 ? Number(item.endingCredit).toLocaleString('id-ID') : '-'}
-                        </td>
-                      </tr>
-                    ))}
+                    {tbResponse.items.map((item) => {
+                      const isNegativeAsset =
+                        item.accountType === 'ASSET' &&
+                        item.normalBalance === 'DEBIT' &&
+                        Number(item.endingCredit) > 0;
+
+                      const isPoolAccount =
+                        item.accountCode === '11101' ||
+                        item.accountName.toLowerCase().includes('rempoa') ||
+                        item.accountName.toLowerCase().includes('ciputat');
+
+                      return (
+                        <tr key={item.accountId} className="hover:bg-slate-50/70 dark:hover:bg-white/5 transition-colors">
+                          <td className="py-2 px-3 font-bold text-foreground border-r border-slate-100 dark:border-white/5">
+                            {item.accountCode}
+                          </td>
+                          <td className="py-2 px-3 font-sans text-foreground border-r border-slate-100 dark:border-white/5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span>{item.accountName}</span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {isPoolAccount && (
+                                  <Badge variant="outline" className="text-[9px] py-0 px-1 border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 font-medium">
+                                    Pool Ciputat - Rempoa
+                                  </Badge>
+                                )}
+                                {isNegativeAsset && (
+                                  <Badge variant="outline" className="text-[9px] py-0 px-1 border-rose-400 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 font-bold gap-0.5">
+                                    <AlertTriangle className="w-2.5 h-2.5 text-rose-600" /> Overdraft Kas
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-2 px-2.5 text-right border-r border-slate-100 dark:border-white/5">
+                            {Number(item.openingDebit) > 0 ? Number(item.openingDebit).toLocaleString('id-ID') : '-'}
+                          </td>
+                          <td className="py-2 px-2.5 text-right border-r border-slate-100 dark:border-white/5">
+                            {Number(item.openingCredit) > 0 ? Number(item.openingCredit).toLocaleString('id-ID') : '-'}
+                          </td>
+                          <td className="py-2 px-2.5 text-right border-r border-slate-100 dark:border-white/5 text-blue-800 dark:text-blue-400">
+                            {Number(item.periodDebit) > 0 ? Number(item.periodDebit).toLocaleString('id-ID') : '-'}
+                          </td>
+                          <td className="py-2 px-2.5 text-right border-r border-slate-100 dark:border-white/5 text-rose-800 dark:text-rose-400">
+                            {Number(item.periodCredit) > 0 ? Number(item.periodCredit).toLocaleString('id-ID') : '-'}
+                          </td>
+                          <td className="py-2 px-2.5 text-right border-r border-slate-100 dark:border-white/5 font-bold text-foreground">
+                            {Number(item.endingDebit) > 0 ? Number(item.endingDebit).toLocaleString('id-ID') : '-'}
+                          </td>
+                          <td
+                            className={cn(
+                              'py-2 px-2.5 text-right font-bold',
+                              isNegativeAsset ? 'text-rose-600 dark:text-rose-400 font-black' : 'text-foreground',
+                            )}
+                          >
+                            {Number(item.endingCredit) > 0 ? Number(item.endingCredit).toLocaleString('id-ID') : '-'}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                   <tfoot className="bg-slate-100/80 dark:bg-white/10 font-mono font-bold text-xs text-foreground border-t-2 border-slate-300 dark:border-white/20">
                     <tr>
@@ -712,24 +820,21 @@ export default function GeneralLedgerPage() {
                 </div>
               </div>
 
-              {/* II. BEBAN OPERASIONAL */}
+              {/* II. BEBAN LANGSUNG PERJALANAN / HPP TRANSPORTASI */}
               <div className="space-y-3">
                 <div className="flex justify-between items-center bg-slate-100/80 dark:bg-white/5 p-2.5 rounded-lg text-xs font-bold text-foreground">
-                  <span>II. BEBAN OPERASIONAL ARMADA, KRU &amp; POOL</span>
+                  <span>II. BEBAN LANGSUNG PERJALANAN (HPP TRANSPORTASI)</span>
                   <span className="font-mono text-rose-800 dark:text-rose-400">
-                    Rp {Number(pnlResponse.expenses.totalExpense).toLocaleString('id-ID')}
+                    Rp {Number(pnlResponse.expenses.directCosts || 0).toLocaleString('id-ID')}
                   </span>
                 </div>
 
-                {/* Sub-Kelompok Beban */}
+                {/* Sub-Kelompok Beban Langsung */}
                 <div className="pl-4 space-y-3 text-xs">
                   {[
-                    { label: 'Beban Langsung BBM & Fasilitas Armada', groups: pnlResponse.expenses.directFleetCosts },
-                    { label: 'Beban Kompensasi & Hak Kru Operasional', groups: pnlResponse.expenses.crewCosts },
-                    { label: 'Beban Komisi Agen & Korlap Rekanan', groups: pnlResponse.expenses.agentPartnerCosts },
-                    { label: 'Beban Perawatan Bengkel & Derek Darurat', groups: pnlResponse.expenses.maintenanceCosts },
-                    { label: 'Beban Umum & Operasional Pool', groups: pnlResponse.expenses.generalPoolCosts },
-                    { label: 'Beban Lain-lain & Selisih Kasir', groups: pnlResponse.expenses.otherCosts },
+                    { label: 'Beban Langsung BBM, Tol & Fasilitas Armada (COA 51, 52)', groups: pnlResponse.expenses.directFleetCosts },
+                    { label: 'Beban Kompensasi & Hak Kru Operasional (COA 53)', groups: pnlResponse.expenses.crewCosts },
+                    { label: 'Beban Komisi Agen & Korlap Rekanan (COA 54, 52105)', groups: pnlResponse.expenses.agentPartnerCosts },
                   ].map((cat, idx) => (
                     <div key={idx} className="space-y-1">
                       <div className="font-bold text-foreground border-b border-slate-200/80 dark:border-white/10 pb-0.5">{cat.label}</div>
@@ -754,15 +859,81 @@ export default function GeneralLedgerPage() {
                 </div>
               </div>
 
-              {/* SUMMARY LABA KOTOR & BERSIH */}
+              {/* SUBTOTAL MARGIN KOTOR KONTRIBUSI */}
+              <div className="flex justify-between items-center p-3 rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/5 font-mono text-xs">
+                <div className="font-sans font-bold flex items-center gap-2">
+                  <span>LABA / (RUGI) KOTOR KONTRIBUSI (GROSS MARGIN)</span>
+                  <Badge variant="outline" className="text-[10px] font-normal border-slate-300 dark:border-zinc-700">
+                    Pendapatan - Beban Langsung
+                  </Badge>
+                </div>
+                <span
+                  className={`font-bold text-sm ${
+                    Number(pnlResponse.grossProfit) >= 0
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-red-700 dark:text-red-400'
+                  }`}
+                >
+                  Rp {Number(pnlResponse.grossProfit).toLocaleString('id-ID')}
+                </span>
+              </div>
+
+              {/* III. BEBAN OPERASIONAL POOL, UMUM & NON-OPS */}
+              <div className="space-y-3">
+                <div className="flex justify-between items-center bg-slate-100/80 dark:bg-white/5 p-2.5 rounded-lg text-xs font-bold text-foreground">
+                  <span>III. BEBAN OPERASIONAL POOL, UMUM &amp; PEMELIHARAAN</span>
+                  <span className="font-mono text-rose-800 dark:text-rose-400">
+                    Rp {Number(pnlResponse.expenses.operatingExpenses || 0).toLocaleString('id-ID')}
+                  </span>
+                </div>
+
+                {/* Sub-Kelompok Beban Tidak Langsung */}
+                <div className="pl-4 space-y-3 text-xs">
+                  {[
+                    { label: 'Beban Perawatan Bengkel & Derek Darurat (COA 55)', groups: pnlResponse.expenses.maintenanceCosts },
+                    { label: 'Beban Umum & Operasional Pool (COA 56, 57)', groups: pnlResponse.expenses.generalPoolCosts },
+                    { label: 'Beban Lain-lain & Selisih Kasir (COA 58, 59)', groups: pnlResponse.expenses.otherCosts },
+                  ].map((cat, idx) => (
+                    <div key={idx} className="space-y-1">
+                      <div className="font-bold text-foreground border-b border-slate-200/80 dark:border-white/10 pb-0.5">{cat.label}</div>
+                      {cat.groups.length === 0 ? (
+                        <div className="pl-2 text-[11px] text-muted-foreground italic py-1">Rp 0 (Tidak ada transaksi)</div>
+                      ) : (
+                        cat.groups.map((grp) => (
+                          <div key={grp.groupCode} className="pl-2 space-y-0.5">
+                            <div className="flex justify-between font-semibold text-foreground">
+                              <span>{grp.groupName}</span>
+                              <span className="font-mono">Rp {Number(grp.subtotal).toLocaleString('id-ID')}</span>
+                            </div>
+                            <div className="pl-3 space-y-0.5 text-muted-foreground text-[11px]">
+                              {grp.accounts.map((acc) => (
+                                <div key={acc.accountCode} className="flex justify-between">
+                                  <span>{acc.accountCode} - {acc.accountName}</span>
+                                  <span className="font-mono">Rp {Number(acc.amount).toLocaleString('id-ID')}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* SUMMARY LABA OPERASIONAL & LABA BERSIH */}
               <div className="border-t-2 border-slate-300 dark:border-white/20 pt-4 space-y-2 text-xs font-mono">
                 <div className="flex justify-between text-foreground">
-                  <span className="font-sans font-bold">Laba Kotor (Gross Margin)</span>
-                  <span className="font-bold">Rp {Number(pnlResponse.grossProfit).toLocaleString('id-ID')}</span>
-                </div>
-                <div className="flex justify-between text-foreground">
-                  <span className="font-sans font-bold">Laba Operasional (Operating Profit)</span>
-                  <span className="font-bold">Rp {Number(pnlResponse.operatingProfit).toLocaleString('id-ID')}</span>
+                  <span className="font-sans font-bold">Laba / (Rugi) Operasional (Operating Profit/Loss)</span>
+                  <span
+                    className={`font-bold ${
+                      Number(pnlResponse.operatingProfit) >= 0
+                        ? 'text-foreground'
+                        : 'text-red-700 dark:text-red-400'
+                    }`}
+                  >
+                    Rp {Number(pnlResponse.operatingProfit).toLocaleString('id-ID')}
+                  </span>
                 </div>
                 <div
                   className={`flex justify-between p-3 rounded-xl border text-sm font-bold ${
@@ -771,7 +942,9 @@ export default function GeneralLedgerPage() {
                       : 'bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-300 border-red-300 dark:border-red-800/60'
                   }`}
                 >
-                  <span className="font-sans">LABA BERSIH PERIODE BERJALAN (NET INCOME)</span>
+                  <span className="font-sans">
+                    {Number(pnlResponse.netIncome) >= 0 ? 'LABA BERSIH' : 'RUGI BERSIH'} PERIODE BERJALAN (NET INCOME)
+                  </span>
                   <span className="text-base">Rp {Number(pnlResponse.netIncome).toLocaleString('id-ID')}</span>
                 </div>
               </div>
@@ -827,6 +1000,17 @@ export default function GeneralLedgerPage() {
             )}
           </div>
 
+          {/* BANNER PERINGATAN OVERDRAFT NERACA JIKA ADA ASET KAS NEGATIF */}
+          {bsResponse &&
+            bsResponse.assets.categories.some((cat) => cat.items.some((it) => Number(it.amount) < 0)) && (
+              <div className="p-3.5 bg-amber-50 dark:bg-amber-950/20 border border-amber-300/80 dark:border-amber-700/50 rounded-xl text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold">Catatan Neraca Kas:</span> Neraca seimbang, namun terdeteksi saldo kas fisik bernilai negatif (Overdraft) pada pos Kas dan Setara Kas. Di operasional kasir, hal ini menandakan pengeluaran kas melebihi modal kas yang disetor. Kasir pool memerlukan transaksi transfer pengisian kas (replenishment) dari Bank.
+                </div>
+              </div>
+            )}
+
           {isBsLoading ? (
             <div className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md p-16 text-center text-muted-foreground rounded-xl border border-slate-200/80 dark:border-white/10">
               <RefreshCw className="h-6 w-6 animate-spin mx-auto text-blue-600 mb-2" />
@@ -859,12 +1043,39 @@ export default function GeneralLedgerPage() {
                         <span className="font-mono">Rp {Number(cat.subtotal).toLocaleString('id-ID')}</span>
                       </div>
                       <div className="pl-3 space-y-0.5 text-muted-foreground text-[11px]">
-                        {cat.items.map((item) => (
-                          <div key={item.accountCode} className="flex justify-between">
-                            <span>{item.accountCode} - {item.accountName}</span>
-                            <span className="font-mono">Rp {Number(item.amount).toLocaleString('id-ID')}</span>
-                          </div>
-                        ))}
+                        {cat.items.map((item) => {
+                          const isNegative = Number(item.amount) < 0;
+                          const isPoolItem =
+                            item.accountCode === '11101' ||
+                            item.accountName.toLowerCase().includes('rempoa') ||
+                            item.accountName.toLowerCase().includes('ciputat');
+
+                          return (
+                            <div key={item.accountCode} className="flex justify-between items-center py-0.5">
+                              <div className="flex items-center gap-1.5">
+                                <span>{item.accountCode} - {item.accountName}</span>
+                                {isPoolItem && (
+                                  <Badge variant="outline" className="text-[9px] py-0 px-1 border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 font-medium">
+                                    Pool Ciputat - Rempoa
+                                  </Badge>
+                                )}
+                                {isNegative && (
+                                  <Badge variant="outline" className="text-[9px] py-0 px-1 border-rose-400 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 font-bold gap-0.5">
+                                    <AlertTriangle className="w-2.5 h-2.5 text-rose-600" /> Overdraft Kas
+                                  </Badge>
+                                )}
+                              </div>
+                              <span
+                                className={cn(
+                                  'font-mono font-semibold',
+                                  isNegative ? 'text-rose-600 dark:text-rose-400 font-black' : '',
+                                )}
+                              >
+                                Rp {Number(item.amount).toLocaleString('id-ID')}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   ))}

@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, In, EntityManager } from 'typeorm';
@@ -40,6 +41,7 @@ import {
 } from '../../@models';
 import { AccountingPostingService } from '../../finance/services/accounting-posting.service';
 import { DocumentSequenceService } from '../../finance/services/document-sequence.service';
+import { CoordinationFeesService } from '../../finance/services/coordination-fees.service';
 import { MoneyHelper } from '../../@common/helpers/money.helper';
 import { CreateSettlementDto, CashierFilterQueryDto } from '../../@dto/cashier';
 
@@ -108,6 +110,8 @@ export class CashierSettlementService {
     private readonly accountingPostingService: AccountingPostingService,
     private readonly documentSequenceService: DocumentSequenceService,
     private readonly dataSource: DataSource,
+    @Optional()
+    private readonly coordinationFeesService?: CoordinationFeesService,
   ) {}
 
   /**
@@ -457,7 +461,7 @@ export class CashierSettlementService {
     dto: CreateSettlementDto,
     cashierId: string,
   ): Promise<CrewCashSettlementEntity> {
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const spj = await manager.findOne<SpjEntity>(SpjEntity, {
         where: { id: dto.spjId },
         relations: ['vehicle', 'businessUnit', 'profitCenter', 'revenueDeclarations', 'crewMealPayments', 'crewAssignments'],
@@ -747,6 +751,17 @@ export class CashierSettlementService {
 
       return savedSettlement;
     });
+
+    // Otomasi pembekuan & posting jurnal akrual Uang Koordinasi Lapangan saat kasir menyelesaikan SPJ (SETTLED)
+    if (this.coordinationFeesService && result.status === CrewCashSettlementStatus.VERIFIED) {
+      try {
+        await this.coordinationFeesService.syncSpjCoordinationFees(dto.spjId, cashierId);
+      } catch (korErr) {
+        console.error('Error syncing coordination fees on cashier settlement:', korErr);
+      }
+    }
+
+    return result;
   }
 
   /**

@@ -19,7 +19,9 @@ import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -43,12 +45,14 @@ import { CoordinationFeeService } from '@/services/coordination-fee.service';
 import { PartnerService } from '@/services/partner.service';
 import { RouteService } from '@/services/route.service';
 import type {
+  BankAccount,
   CashAccount,
   CoordinationFeeBatch,
   Coordinator,
   CoordinatorFeeRule,
   Route,
   SpjCoordinationFee,
+  SpjRevenueDeclaration,
 } from '@/types';
 import {
   Building2,
@@ -69,6 +73,7 @@ import {
   Send,
   ShieldAlert,
   Users,
+  BookOpen,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -81,7 +86,8 @@ export default function CoordinationFeesPage() {
   const [pendingFees, setPendingFees] = useState<SpjCoordinationFee[]>([]);
   const [batches, setBatches] = useState<CoordinationFeeBatch[]>([]);
   const [rules, setRules] = useState<CoordinatorFeeRule[]>([]);
-  const [bankAccounts, setBankAccounts] = useState<CashAccount[]>([]);
+  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+  const [cashAccounts, setCashAccounts] = useState<CashAccount[]>([]);
   const [availableRoutes, setAvailableRoutes] = useState<Route[]>([]);
   const [availableCoordinators, setAvailableCoordinators] = useState<Coordinator[]>([]);
 
@@ -127,7 +133,7 @@ export default function CoordinationFeesPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [pendingRes, batchRes, ruleRes, accountsRes, routesRes, coordRes] = await Promise.all([
+      const [pendingRes, batchRes, ruleRes, banksRes, cashRes, routesRes, coordRes] = await Promise.all([
         CoordinationFeeService.getPendingFees({
           routeId: selectedRouteId === 'ALL' ? undefined : selectedRouteId,
           coordinatorId: selectedCoordinatorId === 'ALL' ? undefined : selectedCoordinatorId,
@@ -135,6 +141,7 @@ export default function CoordinationFeesPage() {
         }),
         CoordinationFeeService.getBatches(),
         CoordinationFeeService.getRules(),
+        CashBankService.findAllBankAccounts(),
         CashBankService.findAllCashAccounts({ includeInactive: false }),
         RouteService.findAll(),
         PartnerService.findAllCoordinators(),
@@ -143,7 +150,22 @@ export default function CoordinationFeesPage() {
       setPendingFees(pendingRes || []);
       setBatches(batchRes || []);
       setRules(ruleRes || []);
-      setBankAccounts(accountsRes.data || []);
+      
+      const banks = (banksRes.data || []).filter((b: BankAccount) => b.isActive);
+      const cash = (cashRes.data || []).filter((c: CashAccount) => c.isActive);
+      setBankAccounts(banks);
+      setCashAccounts(cash);
+
+      if (!batchBankAccountId && banks.length > 0) {
+        const preferredBank =
+          banks.find((b: BankAccount) => b.accountName?.includes('AKAP') || b.code?.includes('AKAP')) ||
+          banks.find((b: BankAccount) => b.bankName === 'BCA') ||
+          banks[0];
+        if (preferredBank) {
+          setBatchBankAccountId(preferredBank.id);
+        }
+      }
+
       if (routesRes.status && Array.isArray(routesRes.data)) {
         setAvailableRoutes(routesRes.data);
       }
@@ -245,7 +267,15 @@ export default function CoordinationFeesPage() {
       setBatchNotes('');
       loadData();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Gagal memproses pembayaran gelondongan.');
+      const msg = err.response?.data?.message || '';
+      if (msg.includes('sudah pernah diposting')) {
+        toast.info('Transaksi telah tercatat di pembukuan. Memperbarui status tagihan...');
+        setBatchModalOpen(false);
+        setSelectedFeeIds([]);
+        loadData();
+      } else {
+        toast.error(msg || 'Gagal memproses pembayaran gelondongan.');
+      }
     } finally {
       setBatchSubmitting(false);
     }
@@ -442,8 +472,30 @@ export default function CoordinationFeesPage() {
               <Table>
                 <TableHeader className="bg-slate-50 dark:bg-zinc-900/60">
                   <TableRow>
-                    <TableHead className="w-10 text-center">Pilih</TableHead>
-                    <TableHead className="text-xs font-semibold">No. SPJ &amp; Bus</TableHead>
+                    <TableHead className="w-10 text-center sticky left-0 z-20 bg-slate-50 dark:bg-zinc-900">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={selectedFeeIds.length > 0 && selectedFeeIds.length === pendingFees.length}
+                        aria-label="Pilih semua tagihan uang koordinasi"
+                        onClick={selectAllPending}
+                        className={`w-4 h-4 rounded mx-auto flex items-center justify-center border cursor-pointer transition-colors focus:outline-hidden focus:ring-2 focus:ring-amber-500 focus:ring-offset-1 ${
+                          selectedFeeIds.length > 0 && selectedFeeIds.length === pendingFees.length
+                            ? 'bg-amber-600 border-amber-600 text-white'
+                            : selectedFeeIds.length > 0
+                              ? 'bg-amber-100 border-amber-600 text-amber-800'
+                              : 'border-slate-300 dark:border-zinc-700 bg-background hover:border-amber-400'
+                        }`}
+                      >
+                        {selectedFeeIds.length > 0 && selectedFeeIds.length === pendingFees.length && (
+                          <Check className="w-3 h-3 stroke-3" />
+                        )}
+                        {selectedFeeIds.length > 0 && selectedFeeIds.length < pendingFees.length && (
+                          <div className="w-1.5 h-1.5 bg-amber-600 rounded-xs" />
+                        )}
+                      </button>
+                    </TableHead>
+                    <TableHead className="text-xs font-semibold sticky left-10 z-20 bg-slate-50 dark:bg-zinc-900 min-w-44 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">No. SPJ &amp; Bus</TableHead>
                     <TableHead className="text-xs font-semibold">Rute Perjalanan</TableHead>
                     <TableHead className="text-xs font-semibold min-w-56">Koordinator Lapangan &amp; Kontak</TableHead>
                     <TableHead className="text-xs font-semibold min-w-56">Rekening Tujuan Transfer</TableHead>
@@ -480,24 +532,56 @@ export default function CoordinationFeesPage() {
                               : 'hover:bg-muted/20'
                             }`}
                         >
-                          <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                            <div
+                          <TableCell
+                            className={`text-center sticky left-0 z-10 ${
+                              isSelected
+                                ? 'bg-amber-50/95 dark:bg-amber-950/95'
+                                : 'bg-white dark:bg-zinc-950'
+                            }`}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked={isSelected}
+                              aria-label={`Pilih kewajiban uang koordinasi SPJ ${fee.spj?.spjNo || 'SPJ'}`}
                               onClick={() => toggleSelectFee(fee.id)}
-                              className={`w-4 h-4 rounded mx-auto flex items-center justify-center border cursor-pointer transition-colors ${isSelected
+                              onKeyDown={(e) => {
+                                if (e.key === ' ' || e.key === 'Enter') {
+                                  e.preventDefault();
+                                  toggleSelectFee(fee.id);
+                                }
+                              }}
+                              className={`w-4 h-4 rounded mx-auto flex items-center justify-center border cursor-pointer transition-colors focus:outline-hidden focus:ring-2 focus:ring-amber-500 focus:ring-offset-1 ${
+                                isSelected
                                   ? 'bg-amber-600 border-amber-600 text-white'
-                                  : 'border-slate-300 dark:border-zinc-700 bg-background'
-                                }`}
+                                  : 'border-slate-300 dark:border-zinc-700 bg-background hover:border-amber-400'
+                              }`}
                             >
                               {isSelected && <Check className="w-3 h-3 stroke-3" />}
-                            </div>
+                            </button>
                           </TableCell>
-                          <TableCell className="text-xs">
+                          <TableCell
+                            className={`text-xs sticky left-10 z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] ${
+                              isSelected
+                                ? 'bg-amber-50/95 dark:bg-amber-950/95'
+                                : 'bg-white dark:bg-zinc-950'
+                            }`}
+                          >
                             <span className="font-bold font-mono text-foreground block">
                               {fee.spj?.spjNo || 'SPJ'}
                             </span>
-                            <span className="text-[11px] text-muted-foreground font-mono">
+                            <span className="text-[11px] text-muted-foreground font-mono block">
                               🚌 {fee.spj?.vehicle?.plateNumber || 'Armada'} ({fee.spj?.vehicle?.nickname || fee.spj?.vehicle?.bodyModel || 'Bus'})
                             </span>
+                            {(fee.journal?.journalNo || fee.journalId) && (
+                              <Badge
+                                variant="outline"
+                                className="font-mono text-[9px] mt-1 py-0 px-1 border-blue-300 text-blue-700 bg-blue-50/70 dark:bg-blue-950/40 dark:text-blue-300 flex items-center gap-1 w-fit"
+                              >
+                                <span>📖</span> {fee.journal?.journalNo || 'Akrual GL'}
+                              </Badge>
+                            )}
                           </TableCell>
                           <TableCell className="text-xs">
                             <div className="font-semibold text-foreground">
@@ -561,14 +645,57 @@ export default function CoordinationFeesPage() {
                               <span className="text-muted-foreground italic text-[11px]">-</span>
                             )}
                           </TableCell>
-                          <TableCell className="text-xs text-center font-mono font-bold text-foreground">
-                            {fee.ticketCount} Pax
+                          <TableCell className="text-xs">
+                            {(() => {
+                              const legDeclarations = (fee.spj?.revenueDeclarations || []).filter((r: SpjRevenueDeclaration) => {
+                                if (r.spjLegId) return r.spjLegId === fee.spjLegId;
+                                return !fee.spjLegId || fee.spj?.legs?.[0]?.id === fee.spjLegId;
+                              });
+                              const cashTickets = legDeclarations
+                                .filter((r: SpjRevenueDeclaration) => r.settlementType === 'CASH_TO_CREW' || r.declarationType === 'TICKET_CASH')
+                                .reduce((sum: number, r: SpjRevenueDeclaration) => sum + (Number(r.ticketCount) || 0), 0);
+                              const bankTickets = legDeclarations
+                                .filter((r: SpjRevenueDeclaration) => r.settlementType === 'BANK_TRANSFER' || (r.declarationType === 'TICKET_AGENT' && r.settlementType !== 'CASH_TO_CREW'))
+                                .reduce((sum: number, r: SpjRevenueDeclaration) => sum + (Number(r.ticketCount) || 0), 0);
+                              const agentName = legDeclarations.find((r: SpjRevenueDeclaration) => r.settlementType === 'BANK_TRANSFER' && r.agent?.name)?.agent?.name;
+
+                              return (
+                                <div className="space-y-1 text-center">
+                                  <div className="font-mono font-bold text-foreground text-sm">
+                                    {fee.ticketCount} Pax
+                                  </div>
+                                  <div className="text-[10px] text-muted-foreground font-mono">
+                                    {fee.ticketCount} × {formatRupiah(fee.feePerPax)}
+                                  </div>
+                                  <div className="flex flex-wrap items-center justify-center gap-1 max-w-[200px] mx-auto">
+                                    {cashTickets > 0 && (
+                                      <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-medium border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                                        💵 {cashTickets} Tunai
+                                      </Badge>
+                                    )}
+                                    {bankTickets > 0 && (
+                                      <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-medium border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400" title={agentName || 'Transfer Bank'}>
+                                        🏦 {bankTickets} Bank {agentName ? `(${agentName.split(' ')[0]})` : ''}
+                                      </Badge>
+                                    )}
+                                    {cashTickets === 0 && bankTickets === 0 && fee.notes && (
+                                      <span className="text-[10px] text-muted-foreground font-mono">
+                                        {fee.notes.includes('(') ? fee.notes.split('|')[0].replace('Dasar Hitung: ', '') : `${fee.ticketCount} Tiket`}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </TableCell>
                           <TableCell className="text-xs font-mono text-right text-muted-foreground">
                             {formatRupiah(fee.feePerPax)}
                           </TableCell>
                           <TableCell className="text-xs font-mono font-bold text-right text-amber-700 dark:text-amber-300">
-                            {formatRupiah(fee.totalFee)}
+                            <div className="text-sm">{formatRupiah(fee.totalFee)}</div>
+                            <div className="text-[10px] text-muted-foreground font-normal">
+                              {fee.ticketCount} pax × {formatRupiah(fee.feePerPax)}
+                            </div>
                           </TableCell>
                           <TableCell className="text-center">
                             <Badge variant="outline" className="text-[10px] border-amber-400 text-amber-700 dark:text-amber-300 bg-amber-50/50 font-medium">
@@ -669,7 +796,18 @@ export default function CoordinationFeesPage() {
                     batches.map((batch) => (
                       <TableRow key={batch.id} className="hover:bg-muted/20">
                         <TableCell className="text-xs font-bold font-mono text-foreground">
-                          {batch.batchNo}
+                          <div>{batch.batchNo}</div>
+                          {batch.journal?.journalNo ? (
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <Badge variant="outline" className="text-[10px] font-mono border-blue-300 text-blue-700 dark:text-blue-300 bg-blue-50/60 dark:bg-blue-950/30 px-1 py-0 h-4">
+                                📖 {batch.journal.journalNo}
+                              </Badge>
+                            </div>
+                          ) : batch.journalId ? (
+                            <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                              JV: {batch.journalId.slice(0, 8)}...
+                            </div>
+                          ) : null}
                         </TableCell>
                         <TableCell className="text-xs font-mono text-muted-foreground">
                           {batch.paymentDate}
@@ -953,11 +1091,28 @@ export default function CoordinationFeesPage() {
                   <SelectValue placeholder="Pilih Rekening Bank (BCA / Mandiri)" />
                 </SelectTrigger>
                 <SelectContent>
-                  {bankAccounts.map((acc) => (
-                    <SelectItem key={acc.id} value={acc.id} className="text-xs font-normal">
-                      🏦 {acc.name} ({acc.code})
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    <SelectLabel className="text-[11px] font-bold text-muted-foreground bg-muted/40 py-1 px-2">
+                      Rekening Bank Perusahaan
+                    </SelectLabel>
+                    {bankAccounts.map((b) => (
+                      <SelectItem key={b.id} value={b.id} className="text-xs font-normal">
+                        🏦 {b.bankName} - {b.accountName} ({b.accountNumberMasked})
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                  {cashAccounts.length > 0 && (
+                    <SelectGroup>
+                      <SelectLabel className="text-[11px] font-bold text-muted-foreground bg-muted/40 py-1 px-2">
+                        Kas Operasional Pool / Kantor
+                      </SelectLabel>
+                      {cashAccounts.map((c) => (
+                        <SelectItem key={c.id} value={c.id} className="text-xs font-normal">
+                          💵 {c.name} ({c.code})
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -1048,6 +1203,38 @@ export default function CoordinationFeesPage() {
                   {formatRupiah(selectedBatchDetail?.totalAmount)}
                 </span>
               </div>
+            </div>
+
+            {/* Jurnal Pelunasan GL */}
+            <div className="p-3 bg-blue-50/40 dark:bg-blue-950/20 border border-blue-200/60 dark:border-blue-900/40 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="text-muted-foreground font-medium">Jurnal Pelunasan GL:</span>
+                {selectedBatchDetail?.journal?.journalNo ? (
+                  <Badge variant="outline" className="font-mono text-xs font-bold border-blue-400 text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60">
+                    📖 {selectedBatchDetail.journal.journalNo} ({selectedBatchDetail.journal.status})
+                  </Badge>
+                ) : selectedBatchDetail?.journalId ? (
+                  <span className="font-mono text-xs text-foreground font-medium">
+                    ID: {selectedBatchDetail.journalId}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground text-xs">-</span>
+                )}
+              </div>
+              {selectedBatchDetail?.journal?.journalNo && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    navigator.clipboard.writeText(selectedBatchDetail.journal!.journalNo);
+                    toast.success(`Nomor jurnal ${selectedBatchDetail.journal!.journalNo} disalin!`);
+                  }}
+                  className="h-6 text-[11px] gap-1 px-2 text-blue-700 dark:text-blue-300 hover:bg-blue-100/60 dark:hover:bg-blue-900/40 w-fit"
+                >
+                  <Copy className="w-3 h-3" /> Salin No. Jurnal
+                </Button>
+              )}
             </div>
 
             {selectedBatchDetail?.coordinatorBankName && (

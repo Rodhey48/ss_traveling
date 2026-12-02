@@ -1097,6 +1097,8 @@ export interface Spj {
   notes?: string;
   legs?: SpjLeg[];
   crewAssignments?: SpjCrewAssignment[];
+  revenueDeclarations?: SpjRevenueDeclaration[];
+  coordinationFees?: SpjCoordinationFee[];
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -1545,6 +1547,7 @@ export interface SpjCoordinationFee {
   settlementBatchId?: string;
   settlementBatch?: CoordinationFeeBatch;
   journalId?: string;
+  journal?: { id: string; journalNo: string; description?: string };
   notes?: string;
   createdAt: string;
   updatedAt: string;
@@ -1573,6 +1576,7 @@ export interface CoordinationFeeBatch {
   referenceNumber?: string;
   receiptUrl?: string;
   journalId?: string;
+  journal?: JournalEntry;
   status: CoordinationFeeBatchStatus;
   notes?: string;
   createdById?: string;
@@ -1636,6 +1640,7 @@ export interface RestaurantSettlementBatch {
   referenceNumber?: string;
   receiptUrl?: string;
   journalId?: string;
+  journal?: JournalEntry;
   status: string;
   notes?: string;
   createdById?: string;
@@ -1696,6 +1701,8 @@ export interface CrewSettlementBatch {
   totalAmount: string;
   bankName: string;
   accountNumber: string;
+  journalNo?: string;
+  journalId?: string;
 }
 
 export interface CrewSettlementBatchDetail {
@@ -1720,6 +1727,9 @@ export interface CrewSettlementBatchDetail {
     total: string;
     text: string;
   }>;
+  journalNo?: string;
+  journalId?: string;
+  journalStatus?: string;
 }
 
 export interface CreateCrewSettlementBatchFormData {
@@ -2412,6 +2422,8 @@ export interface IncomeStatementResponse {
     directFleetCosts: PnLGroup[];
     crewCosts: PnLGroup[];
     agentPartnerCosts: PnLGroup[];
+    directCosts?: string;
+    operatingExpenses?: string;
     maintenanceCosts: PnLGroup[];
     generalPoolCosts: PnLGroup[];
     otherCosts: PnLGroup[];
@@ -2528,6 +2540,7 @@ export interface TripJournalEntryItem {
   journalNo: string;
   journalDate: string;
   sourceType: string;
+  status?: string;
   description: string;
   totalDebit: string;
   totalCredit: string;

@@ -81,6 +81,7 @@ export interface TripJournalEntryItem {
   journalNo: string;
   journalDate: string;
   sourceType: string;
+  status: string;
   description: string;
   totalDebit: string;
   totalCredit: string;
@@ -258,7 +259,7 @@ export class TripProfitabilityService {
 
     // Ambil seluruh journal_lines POSTED yang tertaut ke trip_id beserta cost center
     const journalLinesQuery = `
-      SELECT 
+      SELECT
         jl.trip_id AS "tripId",
         jl.vehicle_id AS "vehicleId",
         jl.cost_center_id AS "costCenterId",
@@ -274,8 +275,8 @@ export class TripProfitabilityService {
       INNER JOIN journal_entries j ON j.id = jl.journal_entry_id
       INNER JOIN accounts a ON a.id = jl.account_id
       LEFT JOIN cost_centers cc ON cc.id = jl.cost_center_id
-      WHERE j.status = 'POSTED' AND jl.trip_id IN (${spjIds.map((_, idx) => `$${idx + 1}`).join(',')})
-    `;
+      WHERE j.status IN ('POSTED', 'REVERSED') AND jl.trip_id IN (${spjIds.map((_, idx) => `$${idx + 1}`).join(',')})
+      `;
 
     const lines: Array<{
       tripId: string;
@@ -724,14 +725,53 @@ export class TripProfitabilityService {
       targetSpjIds = allRelated.map((s) => s.id);
     }
 
+    // Cari journal IDs dari settlement batch restoran, korlap, AP payments, dan AR receipts yang terkait dengan SPJ ini
+    const relatedBatchJournalsRaw: Array<{ id: string }> = await this.dataSource.query(
+      `
+      SELECT DISTINCT b.journal_id as id
+      FROM spj_meal_records m
+      JOIN restaurant_settlement_batches b ON b.id = m.settlement_batch_id
+      WHERE m.spj_id = ANY($1) AND b.journal_id IS NOT NULL
+      UNION
+      SELECT DISTINCT b.journal_id as id
+      FROM spj_coordination_fees f
+      JOIN coordination_fee_batches b ON b.id = f.settlement_batch_id
+      WHERE f.spj_id = ANY($1) AND b.journal_id IS NOT NULL
+      UNION
+      SELECT DISTINCT p.journal_entry_id as id
+      FROM ap_invoice_lines l
+      JOIN ap_allocations a ON a.invoice_id = l.invoice_id
+      JOIN ap_payments p ON p.id = a.payment_id
+      WHERE l.trip_id = ANY($1) AND p.journal_entry_id IS NOT NULL
+      UNION
+      SELECT DISTINCT r.journal_entry_id as id
+      FROM ar_invoices inv
+      JOIN ar_allocations a ON a.invoice_id = inv.id
+      JOIN ar_receipts r ON r.id = a.receipt_id
+      WHERE inv.trip_id = ANY($1) AND r.journal_entry_id IS NOT NULL
+      `,
+      [targetSpjIds],
+    );
+    const relatedJournalIds = relatedBatchJournalsRaw.map((r) => r.id).filter(Boolean);
+
     // Ambil baris jurnal & jurnal entries
-    const jLines = await this.journalLineRepo
+    const jLinesQb = this.journalLineRepo
       .createQueryBuilder('jl')
       .innerJoinAndSelect('jl.journalEntry', 'j')
       .innerJoinAndSelect('jl.account', 'a')
       .leftJoinAndSelect('jl.costCenter', 'cc')
-      .where('j.status = :st', { st: 'POSTED' })
-      .andWhere('jl.tripId IN (:...targetSpjIds)', { targetSpjIds })
+      .where('j.status IN (:...st)', { st: ['POSTED', 'REVERSED'] });
+
+    if (relatedJournalIds.length > 0) {
+      jLinesQb.andWhere('(jl.tripId IN (:...targetSpjIds) OR j.id IN (:...relatedJournalIds))', {
+        targetSpjIds,
+        relatedJournalIds,
+      });
+    } else {
+      jLinesQb.andWhere('jl.tripId IN (:...targetSpjIds)', { targetSpjIds });
+    }
+
+    const jLines = await jLinesQb
       .orderBy('j.journalDate', 'ASC')
       .addOrderBy('j.journalNo', 'ASC')
       .addOrderBy('jl.lineNo', 'ASC')
@@ -767,6 +807,7 @@ export class TripProfitabilityService {
             journalNo: entry.journalNo,
             journalDate: entry.journalDate,
             sourceType: entry.sourceType,
+            status: entry.status,
             description: entry.description,
             totalDebit: deb,
             totalCredit: cred,
@@ -790,6 +831,10 @@ export class TripProfitabilityService {
 
       const acc = jl.account;
       if (!acc) continue;
+
+      // Hanya masukkan ke rincian pos pendapatan & beban (Laba Rugi SPJ) jika baris berasal langsung dari trip
+      const isDirectTripLine = jl.tripId && targetSpjIds.includes(jl.tripId);
+      if (!isDirectTripLine) continue;
 
       const ccCode = jl.costCenter?.code || (mainSpj.serviceType === 'WISATA' ? 'CC-OPS-WISATA' : 'CC-OPS-AKAP');
       const ccName = jl.costCenter?.name || (mainSpj.serviceType === 'WISATA' ? 'Operasional Divisi Pariwisata' : 'Operasional Divisi AKAP');

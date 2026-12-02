@@ -52,7 +52,7 @@ export class CashBankService {
       .createQueryBuilder('line')
       .innerJoin('line.journalEntry', 'j')
       .where('line.accountId = :accountId', { accountId })
-      .andWhere('j.status = :status', { status: JournalStatus.POSTED })
+      .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
       .select('COALESCE(SUM(CAST(line.debit AS numeric)) - SUM(CAST(line.credit AS numeric)), 0)', 'balance')
       .getRawOne();
 
@@ -339,7 +339,7 @@ export class CashBankService {
       .createQueryBuilder('line')
       .innerJoin('line.journalEntry', 'j')
       .where('line.accountId = :accountId', { accountId })
-      .andWhere('j.status = :status', { status: JournalStatus.POSTED })
+      .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
       .andWhere('j.journalDate < :start', { start })
       .select('COALESCE(SUM(CAST(line.debit AS numeric)) - SUM(CAST(line.credit AS numeric)), 0)', 'balance')
       .getRawOne();
@@ -351,7 +351,7 @@ export class CashBankService {
       .createQueryBuilder('line')
       .innerJoinAndSelect('line.journalEntry', 'j')
       .where('line.accountId = :accountId', { accountId })
-      .andWhere('j.status = :status', { status: JournalStatus.POSTED })
+      .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
       .andWhere('j.journalDate >= :start AND j.journalDate <= :end', { start, end })
       .orderBy('j.journalDate', 'ASC')
       .addOrderBy('j.createdAt', 'ASC')

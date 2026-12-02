@@ -68,7 +68,7 @@ describe('SPJ Financial Lifecycle & Income Statement (Laba Rugi) E2E Verificatio
     adminToken = loginRes.body.data.token;
 
     // 2. Fetch or identify master data from DB
-    const vehicles = await dataSource.query(`SELECT id FROM "vehicles" WHERE "code" = 'SS-01' LIMIT 1`);
+    const vehicles = await dataSource.query(`SELECT id FROM "vehicles" WHERE "capacity" = 22 OR "code" = 'SS-05' LIMIT 1`);
     vehicleId = vehicles.length > 0 ? vehicles[0].id : (await dataSource.query(`SELECT id FROM "vehicles" LIMIT 1`))[0].id;
 
     const drivers = await dataSource.query(`SELECT id FROM "users" WHERE "email" = 'driver.budi@sstravel.com' LIMIT 1`);
@@ -575,14 +575,14 @@ describe('SPJ Financial Lifecycle & Income Statement (Laba Rugi) E2E Verificatio
       expect(Number(trip.fuelCost)).toBe(1600000);
       expect(Number(trip.tollAndParkingCost)).toBe(1000000); // Tol 900k + Cuci/Parkir 100k
       expect(Number(trip.crewCost)).toBe(640000); // Makan 400k + Bonus 150k + Komisi Kargo 90k
-      expect(Number(trip.agentAndPartnerCost)).toBe(160000); // Komisi Agen Tiket
+      expect(Number(trip.agentAndPartnerCost)).toBe(240000); // Komisi Agen Tiket (160k) + Uang Koordinasi Jalur (80k)
 
-      // Total Biaya Langsung = 1.6m + 1.0m + 640k + 160k = 3.400.000
-      expect(Number(trip.totalDirectCost)).toBe(3400000);
+      // Total Biaya Langsung = 1.6m + 1.0m + 640k + 240k = 3.480.000
+      expect(Number(trip.totalDirectCost)).toBe(3480000);
 
-      // Margin Kontribusi = 3.450.000 - 3.400.000 = Rp 50.000
-      expect(Number(trip.contributionMargin)).toBe(50000);
-      expect(trip.contributionMarginRatio).toBeGreaterThan(0);
+      // Margin Kontribusi = 3.450.000 - 3.480.000 = -Rp 30.000
+      expect(Number(trip.contributionMargin)).toBe(-30000);
+      expect(typeof trip.contributionMarginRatio).toBe('number');
 
       // Cost center
       expect(trip.costCenterCode).toBe('CC-OPS-AKAP');

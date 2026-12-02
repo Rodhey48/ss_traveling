@@ -8,7 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { SpjCoordinationFee } from '@/types';
+import type { SpjCoordinationFee, SpjRevenueDeclaration } from '@/types';
 import { CheckCircle2, Coins, Info, RefreshCw, Trash2 } from 'lucide-react';
 import { formatRupiah } from '../../utils';
 
@@ -147,14 +147,57 @@ export default function SectionCoordinationFees({
                   <TableCell className="text-xs font-medium">
                     {cf.spjLeg ? `${cf.spjLeg.origin} ➔ ${cf.spjLeg.destination}` : 'Rute SPJ'}
                   </TableCell>
-                  <TableCell className="text-xs text-center font-mono font-bold text-foreground">
-                    {cf.ticketCount} Pax
+                  <TableCell className="text-xs">
+                    {(() => {
+                      const legDeclarations = (cf.spj?.revenueDeclarations || []).filter((r: SpjRevenueDeclaration) => {
+                        if (r.spjLegId) return r.spjLegId === cf.spjLegId;
+                        return !cf.spjLegId || cf.spj?.legs?.[0]?.id === cf.spjLegId;
+                      });
+                      const cashTickets = legDeclarations
+                        .filter((r: SpjRevenueDeclaration) => r.settlementType === 'CASH_TO_CREW' || r.declarationType === 'TICKET_CASH')
+                        .reduce((sum: number, r: SpjRevenueDeclaration) => sum + (Number(r.ticketCount) || 0), 0);
+                      const bankTickets = legDeclarations
+                        .filter((r: SpjRevenueDeclaration) => r.settlementType === 'BANK_TRANSFER' || (r.declarationType === 'TICKET_AGENT' && r.settlementType !== 'CASH_TO_CREW'))
+                        .reduce((sum: number, r: SpjRevenueDeclaration) => sum + (Number(r.ticketCount) || 0), 0);
+                      const agentName = legDeclarations.find((r: SpjRevenueDeclaration) => r.settlementType === 'BANK_TRANSFER' && r.agent?.name)?.agent?.name;
+
+                      return (
+                        <div className="space-y-1 text-center">
+                          <div className="font-mono font-bold text-foreground text-sm">
+                            {cf.ticketCount} Pax
+                          </div>
+                          <div className="text-[10px] text-muted-foreground font-mono">
+                            {cf.ticketCount} × {formatRupiah(cf.feePerPax)}
+                          </div>
+                          <div className="flex flex-wrap items-center justify-center gap-1 max-w-[190px] mx-auto">
+                            {cashTickets > 0 && (
+                              <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-medium border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                                💵 {cashTickets} Tunai
+                              </Badge>
+                            )}
+                            {bankTickets > 0 && (
+                              <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-medium border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400" title={agentName || 'Transfer Bank'}>
+                                🏦 {bankTickets} Bank {agentName ? `(${agentName.split(' ')[0]})` : ''}
+                              </Badge>
+                            )}
+                            {cashTickets === 0 && bankTickets === 0 && cf.notes && (
+                              <span className="text-[10px] text-muted-foreground font-mono">
+                                {cf.notes.includes('(') ? cf.notes.split('|')[0].replace('Dasar Hitung: ', '') : `${cf.ticketCount} Tiket`}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </TableCell>
                   <TableCell className="text-xs text-right font-mono text-muted-foreground">
                     {formatRupiah(cf.feePerPax)}
                   </TableCell>
                   <TableCell className="text-xs text-right font-mono font-bold text-amber-700 dark:text-amber-300">
-                    {formatRupiah(cf.totalFee)}
+                    <div className="text-sm">{formatRupiah(cf.totalFee)}</div>
+                    <div className="text-[10px] text-muted-foreground font-normal">
+                      {cf.ticketCount} pax × {formatRupiah(cf.feePerPax)}
+                    </div>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {cf.coordinator ? (
@@ -172,9 +215,20 @@ export default function SectionCoordinationFees({
                   </TableCell>
                   <TableCell className="text-center">
                     {cf.status === 'PAID' ? (
-                      <Badge variant="default" className="text-[10px] bg-emerald-600 font-semibold gap-1">
-                        <CheckCircle2 className="w-3 h-3" /> Lunas pada Batch #{cf.settlementBatch?.batchNo || 'BATCH'}
-                      </Badge>
+                      <div className="flex flex-col items-center gap-1">
+                        <Badge variant="default" className="text-[10px] bg-emerald-600 font-semibold gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> Lunas: #{cf.settlementBatch?.batchNo || 'BATCH'}
+                        </Badge>
+                        {(cf.settlementBatch as any)?.journal?.journalNo ? (
+                          <span className="font-mono text-[10px] text-muted-foreground flex items-center gap-1">
+                            GL: <span className="font-bold text-foreground">{(cf.settlementBatch as any).journal.journalNo}</span>
+                          </span>
+                        ) : cf.journal?.journalNo ? (
+                          <span className="font-mono text-[10px] text-muted-foreground flex items-center gap-1">
+                            GL: <span className="font-bold text-foreground">{cf.journal.journalNo}</span>
+                          </span>
+                        ) : null}
+                      </div>
                     ) : (
                       <Badge variant="outline" className="text-[10px] border-amber-400 text-amber-700 dark:text-amber-300 bg-amber-50/50">
                         🟡 Menunggu Transfer Kantor

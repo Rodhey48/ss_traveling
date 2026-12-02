@@ -2,6 +2,67 @@
 
 ## Phase 3: Core Implementation (In Progress)
 
+### 2026-12-02: Penambahan Status Pembukuan POSTED/REVERSED & Visualisasi Reversal pada Tab Jurnal GL Audit SPJ
+- **Penyempurnaan Entitas & Data Transfer Object (Backend)**:
+  - Menambahkan kolom `status` (`POSTED` | `REVERSED`) pada interface `TripJournalEntryItem` di `trip-profitability.service.ts`.
+  - Mengalirkan nilai `entry.status` dari entitas `JournalEntryEntity` ke respons `getTripProfitabilityDetail`.
+- **Integrasi Tipe & Tampilan UI Tab Jurnal GL (Frontend)**:
+  - Menambahkan properti `status?: string` pada antarmuka `TripJournalEntryItem` di `ss-travel-frontend/src/types/index.ts`.
+  - Mengubah kolom tabel `Status` menjadi `Status GL` di tab Jurnal GL modal audit (`TripProfitabilityDetailModal.tsx`).
+  - Menyajikan badge pembukuan tersendiri:
+    * `POSTED` (Badge hijau emerald dengan teks tebal) untuk seluruh jurnal aktif.
+    * `REVERSED` (Badge merah rose dengan teks tebal) untuk jurnal yang telah dibalik/dibatalkan.
+    * Keseimbangan Debit = Kredit tetap ditampilkan di bawahnya (`✓ Seimbang` / `⚠ Selisih`).
+  - Memberikan penegasan visual khusus pada entri yang telah dibalik (seperti `JV/2612/0013`):
+    * Latar belakang baris berwarna merah rose lembut (`bg-rose-50/30 opacity-80`).
+    * Coretan teks pada nomor jurnal (`line-through`).
+    * Badge penanda `Dibalik`.
+    * Indikator status `REVERSED (Dibatalkan)` saat akordeon baris rincian dibuka.
+    * Eksplisitasi Keseimbangan Baris: Mengganti label ambigu `"Keseimbangan: Rp X"` pada header akordeon rincian jurnal menjadi format transparan: `Debit: Rp X • Kredit: Rp Y • Selisih: Rp Z` (dengan penanda `Selisih: Rp 0` berwarna hijau emerald).
+  - Menambahkan ringkasan deteksi reversal pada header tab: `1 Jurnal Dibalik (Reversed)`.
+- **Validasi Kualitas & Integritas Sistem**:
+  - Backend NestJS `yarn build` sukses tanpa error (0 errors).
+  - Frontend Vite `yarn build` sukses tanpa error (`✓ built in 1.24s`).
+  - Seluruh 293 automated test backend lulus (36 test suites passed).
+
+### 2026-12-02: Penyempurnaan Pemetaan Laba Rugi (52105 Korlap), Label Status Hak Kru, dan Audit Trail Jurnal Pembayaran Batch Lengkap (14 Jurnal)
+- **Penyelarasan Pemetaan Akun 52105 pada Laba Rugi Multi-Step**:
+  - Memperbarui `FinancialReportsService.getIncomeStatement` agar akun `52105` (Beban Koordinasi Lapangan & Pengurus Jalur) dikelompokkan ke dalam `Beban Komisi Agen & Korlap` (bersama `54101`), bukan lagi di bawah `Beban Tol, Parkir & Penyeberangan`.
+  - Hasil laporan Laba Rugi kini selaras presisi dengan Audit Margin Perjalanan (Trip Profitability):
+    * `Beban Tol, Parkir & Penyeberangan`: **Rp 1.000.000** (Tol Trans Jawa Rp 900.000 + Parkir & Retribusi Rp 100.000).
+    * `Beban Komisi Agen & Korlap`: **Rp 100.000** (Komisi Agen Tiket 54101 Rp 40.000 + Koordinasi Korlap 52105 Rp 60.000).
+    * Total Beban (**Rp 4.320.000**) dan Rugi Bersih (**-Rp 2.470.000**) tetap 100% konsisten dan seimbang dengan Neraca.
+- **Penyempurnaan Teks & Visual UI Hak Kru (Payroll)**:
+  - Pada Ikhtisar Rekapitulasi Pembukuan Keuangan Perjalanan (`TripProfitabilityDetailModal.tsx`), label kartu `Kewajiban Hak Kru (Payroll)` Rp 0 yang sebelumnya menampilkan *"Menunggu transfer bank kantor pusat"* kini telah diganti menjadi badge hijau emerald: **"Lunas — dibayar via transfer bank"**.
+- **Audit Trail Komprehensif Seluruh Jurnal Pembayaran (Tab Jurnal GL 14 Entri)**:
+  - Memperluas query `TripProfitabilityService.getTripProfitabilityDetail` agar memetakan jurnal-jurnal pembayaran batch dan settlement terkait SPJ:
+    * `JV/2612/0034`: Pembayaran Gelondongan Kupon Makan Restoran RM Taman Selera (BATCH-RM-202612-0001).
+    * `JV/2612/0035`: Pembayaran Gelondongan Fee Koordinasi H. Ahmad Sodik (BATCH-KOR-202612-0001).
+    * `JV/2612/0019`: Penerimaan Pembayaran Piutang AR Traveloka (RCT/AR/2612/0001).
+    * `JV/2612/0020`: Pembayaran Utang Vendor AP Komisi Traveloka (PAY/AP/2612/0001).
+    * `JV/2612/0036` - `JV/2612/0038`: Pembayaran Transfer Bank Hak Kru Budi, Joko, dan Anto.
+  - Tab Jurnal GL kini menampilkan seluruh **14 Jurnal Akuntansi** secara utuh dari awal keberangkatan hingga seluruh pelunasan bank selesai.
+  - Memastikan baris non-trip (Debit Utang / Kredit Bank) tidak mengganggu atau menduplikasi rincian pos Laba Rugi SPJ.
+- **Tautan Referensi Jurnal Pembayaran di Halaman Keuangan SPJ**:
+  - Menambahkan relasi `settlementBatch.journal` pada `CoordinationFeesService.getSpjCoordinationFees` dan `RestaurantSettlementsService.getSpjMealRecords`.
+  - Menampilkan badge nomor batch dan kode jurnal GL (`GL: JV/2612/0034` dan `GL: JV/2612/0035`) langsung pada baris servis makan dan uang koordinasi yang telah berstatus lunas.
+
+### 2026-12-02: Keberhasilan Tahap 7 — Pelunasan Hak Kompensasi Kru (Rp 1.020.000) via 3 Batch Transfer Bank & Penyempurnaan UI Modal Serta Audit Trail
+- **Eksekusi Penuh Pembayaran 3 Batch Transfer Hak Kru**:
+  - `Pak Budi (Driver 1 SS-01)`: Rp 420.000 (3 pos) -> Batch `BATCH-KRU-2612-0001`, Jurnal `JV/2612/0036`.
+  - `Pak Joko (Driver 2 SS-01)`: Rp 350.000 (2 pos) -> Batch `BATCH-KRU-2612-0002`, Jurnal `JV/2612/0037`.
+  - `Mas Anto (Kondektur SS-01)`: Rp 250.000 (2 pos) -> Batch `BATCH-KRU-2612-0003`, Jurnal `JV/2612/0038`.
+  - Total nominal pencairan: **Rp 1.020.000**, seluruh 7 pos hak kompensasi resmi berstatus lunas (`PAID`), tagihan pending menjadi Rp 0.
+  - Jurnal GL berstatus `POSTED` dan seimbang sempurna: (D) Beban Uang Perpal `53101` Rp 100.000 & Beban Premi Ritase `53102` Rp 150.000 vs (K) Bank BCA Operasional AKAP `11121` Rp 250.000.
+- **Perbaikan Fatal Backend (PostgreSQL UUID Type Casting)**:
+  - Mengoreksi `CrewSettlementsService.createBatchSettlement` dengan menghapus string `batchNo` pada parameter `sourceId` yang bertipe UUID di tabel `journal_entries` dan `accounting_events`.
+  - Menghubungkan jurnal GL ke batch secara tepat pada `getBatches` dan `getBatchDetail` menggunakan relasi `AccountingEventEntity` dengan `idempotencyKey: CREW-BATCH-${batchNo}`.
+- **Penyempurnaan Frontend (`/finance/crew-settlements`)**:
+  - Mengoreksi penyebutan rekening bank operasional pada header dan banner SOP dari `11104` menjadi **Bank BCA Operasional AKAP (`11121`)**.
+  - Menambahkan rincian breakdown nominal per personil kru (`selectedCrewBreakdown`) di dalam modal konfirmasi transfer bank sehingga pengguna dapat memverifikasi nominal masing-masing kru sebelum klik eksekusi.
+  - Menampilkan akun COA kredit (`11121`) secara dinamis di bawah dropdown rekening pengirim.
+  - Memastikan seluruh checkbox tabel dapat diakses via keyboard dan pembaca layar, serta nomor jurnal (JV) dapat disalin dengan sekali klik.
+
 ### 2026-12-01: Implementasi Modul Baru "Pembayaran Kompensasi Kru" (`/finance/crew-settlements`), Rincian Hak Kru Per Personil di Buku Pembukuan, dan Sinkronisasi Status Pembayaran AR Tiket Agen
 - **Rincian Hak Kompensasi Kru Per Personil di Buku Pembukuan (Bukan Gelondongan)**:
   - Memperbaiki kalkulasi Kuadran 3 (Posisi Hutang) pada `trip-profitability.service.ts` agar mengelompokkan hak kru per individu personil:

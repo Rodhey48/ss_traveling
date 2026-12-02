@@ -1,11 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { CoordinationFeesService } from './coordination-fees.service';
 import {
   SpjEntity,
   SpjLegEntity,
   AccountEntity,
   CashAccountEntity,
+  SpjOperationalStatus,
 } from '../../@models';
 import {
   CoordinatorFeeRuleEntity,
@@ -38,6 +40,7 @@ describe('CoordinationFeesService', () => {
   let accountingPostingService: any;
   let sequenceService: any;
   let journalReversalService: any;
+  let mockManager: any;
 
   beforeEach(async () => {
     spjRepo = {
@@ -96,6 +99,16 @@ describe('CoordinationFeesService', () => {
       reverseJournal: jest.fn().mockResolvedValue({ id: 'jv-rev-1' }),
     };
 
+    mockManager = {
+      count: jest.fn().mockResolvedValue(0),
+      findOne: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockImplementation((_, data) => data),
+      save: jest.fn().mockImplementation((data) => Promise.resolve({ id: 'batch-1', ...data })),
+    };
+    const mockDataSource = {
+      transaction: jest.fn().mockImplementation((cb) => cb(mockManager)),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CoordinationFeesService,
@@ -111,6 +124,7 @@ describe('CoordinationFeesService', () => {
         { provide: AccountingPostingService, useValue: accountingPostingService },
         { provide: DocumentSequenceService, useValue: sequenceService },
         { provide: JournalReversalService, useValue: journalReversalService },
+        { provide: DataSource, useValue: mockDataSource },
       ],
     }).compile();
 
@@ -118,11 +132,12 @@ describe('CoordinationFeesService', () => {
   });
 
   describe('syncSpjCoordinationFees', () => {
-    it('harus menghitung uang koordinasi berdasarkan tiket per leg dan memposting jurnal akrual (52105 vs 22102)', async () => {
+    it('harus menghitung uang koordinasi berdasarkan tiket per leg dan memposting jurnal akrual (52105 vs 22102) jika SPJ COMPLETED', async () => {
       spjRepo.findOne.mockResolvedValue({
         id: 'spj-1',
         spjNo: 'SPJ-202611-001',
         companyId: 'comp-1',
+        operationalStatus: SpjOperationalStatus.COMPLETED,
         legs: [
           {
             id: 'leg-1',
@@ -165,6 +180,57 @@ describe('CoordinationFeesService', () => {
       expect(accountingPostingService.postJournal).toHaveBeenCalled();
       expect(result.length).toBe(1);
       expect(result[0].totalFee).toBe(200000);
+    });
+
+    it('harus menghitung uang koordinasi dinamis tanpa memposting jurnal akrual ke GL jika SPJ masih IN_PROGRESS', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-2',
+        spjNo: 'SPJ-202611-002',
+        companyId: 'comp-1',
+        operationalStatus: SpjOperationalStatus.IN_PROGRESS,
+        legs: [
+          {
+            id: 'leg-1',
+            origin: 'JAKARTA',
+            destination: 'YOGYAKARTA',
+            passengerCount: 6,
+          },
+        ],
+        revenueDeclarations: [
+          { spjLegId: 'leg-1', ticketCount: 4, settlementType: 'CASH_TO_CREW' },
+          { spjLegId: 'leg-1', ticketCount: 2, settlementType: 'BANK_TRANSFER' },
+        ],
+      });
+
+      ruleRepo.find.mockResolvedValue([
+        { origin: 'JAKARTA', destination: 'YOGYAKARTA', feePerPax: 10000, isActive: true },
+      ]);
+
+      accountRepo.find.mockResolvedValue([
+        { id: 'acc-exp', code: '52105', name: 'Beban Koordinasi' },
+        { id: 'acc-pay', code: '22102', name: 'Utang Koordinasi' },
+      ]);
+
+      spjFeeRepo.findOne.mockResolvedValue(null);
+      spjFeeRepo.find.mockResolvedValue([
+        {
+          id: 'fee-2',
+          spjId: 'spj-2',
+          origin: 'JAKARTA',
+          destination: 'YOGYAKARTA',
+          ticketCount: 6,
+          feePerPax: 10000,
+          totalFee: 60000,
+          status: SpjCoordinationFeeStatus.UNPAID,
+        },
+      ]);
+
+      const result = await service.syncSpjCoordinationFees('spj-2', 'user-1');
+
+      expect(spjFeeRepo.create).toHaveBeenCalled();
+      // Jurnal akrual TIDAK diposting ke GL selama IN_PROGRESS untuk mencegah polusi jurnal reversal
+      expect(accountingPostingService.postJournal).not.toHaveBeenCalled();
+      expect(result[0].totalFee).toBe(60000);
     });
   });
 
@@ -225,8 +291,8 @@ describe('CoordinationFeesService', () => {
       );
 
       expect(accountingPostingService.postJournal).toHaveBeenCalled();
-      expect(batchRepo.create).toHaveBeenCalled();
-      expect(batchRepo.save).toHaveBeenCalled();
+      expect(mockManager.create).toHaveBeenCalled();
+      expect(mockManager.save).toHaveBeenCalled();
       expect(result).toBeDefined();
     });
   });

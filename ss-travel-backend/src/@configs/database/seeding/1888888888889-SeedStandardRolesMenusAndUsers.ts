@@ -765,7 +765,7 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
         });
       }
 
-      // 6.4 ACCOUNTANT: Full on Journals, GL, COA, Cash/Bank, Period Closing, Coordination Fees, Restaurant Settlements, SPJ Finance
+      // 6.4 ACCOUNTANT: Full on Journals, GL, COA, Cash/Bank, Period Closing, Coordination Fees, Restaurant Settlements, SPJ Finance, AR & AP Invoices
       if (
         mId === dashboardId ||
         mId === financeGroupId ||
@@ -779,6 +779,8 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
         acl === 'CashBank' ||
         acl === 'FiscalPeriods' ||
         acl === 'Finance' ||
+        acl === 'ArInvoices' ||
+        acl === 'ApInvoices' ||
         mId === opsGroupId ||
         acl === 'SPJ'
       ) {

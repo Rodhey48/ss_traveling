@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { RestaurantSettlementsService } from './restaurant-settlements.service';
 import {
   SpjEntity,
@@ -29,6 +30,7 @@ describe('RestaurantSettlementsService', () => {
   let bankAccountRepo: any;
   let accountingPostingService: any;
   let journalReversalService: any;
+  let mockManager: any;
 
   beforeEach(async () => {
     spjRepo = {
@@ -74,6 +76,16 @@ describe('RestaurantSettlementsService', () => {
       reverseJournal: jest.fn().mockResolvedValue({ id: 'jv-rev-1' }),
     };
 
+    mockManager = {
+      count: jest.fn().mockResolvedValue(0),
+      findOne: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockImplementation((_, data) => data),
+      save: jest.fn().mockImplementation((data) => Promise.resolve({ id: 'batch-1', ...data })),
+    };
+    const mockDataSource = {
+      transaction: jest.fn().mockImplementation((cb) => cb(mockManager)),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RestaurantSettlementsService,
@@ -87,6 +99,7 @@ describe('RestaurantSettlementsService', () => {
         { provide: getRepositoryToken(BankAccountEntity), useValue: bankAccountRepo },
         { provide: AccountingPostingService, useValue: accountingPostingService },
         { provide: JournalReversalService, useValue: journalReversalService },
+        { provide: DataSource, useValue: mockDataSource },
       ],
     }).compile();
 
@@ -180,8 +193,8 @@ describe('RestaurantSettlementsService', () => {
       );
 
       expect(accountingPostingService.postJournal).toHaveBeenCalled();
-      expect(batchRepo.create).toHaveBeenCalled();
-      expect(batchRepo.save).toHaveBeenCalled();
+      expect(mockManager.create).toHaveBeenCalled();
+      expect(mockManager.save).toHaveBeenCalled();
       expect(result).toBeDefined();
     });
   });

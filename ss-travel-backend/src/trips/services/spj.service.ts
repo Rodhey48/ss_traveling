@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -27,6 +28,7 @@ import { CostCenterEntity } from '../../@models/organization/cost-center.entity'
 import { CrewRole, CrewServiceType } from '../../@models/master-rules/crew-rate-rule.entity';
 import { DocumentSequenceService } from '../../finance/services/document-sequence.service';
 import { CrewRatesService } from '../../master-rules/services/crew-rates.service';
+import { CoordinationFeesService } from '../../finance/services/coordination-fees.service';
 import {
   CreateSpjDto,
   ReplaceCrewDto,
@@ -59,6 +61,8 @@ export class SpjService {
     private readonly costCenterRepo: Repository<CostCenterEntity>,
     private readonly sequenceService: DocumentSequenceService,
     private readonly crewRatesService: CrewRatesService,
+    @Optional()
+    private readonly coordinationFeesService?: CoordinationFeesService,
   ) {}
 
   private getPeriodKey(date: Date): string {
@@ -637,6 +641,16 @@ export class SpjService {
     }
 
     await this.spjRepo.save(spj);
+
+    // Otomasi pembekuan & posting jurnal akrual Uang Koordinasi Lapangan saat SPJ COMPLETED
+    if (this.coordinationFeesService) {
+      try {
+        await this.coordinationFeesService.syncSpjCoordinationFees(spj.id);
+      } catch (korErr) {
+        console.error('Error syncing coordination fees on SPJ complete:', korErr);
+      }
+    }
+
     return this.findOne(id);
   }
 
