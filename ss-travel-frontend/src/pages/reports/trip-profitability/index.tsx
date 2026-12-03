@@ -62,7 +62,7 @@ export default function TripProfitabilityPage() {
   });
   const costCenters = (ccData?.data as CostCenter[]) || [];
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: [
       'trip-profitability',
       viewMode,
@@ -81,6 +81,8 @@ export default function TripProfitabilityPage() {
         startDate: startDate || undefined,
         endDate: endDate || undefined,
       }),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const reportData = data?.data;
@@ -335,10 +337,10 @@ export default function TripProfitabilityPage() {
           size="sm"
           variant="outline"
           onClick={() => refetch()}
-          disabled={isLoading}
+          disabled={isLoading || isFetching}
           className="text-xs h-8.5 shrink-0 gap-1.5 self-end md:self-auto"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
           Segarkan Data
         </Button>
       </div>
@@ -455,10 +457,22 @@ export default function TripProfitabilityPage() {
                         <div className="font-medium text-foreground">
                           {item.origin} <ArrowRight className="inline h-3 w-3 text-muted-foreground mx-0.5" /> {item.destination}
                         </div>
-                        <div className="text-[11px] text-muted-foreground">{item.paxCount} Penumpang</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {item.paxCount} Penumpang {item.serviceType === 'AKAP' && '(Total PP)'}
+                        </div>
                       </td>
 
-                      <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">{item.departureDate}</td>
+                      <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap font-mono text-[11px]">
+                        {(() => {
+                          if (!item.departureDate || item.departureDate === '-') return '-';
+                          const parts = item.departureDate.split('-');
+                          if (parts.length === 3) {
+                            const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+                            return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+                          }
+                          return item.departureDate;
+                        })()}
+                      </td>
 
                       <td className="py-3.5 px-4 text-right">
                         <div className="font-bold font-mono text-blue-900 dark:text-blue-300">

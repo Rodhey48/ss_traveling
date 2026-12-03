@@ -29,8 +29,10 @@ export interface TripProfitabilityItem {
   destination: string;
   vehicleCode: string;
   vehiclePlate: string;
+  vehicleCapacity?: number;
   driverName?: string;
   paxCount: number;
+  paxBreakdownText?: string;
   // Revenue Breakdown
   ticketRevenue: string;
   cargoRevenue: string;
@@ -341,16 +343,28 @@ export class TripProfitabilityService {
 
       const driverAssignment = spj.crewAssignments?.find((c) => c.role === CrewAssignmentRole.DRIVER);
       const departureDate =
-        spj.tripSchedule?.plannedDepartureAt
-          ? new Date(spj.tripSchedule.plannedDepartureAt).toISOString().slice(0, 10)
-          : spj.issuedAt
-            ? spj.issuedAt.toISOString().slice(0, 10)
-            : '-';
+        spj.legs?.[0]?.departureAt
+          ? new Date(spj.legs[0].departureAt).toISOString().slice(0, 10)
+          : spj.tripSchedule?.plannedDepartureAt
+            ? new Date(spj.tripSchedule.plannedDepartureAt).toISOString().slice(0, 10)
+            : spj.issuedAt
+              ? spj.issuedAt.toISOString().slice(0, 10)
+              : '-';
       const origin = spj.tripSchedule?.origin || spj.legs?.[0]?.origin || 'Jakarta/Ciputat';
       const destination =
         spj.tripSchedule?.destination || spj.legs?.[0]?.destination || 'Yogyakarta';
 
       const pax = spj.legs?.reduce((acc, curr) => acc + (curr.passengerCount || 0), 0) || 0;
+      const paxBreakdownText =
+        spj.legs && spj.legs.length > 1
+          ? spj.legs
+              .map(
+                (l) =>
+                  `Leg #${l.sequenceNo || 1} (${l.origin?.split('/')[0]?.trim()} ➔ ${l.destination?.split('/')[0]?.trim()}): ${l.passengerCount || 0} Pax`,
+              )
+              .join(' • ')
+          : undefined;
+      const vehicleCapacity = spj.vehicle?.capacity || 24;
 
       const fallbackCostCenterCode = spj.serviceType === 'WISATA' ? 'CC-OPS-WISATA' : 'CC-OPS-AKAP';
       const fallbackCostCenterName =
@@ -371,8 +385,10 @@ export class TripProfitabilityService {
         destination,
         vehicleCode: spj.vehicle?.code || 'ARMADA',
         vehiclePlate: spj.vehicle?.plateNumber || '-',
+        vehicleCapacity,
         driverName: driverAssignment?.crew?.name || '-',
         paxCount: pax,
+        paxBreakdownText,
         ticketRevenue: revs.ticketRevenue,
         cargoRevenue: revs.cargoRevenue,
         charterRevenue: revs.charterRevenue,
@@ -503,15 +519,30 @@ export class TripProfitabilityService {
 
       const driverAssignment = parentSpj.crewAssignments?.find((c) => c.role === CrewAssignmentRole.DRIVER);
       const departureDate =
-        parentSpj.tripSchedule?.plannedDepartureAt
-          ? new Date(parentSpj.tripSchedule.plannedDepartureAt).toISOString().slice(0, 10)
-          : parentSpj.issuedAt
-            ? parentSpj.issuedAt.toISOString().slice(0, 10)
-            : '-';
+        parentSpj.legs?.[0]?.departureAt
+          ? new Date(parentSpj.legs[0].departureAt).toISOString().slice(0, 10)
+          : parentSpj.tripSchedule?.plannedDepartureAt
+            ? new Date(parentSpj.tripSchedule.plannedDepartureAt).toISOString().slice(0, 10)
+            : parentSpj.issuedAt
+              ? parentSpj.issuedAt.toISOString().slice(0, 10)
+              : '-';
       const origin =
         parentSpj.tripSchedule?.origin || parentSpj.legs?.[0]?.origin || 'Jakarta/Ciputat';
       const destination =
         parentSpj.tripSchedule?.destination || parentSpj.legs?.[0]?.destination || 'Yogyakarta';
+
+      const legDetails: string[] = [];
+      for (const spj of groupSpjs) {
+        if (spj.legs) {
+          for (const l of spj.legs) {
+            legDetails.push(
+              `Leg #${l.sequenceNo || 1} (${l.origin?.split('/')[0]?.trim()} ➔ ${l.destination?.split('/')[0]?.trim()}): ${l.passengerCount || 0} Pax`,
+            );
+          }
+        }
+      }
+      const paxBreakdownText = legDetails.length > 1 ? legDetails.join(' • ') : undefined;
+      const vehicleCapacity = parentSpj.vehicle?.capacity || 24;
 
       const fallbackCostCenterCode = parentSpj.serviceType === 'WISATA' ? 'CC-OPS-WISATA' : 'CC-OPS-AKAP';
       const fallbackCostCenterName =
@@ -531,8 +562,10 @@ export class TripProfitabilityService {
         destination,
         vehicleCode: uniqueVehicles,
         vehiclePlate: uniquePlates,
+        vehicleCapacity,
         driverName: driverAssignment?.crew?.name || '-',
         paxCount: gPax,
+        paxBreakdownText,
         ticketRevenue: gTicketRev,
         cargoRevenue: gCargoRev,
         charterRevenue: gCharterRev,
@@ -1108,9 +1141,24 @@ export class TripProfitabilityService {
       else if (ar.status === 'CANCELLED') statusLabel = 'Dibatalkan';
       else if (ar.status === 'DRAFT') statusLabel = 'Draf';
 
+      let catLabel = 'Penjualan Tiket Online (OTA)';
+      let debtorName = ar.customer_name || 'Mitra Agen';
+
+      if (ar.settlement_type === 'CASH_TO_CREW') {
+        catLabel = 'Kas Titipan Tiket di Kru (Menunggu Setor Kasir)';
+        debtorName = `${ar.customer_name || 'Agen Loket'} (Fisik di Tangan Kru)`;
+        if (ar.status !== 'PAID') {
+          statusLabel = 'Menunggu Setoran Kasir Pool';
+        }
+      } else if (ar.settlement_type === 'CASH_TO_OFFICE') {
+        catLabel = 'Piutang Agen Offline (Tempo Kantor)';
+      } else if (ar.settlement_type === 'BANK_TRANSFER') {
+        catLabel = 'Piutang Tiket Online (OTA / Transfer Bank)';
+      }
+
       receivableItems.push({
-        debtorName: ar.customer_name || 'Mitra Agen',
-        category: 'Penjualan Tiket Online (OTA)',
+        debtorName,
+        category: catLabel,
         amount: amt,
         status: statusLabel,
         dueDate: ar.due_date ? String(ar.due_date).split('T')[0] : undefined,

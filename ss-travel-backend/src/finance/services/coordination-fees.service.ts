@@ -94,6 +94,10 @@ export class CoordinationFeesService {
       throw new NotFoundException(`SPJ ID '${spjId}' tidak ditemukan.`);
     }
 
+    if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat menyinkronkan fee koordinasi pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+    }
+
     if (!spj.legs || spj.legs.length === 0) {
       return [];
     }
@@ -224,11 +228,10 @@ export class CoordinationFeesService {
       const notes = `Dasar Hitung: ${ticketCount} Pax (${breakdownText}) × Rp ${feePerPax.toLocaleString('id-ID')} = Rp ${totalFee.toLocaleString('id-ID')} | Rute ${leg.origin} ➔ ${leg.destination}`;
 
       // Titik Beku (Freeze Point) Jurnal GL:
-      // Hanya diposting ke Buku Besar jika perjalanan sudah selesai (COMPLETED) atau diselesaikan kasir (SETTLED).
+      // Hanya diposting ke Buku Besar jika perjalanan sudah selesai (COMPLETED).
       // Selama IN_PROGRESS, tagihan dihitung dinamis di tabel tanpa mempolusi GL dengan multi-reversal.
       const isTripFinalized =
-        spj.operationalStatus === SpjOperationalStatus.COMPLETED ||
-        spj.financialStatus === SpjFinancialStatus.SETTLED;
+        spj.operationalStatus === SpjOperationalStatus.COMPLETED;
 
       if (!feeEntity) {
         feeEntity = this.spjFeeRepo.create({
@@ -380,6 +383,10 @@ export class CoordinationFeesService {
       throw new NotFoundException(`Data fee koordinasi '${feeId}' tidak ditemukan.`);
     }
 
+    if (fee.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat menghapus fee koordinasi pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+    }
+
     if (fee.status === SpjCoordinationFeeStatus.PAID) {
       throw new BadRequestException('Kewajiban koordinasi yang sudah lunas ditransfer gelondongan tidak dapat dihapus.');
     }
@@ -489,6 +496,17 @@ export class CoordinationFeesService {
 
     if (fees.length === 0) {
       throw new BadRequestException('Tidak ada kewajiban koordinasi valid yang siap dibayar.');
+    }
+
+    if (dto.coordinatorId) {
+      const hasDifferentCoordinator = fees.some(
+        (f) => f.coordinatorId && f.coordinatorId !== dto.coordinatorId,
+      );
+      if (hasDifferentCoordinator) {
+        throw new BadRequestException(
+          'Seluruh kewajiban koordinasi yang dipilih dalam satu batch pembayaran harus berasal dari koordinator lapangan yang sama.',
+        );
+      }
     }
 
     // Jika seluruh fee ternyata sudah PAID dan sudah terikat settlementBatchId, kembalikan batch yang sudah ada (Idempotent response)

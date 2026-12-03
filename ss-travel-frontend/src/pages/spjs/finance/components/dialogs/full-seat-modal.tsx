@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { SpjFinanceService } from '@/services/spj-finance.service';
-import type { Spj } from '@/types';
+import type { Spj, SpjLeg } from '@/types';
 import { Check, CheckCircle2, Lock, Sparkles } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -23,8 +23,9 @@ interface FullSeatModalProps {
   spjId?: string;
   vehicleCapacity?: number;
   crewAssignments?: Spj['crewAssignments'];
-  totalTicketsSold: number;
-  totalManifestPax: number;
+  legs?: SpjLeg[];
+  totalTicketsSold?: number;
+  totalManifestPax?: number;
   onSuccess: () => void;
 }
 
@@ -34,8 +35,7 @@ export default function FullSeatModal({
   spjId,
   vehicleCapacity = 24,
   crewAssignments,
-  totalTicketsSold,
-  totalManifestPax,
+  legs,
   onSuccess,
 }: FullSeatModalProps) {
   const [fullSeatBonusRate, setFullSeatBonusRate] = useState('150.000');
@@ -43,8 +43,11 @@ export default function FullSeatModal({
   const [fullSeatNotes, setFullSeatNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const currentOccupancy = Math.max(totalTicketsSold, totalManifestPax);
-  const isEligible = vehicleCapacity > 0 && currentOccupancy >= vehicleCapacity;
+  // Evaluasi Okupansi Full Seat Per-Leg (Sesuai Blueprint Addendum v1.9)
+  const eligibleLegs = (legs || []).filter(
+    (l) => vehicleCapacity > 0 && (l.passengerCount || 0) >= vehicleCapacity,
+  );
+  const isEligible = eligibleLegs.length > 0;
 
   useEffect(() => {
     if (open && crewAssignments && crewAssignments.length > 0) {
@@ -65,7 +68,7 @@ export default function FullSeatModal({
     if (!spjId) return;
 
     if (!isEligible) {
-      toast.error(`Klaim bonus full seat ditolak: Okupansi (${currentOccupancy} pax) belum memenuhi kapasitas penuh 100% (${vehicleCapacity} kursi).`);
+      toast.error(`Klaim bonus full seat ditolak: Belum ada leg perjalanan yang mencapai 100% kapasitas kursi (${vehicleCapacity} kursi).`);
       return;
     }
 
@@ -74,12 +77,19 @@ export default function FullSeatModal({
       return;
     }
 
+    const legSummary = eligibleLegs
+      .map((l, i) => `Leg #${l.sequenceNo || i + 1} (${l.origin} ➔ ${l.destination}): ${l.passengerCount}/${vehicleCapacity}`)
+      .join(', ');
+    const finalNotes = fullSeatNotes
+      ? `${fullSeatNotes} [Klaim Full Seat: ${legSummary}]`
+      : `Bonus Full Seat: ${legSummary}`;
+
     setSubmitting(true);
     try {
       await SpjFinanceService.claimFullSeatBonus(spjId, {
         crewAssignmentIds: fullSeatSelectedCrew,
         bonusAmountPerPerson: cleanDots(fullSeatBonusRate),
-        notes: fullSeatNotes,
+        notes: finalNotes,
       });
       toast.success('Bonus full seat kru berhasil dicatat!');
       onOpenChange(false);
@@ -101,37 +111,62 @@ export default function FullSeatModal({
             Klaim Bonus Full Seat Kru (Okupansi 100%)
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Apresiasi bonus pencapaian load factor penuh 100% kapasitas kursi penumpang bus SPJ.
+            Apresiasi bonus pencapaian load factor penuh 100% kapasitas kursi penumpang yang dinilai per-leg perjalanan (Blueprint Addendum v1.9).
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          {/* Status Okupansi Live */}
-          <div className="p-3.5 bg-muted/20 border border-border/60 rounded-xl space-y-2">
+          {/* Status Okupansi Live Per Leg */}
+          <div className="p-3.5 bg-muted/20 border border-border/60 rounded-xl space-y-2.5">
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground">Kapasitas Kursi Armada:</span>
               <span className="font-mono font-bold text-foreground">
-                {vehicleCapacity} Kursi
+                {vehicleCapacity} Kursi / Leg
               </span>
             </div>
             <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Total Tiket Terjual:</span>
+              <span className="text-muted-foreground">Status Pencapaian 100%:</span>
               <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                {totalTicketsSold} Tiket ({totalManifestPax} Manifes Pax)
+                {eligibleLegs.length} dari {legs?.length || 1} Leg Memenuhi 100%
               </span>
             </div>
-            <div className="pt-1 flex items-center gap-1.5">
-              {isEligible ? (
-                <Badge variant="default" className="text-[11px] bg-emerald-600 font-semibold gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Target Okupansi 100% Terpenuhi Sempurna!
-                </Badge>
-              ) : (
-                <Badge variant="outline" className="text-[11px] border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 bg-rose-50/80 dark:bg-rose-950/40 font-bold gap-1">
-                  <Lock className="w-3 h-3" />
-                  Terkunci: Okupansi {currentOccupancy} / {vehicleCapacity} Kursi (Belum 100%)
-                </Badge>
-              )}
+
+            <div className="space-y-1.5 pt-1">
+              {(legs || []).map((leg, idx) => {
+                const pax = leg.passengerCount || 0;
+                const isLegFull = vehicleCapacity > 0 && pax >= vehicleCapacity;
+                const pct = vehicleCapacity > 0 ? Math.round((pax / vehicleCapacity) * 100) : 0;
+                return (
+                  <div
+                    key={leg.id || idx}
+                    className={`p-2.5 rounded-lg border flex items-center justify-between text-xs ${
+                      isLegFull
+                        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
+                        : 'bg-background border-border/60'
+                    }`}
+                  >
+                    <div>
+                      <span className="font-semibold text-foreground block">
+                        Leg #{leg.sequenceNo || idx + 1}: {leg.origin} ➔ {leg.destination}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground font-mono">
+                        {pax} / {vehicleCapacity} Kursi ({pct}%)
+                      </span>
+                    </div>
+                    <div>
+                      {isLegFull ? (
+                        <Badge variant="default" className="text-[10px] bg-emerald-600 font-semibold gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> Full Seat 100%
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                          Belum 100%
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -139,7 +174,7 @@ export default function FullSeatModal({
             <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl flex items-start gap-2.5 text-xs text-rose-900 dark:text-rose-200">
               <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <p>
-                <strong>Klaim Bonus Full Seat Terkunci:</strong> Berdasarkan kebijakan operasional (Blueprint Bab 2), bonus full seat hanya dapat diklaim jika seluruh kursi penumpang ({vehicleCapacity} seat) terisi penuh 100%. Manifes/penjualan tiket saat ini baru mencapai <strong>{currentOccupancy} pax</strong>.
+                <strong>Klaim Bonus Full Seat Terkunci:</strong> Berdasarkan kebijakan operasional (Blueprint Bab 2 &amp; Addendum v1.9), bonus full seat hanya dapat diklaim jika terdapat leg perjalanan yang kursi penumpangnya terisi penuh 100% ({vehicleCapacity} seat). Saat ini belum ada leg yang mencapai {vehicleCapacity} kursi.
               </p>
             </div>
           )}
@@ -180,17 +215,19 @@ export default function FullSeatModal({
                     <div
                       key={crewAss.id}
                       onClick={() => toggleCrew(crewAss.id)}
-                      className={`flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-colors text-xs select-none ${isChecked
-                        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 font-semibold'
-                        : 'bg-background border-border/50 text-muted-foreground hover:bg-muted/30'
-                        }`}
+                      className={`flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-colors text-xs select-none ${
+                        isChecked
+                          ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 font-semibold'
+                          : 'bg-background border-border/50 text-muted-foreground hover:bg-muted/30'
+                      }`}
                     >
                       <div className="flex items-center gap-2.5">
                         <div
-                          className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${isChecked
-                            ? 'bg-emerald-600 border-emerald-600 text-white'
-                            : 'border-slate-300 dark:border-zinc-700 bg-background'
-                            }`}
+                          className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${
+                            isChecked
+                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                              : 'border-slate-300 dark:border-zinc-700 bg-background'
+                          }`}
                         >
                           {isChecked && <Check className="w-3 h-3 stroke-3" />}
                         </div>
@@ -213,7 +250,7 @@ export default function FullSeatModal({
             <Textarea
               value={fullSeatNotes}
               onChange={(e) => setFullSeatNotes(e.target.value)}
-              placeholder="Contoh: Bonus full seat rute Jakarta - Solo okupansi 100%..."
+              placeholder="Contoh: Bonus full seat rute Yogyakarta - Jakarta okupansi 100%..."
               className="text-xs resize-none h-16 font-normal"
             />
           </div>

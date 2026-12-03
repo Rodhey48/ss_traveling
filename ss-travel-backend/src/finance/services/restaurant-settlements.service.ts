@@ -14,6 +14,7 @@ import {
   RestaurantEntity,
   JournalSourceType,
   AccountingEventEntity,
+  SpjFinancialStatus,
 } from '../../@models';
 import {
   SpjMealRecordEntity,
@@ -76,6 +77,10 @@ export class RestaurantSettlementsService {
 
     if (!spj) {
       throw new NotFoundException(`SPJ ID '${spjId}' tidak ditemukan.`);
+    }
+
+    if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat mencatat atau mengubah kupon servis makan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
     }
 
     const restaurant = await this.restaurantRepo.findOne({
@@ -237,6 +242,10 @@ export class RestaurantSettlementsService {
       throw new NotFoundException(`Data kupon makan '${recordId}' tidak ditemukan.`);
     }
 
+    if (record.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat menghapus kupon makan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+    }
+
     if (record.status === SpjMealRecordStatus.PAID) {
       throw new BadRequestException('Kupon makan yang sudah lunas ditransfer gelondongan tidak dapat dihapus.');
     }
@@ -318,6 +327,15 @@ export class RestaurantSettlementsService {
 
     if (records.length === 0) {
       throw new BadRequestException('Tidak ada data kupon makan valid yang siap dibayar.');
+    }
+
+    const hasDifferentRestaurant = records.some(
+      (r) => r.restaurantId && r.restaurantId !== dto.restaurantId,
+    );
+    if (hasDifferentRestaurant) {
+      throw new BadRequestException(
+        'Seluruh kupon makan yang dipilih dalam satu batch pembayaran harus berasal dari restoran mitra yang sama.',
+      );
     }
 
     // Jika seluruh record ternyata sudah PAID dan sudah terikat settlementBatchId, kembalikan batch yang sudah ada (Idempotent response)

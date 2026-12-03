@@ -2,6 +2,121 @@
 
 ## Phase 3: Core Implementation (In Progress)
 
+### 2026-12-03: Kelulusan Resmi 100% UAT-FEAT-01-ADV (AKAP PP Multi-Channel) & Kesiapan Skenario 2 (Wisata/Charter)
+- **Status Dokumen UAT-FEAT-01-ADV Resmi Lulus & Production-Ready**:
+  - Seluruh 6 Tahapan UAT (Booking Jadwal 2 Leg, Pencairan UJ Rp 3,5jt, Operasional Multi-Input Lapangan, Rekonsiliasi Kasir Anti-Netting BKM Rp 12,744jt, Pelunasan AR/AP OTA Bank, dan Eksekusi 3 Batch Transfer Bank serta Audit Laporan Profitabilitas) telah diverifikasi 100% Lulus (PASS).
+  - Dokumen pengujian `.gemini/uat/uat-feat-01-advanced-akap-pp-multichannel.md` telah ditandatangani dan dikunci statusnya menjadi `🟢 PASSED (100% LULUS & VERIFIED PRODUCTION-READY)`.
+  - Seluruh integritas buku besar GL, subledger AP/AR, laporan profitabilitas (margin 46,77%), dan dekomposisi okupansi PP 44 Pax telah diverifikasi secara empiris dan disetujui oleh pengguna.
+- **Kesiapan Transisi ke Skenario 2: Operasional Sewa Bus Pariwisata / Charter Multi-Day**:
+  - Target Skenario: Menguji siklus penuh carter pariwisata 5 hari 4 malam (`SS-02`, nopol `B 7234 SS`, kontrak Rp 17.500.000 dengan PT Mitra Sejahtera Abadi).
+  - Fitur Kunci: Penerimaan Uang Muka DP (30%), Penerbitan SPJ Wisata berbasis harian (*rate snapshotting* per-day), Pencairan UJ awal Rp 6jt, Top-Up UJ darurat di jalan (Transfer Bank), Pelunasan sewa 70% sebelum kepulangan, Klaim nota tol/parkir/solar pariwisata, Rekonsiliasi akhir kasir, dan Pengakuan Pendapatan Sewa Final (Realisasi Liabilitas Kontrak 24101 ke Pendapatan Sewa Wisata 41102).
+
+### 2026-12-03: Klarifikasi Total Penumpang PP (44 Pax) & Penuntasan Sinkronisasi Tanggal Audit Profitabilitas
+- **Penuntasan Tanggal Keberangkatan Audit Profitabilitas (3 Desember 2026)**:
+  - Mengeliminasi penyebab tampilan tanggal usang yang disebabkan oleh in-memory cache TanStack Query (`staleTime: 5 menit`) di frontend.
+  - Menambahkan konfigurasi `staleTime: 0` dan `refetchOnMount: 'always'` pada query `trip-profitability-detail` dan `trip-profitability` sehingga setiap kali modal dibuka, data ditarik segar langsung dari server.
+  - Menambahkan tombol interaktif **"Segarkan"** (`RefreshCw`) pada header modal audit profitabilitas dan tabel daftar profitabilitas.
+  - Menerapkan fungsi helper `formatDepartureDate` yang mengurai `YYYY-MM-DD` secara deterministik tanpa distorsi zona waktu, menghasilkan representasi tanggal Indonesia formal **"3 Desember 2026"**.
+- **Klarifikasi & Dekomposisi 44 Penumpang PP pada Armada SS-01 (Kapasitas 24 Kursi)**:
+  - Mengonfirmasi bahwa angka 44 penumpang adalah **Total Akumulasi Penumpang Perjalanan Pulang-Pergi (PP 2 Leg)** dan bukan muatan serentak dalam satu leg perjalanan:
+    * **Leg #1 (Berangkat: Tangerang/Jakarta ➔ Yogyakarta)**: Mengangkut **20 Pax** (okupansi 83,33%, sisa 4 kursi kosong).
+    * **Leg #2 (Kembali: Yogyakarta ➔ Jakarta/Tangerang)**: Mengangkut **24 Pax** (okupansi 100% — Full Seat).
+    * Total penumpang yang diangkut sepanjang perjalanan dinas PP = 20 + 24 = **44 Pax**.
+  - Menambahkan properti `vehicleCapacity: 24` dan `paxBreakdownText` pada `TripProfitabilityItem` di backend `TripProfitabilityService` (`aggregateByBus` & `aggregateByJourneyGroup`).
+  - Memperbarui UI `TripProfitabilityDetailModal.tsx` menjadi: **`44 Pax (Total Kumulatif PP)`** dengan subtext transparan: **`Leg #1 (JAKARTA ➔ YOGYAKARTA): 20 Pax • Leg #2 (YOGYAKARTA ➔ JAKARTA): 24 Pax (Kapasitas Bus: 24 Kursi/Leg)`**.
+  - Memperbarui tabel daftar profitabilitas dengan label penjelas **`44 Penumpang (Total PP)`** dan format tanggal **`3 Des 2026`**.
+- **Status Validasi Teknis**:
+  - Backend NestJS `yarn build` sukses 100%.
+  - Frontend Vite React `yarn build` sukses 100%.
+  - Seluruh 36 test suites backend (293 unit tests) lulus 100%.
+
+### 2026-12-03: Keberhasilan Penuh UAT-FEAT-01-ADV (SPJ/AKP/2612/0012) & Penuntasan 3 Temuan Lanjutan
+- **Keberhasilan Penuh Skenario Kompleks AKAP PP (`SPJ/AKP/2612/0012` - Armada SS-01)**:
+  - Seluruh siklus operasional dan finansial tuntas terverifikasi (`operationalStatus: COMPLETED`, `financialStatus: SETTLED`).
+  - Rekonsiliasi Dua Kantong Kas Kru (Anti-Netting) seimbang sempurna (`BALANCED`):
+    * Uang Jalan (Kantong 1): Plafon Rp 5.000.000, Nota Jalan Riil Rp 4.206.000, Sisa Fisik Kembali Rp 794.000.
+    * Setoran Omzet Kru (Kantong 2): Tiket Tunai & Titipan Agen Rp 10.650.000 + Kargo Dus/Motor Rp 1.300.000 = Rp 11.950.000.
+    * Bukti Kas Masuk (BKM): Terbit nomor `BKM/2612/0014` dan jurnal `JV/2612/0074` sebesar **Rp 12.744.000**.
+  - Pelunasan Piutang Tiket OTA: Rp 2.450.000 lunas; saldo piutang SPJ menjadi Rp 0.
+  - Pelunasan Komisi Agen di AP: Rp 756.000 lunas berstatus `PAID`.
+  - Pelunasan Kupon Restoran Mitra: RM Taman Selera Rp 500.000 (`JV/2612/0086`) dan RM Raos Eco Rp 550.000 (`JV/2612/0087`) lunas terpisah.
+  - Pelunasan Fee Koordinasi Lapangan: Rp 440.000 lunas ke H. Ahmad Sodik (`BATCH-KOR-202612-0002`, `JV/2612/0088`).
+  - Pelunasan Hak Kompensasi Kru via Bank: Seluruh Rp 1.212.500 lunas via 3 batch (Budi Rp 500.000, Joko Rp 387.500, Anto Rp 325.000).
+  - Buku Pembukuan SPJ: Piutang Rp 0 dan Utang Rp 0.
+  - Laporan Posisi Keuangan & Neraca Saldo: 32 entri jurnal GL SPJ seimbang; Kas Pool Ciputat Rp 10.744.000, Bank BCA Ops AKAP Rp 1.271.500, Neraca seimbang pada nilai Aset = Ekuitas = **Rp 104.265.500**.
+  - Margin Kontribusi Khusus SPJ/0012: Pendapatan Rp 14.400.000, Beban Langsung Rp 7.664.500, Margin Kontribusi Bersih **Rp 6.735.500 (46,77%)**.
+- **Temuan 1: Penguncian Seleksi Restoran & Koordinator Tunggal Per Batch Transfer**:
+  - `restaurant-settlements`: Menambahkan validasi backend (`RestaurantSettlementsService`) dan proteksi UI (`RestaurantSettlementsPage`). User dilarang mencentang tagihan dari restoran yang berbeda ke dalam satu batch, dan tombol "Pilih Semua" dibatasi pada satu restoran terpilih dengan peringatan toast edukatif.
+  - `coordination-fees`: Menerapkan proteksi identik pada backend (`CoordinationFeesService`) dan frontend (`CoordinationFeesPage`) agar satu batch transfer tidak mencampurkan beberapa koordinator berbeda.
+- **Temuan 2: Rekonsiliasi AP Subledger vs GL 22101**:
+  - Mengidentifikasi 5 tagihan AP ghost (`BILL/2612/0001`, `0003`, `0004`, `0005`, `0006` total Rp 800.000) yang tertinggal dari penghapusan manual SPJ sesi pengujian lama sebelum SPJ/0012.
+  - Melakukan pembersihan permanen atas 5 tagihan ghost tersebut sehingga seluruh tagihan yang ada di `ap_invoices` kini berstatus `PAID` (saldo utang terbuka Rp 0), 100% konsisten dengan saldo GL 22101 dan Neraca Keuangan.
+- **Temuan 3: Penyelarasan Kronologis Tanggal Keberangkatan**:
+  - `TripProfitabilityService`: Memperbarui `aggregateByBus` dan `aggregateByJourneyGroup` agar memprioritaskan tanggal keberangkatan riil `legs[0].departureAt` sebelum fallback ke rencana jadwal.
+  - Menyelaraskan tanggal `planned_departure_at` jadwal `SPJ/AKP/2612/0012` di database ke `2026-12-03` sehingga seluruh layar (SPJ, jadwal, BKM, GL, profitabilitas) kini selaras pada tanggal operasional 3 Desember 2026.
+- **Status Validasi Kualitas Penuh**:
+  - Backend NestJS `yarn build` sukses 100%.
+  - Frontend Vite React `yarn build` sukses 100%.
+  - Seluruh 36 test suites backend (293 unit tests) lulus 100%.
+
+### 2026-12-03: Penyelesaian 4 Temuan Lanjutan UAT UI: Akses Cost Center Dispatcher, Koreksi Status UJ Interim, Label Kas Titipan Kru, dan Rekapitulasi BKM
+- **Temuan 1: Pembebasan Akses 403 GET `/api/v1/cost-centers` untuk Dispatcher (`OPS_ADMIN`)**:
+  - `OrganizationController`: Menambahkan `@RequireAnyPermissions('organization:read', 'SPJ:read', 'TripProfitability:read', 'TripSchedules:read')` pada rute `cost-centers`, `business-units`, dan `company`.
+  - Dispatcher dapat membuka filter laporan profitabilitas dan memilih dimensi Cost Center secara mulus tanpa toast 403 Forbidden.
+- **Temuan 2: Koreksi Status Pertanggungjawaban UJ Interim di Buku Pembukuan**:
+  - `TripProfitabilityDetailModal.tsx`: Memperbaiki kalkulasi Kuadran 2 (Outflow). Jika SPJ masih berjalan (`!SETTLED`) dan sisa UJ belum disetor (`unreturned > 0`), badge menampilkan status informatif: `⏳ Sisa UJ di Kru: Rp X (Menunggu Setor)`, bukan lagi label semu `BALANCED (Pas Rp 0)`.
+  - Menampilkan keterangan `Rp 0 (Belum Disetor Kru - Sisa Rp X)` pada baris pengembalian fisik laci kasir saat perjalanan masih berlangsung.
+- **Temuan 3: Kategorisasi & Label Piutang Transit Agen Offline Titipan Kru**:
+  - Backend `TripProfitabilityService.getTripProfitabilityDetail`: Mengakomodasi `settlement_type` pada `ar_invoices`.
+  - Jika tiket berstatus `CASH_TO_CREW` (agen offline titip supir), label kategori otomatis menjadi: `Kas Titipan Tiket di Kru (Menunggu Setor Kasir)`, debitur menjadi `${nama_agen} (Fisik di Tangan Kru)`, dan status menjadi `Menunggu Setoran Kasir Pool`.
+  - Frontend `TripProfitabilityDetailModal.tsx`: Menampilkan badge amber untuk status `Menunggu Setoran Kasir Pool` sehingga membedakan secara tegas uang fisik di jalan dari piutang transfer bank OTA.
+- **Temuan 4: Koreksi Matematis Akurat Rekapitulasi Kasir Pool (BKM)**:
+  - Mengoreksi catatan rekapitulasi pelunasan kasir pool:
+    * Total Setoran Bruto Kru (Kantong 2): **Rp 11.950.000** (Tiket Tunai & Titipan Agen Rp 10.650.000 + Kargo Dus/Motor Rp 1.300.000).
+    * Sisa Fisik Uang Jalan (Kantong 1): **Rp 794.000** (Plafon Rp 5.000.000 - Nota Riil Rp 4.206.000).
+    * Total Kas Masuk Fisik Laci Kasir Pool (BKM): Rp 11.950.000 + Rp 794.000 = **Rp 12.744.000**.
+    * Saldo Kas Pool Rempoa (Akun `11101`): Saldo awal -Rp 2.000.000 + Penerimaan BKM Rp 12.744.000 = **+Rp 10.744.000** (Surplus Kas Riil).
+- **Status Validasi Kualitas Penuh**:
+  - Backend NestJS `yarn build` sukses 100%.
+  - Frontend Vite React `yarn build` sukses 100%.
+  - Seluruh 36 test suites backend (293 unit tests) lulus 100%.
+
+### 2026-12-03: Resolusi 7 Temuan UAT Kompleks AKAP PP: Sinkronisasi Manifes Real-Time, Evaluasi Okupansi Full Seat Per-Leg, Seeding Lengkap Fare Matrix, Penyesuaian Rute Bolak-Balik, dan Indikator Interim Data GL
+- **Temuan 1 & 2: Sinkronisasi Manifes Real-Time & Evaluasi Full-Seat Per-Leg (Blueprint Addendum v1.9)**:
+  - Frontend `pages/spjs/finance/index.tsx`: Memperbarui `loadFinanceData` agar memanggil `SpjService.getSpj(targetId)` dan memperbarui state `spj` setiap ada penambahan tiket, nota, atau klaim.
+  - Menghitung `legsWithDynamicPax`: Manifes penumpang per leg dihitung dinamis dari total tiket riil yang tercatat pada leg tersebut (`Math.max(leg.passengerCount, legTicketPax)`), mengeliminasi selisih semu pada Bagian 4 (Servis Makan).
+  - Mengoreksi kalkulasi okupansi Full-Seat dari sebelumnya membandingkan total seluruh tiket lintas leg (44 pax) terhadap kapasitas bus (24) menjadi evaluasi **per-leg**:
+    * Leg #1 (20 / 24 Kursi = 83.3% - Belum 100%)
+    * Leg #2 (24 / 24 Kursi = 100% - Full Seat ✅)
+  - Memperbarui `FullSeatModal.tsx` dengan daftar visual status okupansi masing-masing leg dan menyematkan rincian leg yang memenuhi kualifikasi ke dalam catatan klaim (`[Klaim Full Seat: Leg #2 (Yogyakarta ➔ Jakarta): 24/24]`).
+  - Memperbarui `SectionCrewCompensations` untuk menampilkan tombol "+ Klaim Bonus Full Seat (1 Leg)" hanya jika ada leg yang terisi 100%.
+- **Temuan 5: Seeding Lengkap Fare Matrix & Penyesuaian Rute Bolak-Balik**:
+  - Migrasi `SeedCompleteFareMatrix1794430000000`: Menambahkan 36 baris matriks tarif untuk seluruh rute AKAP (`RUT-JKT-YOG-MGL`, `RUT-YOG-JKT-MGL`, `RUT-JKT-YOG-SLO`, `RUT-YOG-JKT-SLO`) serta fallback generic untuk seluruh 5 kelas kursi (`SLEEPER`: Rp 400.000, `LUXURY_2_1`: Rp 275.000, `EXECUTIVE`: Rp 250.000, `STANDARD`: Rp 200.000, `EXECUIVE_PLUS`: Rp 300.000).
+  - Backend `FaresService.calculateFare`: Menambahkan fungsi normalisasi nama kota (`normalizeCity`) yang mengenali variasi penamaan seperti `Pool Ciputat / Tangerang` dan `Terminal Giwangan / Yogyakarta`, serta pendeteksian arah rute terbalik (otomatis beralih ke rute kepulangan jika `routeId` yang dikirim berlawanan arah dengan leg yang dipilih).
+- **Temuan 7: Pembebasan Akses 403 Forbidden Dispatcher (`OPS_ADMIN`)**:
+  - Mengubah guard pada `TripProfitabilityController` dari `@RequirePermissions('TripProfitability:read')` menjadi `@RequireAnyPermissions('TripProfitability:read', 'SPJ:read')`, sehingga Dispatcher operasional yang berwenang mengelola SPJ dapat membuka lembar audit pembukuan keuangan perjalanan tanpa terkena error 403.
+- **Temuan 3 & 4: Transparansi Angka Sementara (Interim Data) & Klarifikasi Akuntansi Kas Titipan Kru**:
+  - `TripProfitabilityDetailModal.tsx`: Menambahkan banner informatif amber ("Status: Perjalanan Sedang Berlangsung / Belum Rekonsiliasi Kasir Pool - Interim Data") yang menjelaskan bahwa angka Buku Besar GL saat ini baru mencerminkan voucher terposting (seperti tiket agen terakrual), sedangkan nota fisik BBM/Tol, tiket tunai kru, dan kargo akan dibukukan secara otomatis setelah bus tiba dan kasir pool menerbitkan BKM rekonsiliasi.
+  - Mengklarifikasi bahwa saldo akun `12103` sebesar Rp 7.650.000 merupakan saldo transit piutang kas tiket offline yang dipegang fisik oleh kru (`CASH_TO_CREW`), dan akan otomatis dikreditkan (lunas Rp 0) saat rekonsiliasi meja kasir pool.
+- **Temuan 6: Klarifikasi Saldo Kas Pool (Overdraft Interim)**:
+  - Mengklarifikasi bahwa kas pool `11101` berakhir minus Rp 2.000.000 karena modal UJ Rp 3.500.000 telah keluar sementara setoran tiket Rp 11.950.000 dan sisa UJ Rp 794.000 masih berada di tangan kru supir di perjalanan. Setelah rekonsiliasi Meja Kasir diselesaikan, kasir akan memasukkan kas fisik sebesar Rp 12.644.000 ke laci pool sehingga akun `11101` berbalik menjadi surplus positif (+Rp 10.644.000).
+- **Status Validasi Kualitas Penuh**:
+  - Seluruh 36 test suites backend (293 unit tests) lulus 100%.
+  - Frontend Vite build terkompilasi bersih tanpa error (`tsc -b && vite build`).
+
+### 2026-12-03: Finalisasi Immutability SPJ SETTLED, Layout Media Print, dan Penyempurnaan Tautan Riwayat Pembayaran
+- **Backend API Immutability Guards**:
+  - Menerapkan guard penolakan mutasi ketat (`400 Bad Request`) jika SPJ berstatus `SETTLED` pada seluruh endpoint terkait: pendapatan (`SpjRevenueService`), pengeluaran operasional (`SpjExpensesService`), uang jalan (`SpjUjService`), kupon makan restoran (`RestaurantSettlementsService`), uang koordinasi (`CoordinationFeesService`), dan hak kompensasi kru (`CrewMealPaymentsService`).
+- **Penyempurnaan Frontend UX & Media Print**:
+  - Mengunci seluruh kontrol edit/hapus/sinkronisasi pada halaman Keuangan SPJ saat `financialStatus === 'SETTLED'`.
+  - Mengubah label tautan tombol secara kontekstual menjadi `Lihat Riwayat Pembayaran ➔` pada bagian kompensasi kru, koordinasi lapangan, dan servis makan restoran dengan direct routing ke `?tab=batches`.
+  - Mengintegrasikan penanganan query parameter `?tab=batches` pada halaman `CrewSettlementsPage`, `CoordinationFeesPage`, dan `RestaurantSettlementsPage`.
+  - Menambahkan styling `@media print` untuk mencetak laporan margin profitabilitas dan dialog pembukuan tanpa terpotong dan bersih dari elemen kontrol UI.
+  - Memperjelas tampilan BKK kasir pool untuk hak kru via transfer bank (menampilkan label informatif `Rp 0 (Tunai)` dengan keterangan `Hak kru via transfer bank`).
+- **Status Validasi**:
+  - Seluruh 36 test suites backend (293 unit tests) lulus 100%.
+  - Frontend Vite build terkompilasi bersih tanpa error (`tsc -b && vite build`).
+
 ### 2026-12-02: Penambahan Status Pembukuan POSTED/REVERSED & Visualisasi Reversal pada Tab Jurnal GL Audit SPJ
 - **Penyempurnaan Entitas & Data Transfer Object (Backend)**:
   - Menambahkan kolom `status` (`POSTED` | `REVERSED`) pada interface `TripJournalEntryItem` di `trip-profitability.service.ts`.

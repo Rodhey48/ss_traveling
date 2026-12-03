@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { Spj } from '@/types';
@@ -26,6 +27,7 @@ export default function FinanceHeaderBanners({
   onBack,
   onCompleteSpj,
 }: FinanceHeaderBannersProps) {
+  const navigate = useNavigate();
   const isIssued = spj.operationalStatus === 'ISSUED';
   const isTripInProgress = spj.operationalStatus === 'IN_PROGRESS';
   const isTripCompleted = spj.operationalStatus === 'COMPLETED';
@@ -162,8 +164,38 @@ export default function FinanceHeaderBanners({
         </div>
       )}
 
-      {/* Banner Status Operasional SPJ: COMPLETED (Bus Telah Tiba Kembali) */}
-      {isTripCompleted && (
+      {/* Banner Status Operasional SPJ: COMPLETED vs Status Finansial: SETTLED */}
+      {spj.financialStatus === 'SETTLED' ? (
+        <div className="p-3.5 rounded-xl border border-emerald-300/80 bg-emerald-50/70 dark:border-emerald-900/50 dark:bg-emerald-950/30 text-xs text-emerald-950 dark:text-emerald-200 flex items-start gap-3 shadow-2xs">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+          <div className="space-y-1 flex-1">
+            <div className="flex items-center gap-2 flex-wrap justify-between">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-xs text-emerald-900 dark:text-emerald-200">
+                  Status Finansial: SETTLED (Settlement Selesai &amp; Tutup Buku)
+                </span>
+                <Badge variant="outline" className="text-[10px] h-4 bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200 border-emerald-300 font-bold">
+                  ✓ Rekonsiliasi Kasir Tuntas
+                </Badge>
+                <Badge variant="secondary" className="text-[10px] h-4 font-mono font-semibold">
+                  Mode Hanya-Baca (Read-Only)
+                </Badge>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => navigate('/cashier?tab=settled')}
+                className="h-6 text-[11px] gap-1 px-2 border-emerald-300 text-emerald-800 bg-white/60 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+              >
+                <span>Meja Kasir (Riwayat BKM) ➔</span>
+              </Button>
+            </div>
+            <p className="text-[11px] leading-relaxed text-emerald-800/90 dark:text-emerald-300/90">
+              Pertanggungjawaban sisa UJ (Kantong 1) dan setoran penerimaan tiket/kargo (Kantong 2) telah selesai direkonsiliasi di meja kasir pool. Seluruh voucher kas (BKM) dan jurnal GL atomik telah resmi diposting ke Buku Besar. Seluruh kontrol transaksi operasional pada SPJ ini telah dikunci untuk menjaga integritas akuntansi.
+            </p>
+          </div>
+        </div>
+      ) : isTripCompleted ? (
         <div className="p-3.5 rounded-xl border border-blue-200/80 bg-blue-50/60 dark:border-blue-900/40 dark:bg-blue-950/20 text-xs text-blue-950 dark:text-blue-200 flex items-start gap-3 shadow-2xs">
           <CheckCircle2 className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
@@ -178,7 +210,7 @@ export default function FinanceHeaderBanners({
             </p>
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* Banner Mode Pemantauan Operasional (Separation of Duties / SoD) */}
       {!canDisburseUj && (

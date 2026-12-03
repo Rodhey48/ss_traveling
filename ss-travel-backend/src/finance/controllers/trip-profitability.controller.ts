@@ -9,7 +9,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions } from '../../@guards/permissions/permissions.decorator';
+import { RequireAnyPermissions } from '../../@guards/permissions/permissions.decorator';
 import { TripProfitabilityService } from '../services/trip-profitability.service';
 import {
   TripProfitabilityFilterDto,
@@ -27,7 +27,7 @@ export class TripProfitabilityController {
   ) {}
 
   @Get()
-  @RequirePermissions('TripProfitability:read')
+  @RequireAnyPermissions('TripProfitability:read', 'SPJ:read')
   @ApiOperation({
     summary: 'Laporan Profitabilitas & Margin Kontribusi SPJ (Per Bus & Per Kelompok Perjalanan)',
   })
@@ -43,7 +43,7 @@ export class TripProfitabilityController {
   }
 
   @Get(':id')
-  @RequirePermissions('TripProfitability:read')
+  @RequireAnyPermissions('TripProfitability:read', 'SPJ:read')
   @ApiOperation({
     summary: 'Detail Audit Finansial Perjalanan Bus / Kelompok Perjalanan Konsolidasi',
   })

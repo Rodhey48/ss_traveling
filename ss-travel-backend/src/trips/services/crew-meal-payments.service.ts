@@ -17,6 +17,7 @@ import {
   SpjRevenueDeclarationType,
   CrewAssignmentRole,
   TripServiceType,
+  SpjFinancialStatus,
 } from '../../@models/trips';
 import { AccountEntity } from '../../@models/finance/account.entity';
 import { BankAccountEntity } from '../../@models/finance/bank-account.entity';
@@ -258,6 +259,10 @@ export class CrewMealPaymentsService {
       return [];
     }
 
+    if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat menyinkronkan hak kru pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+    }
+
     for (const assignment of spj.crewAssignments) {
       if (!assignment.crewId) continue;
 
@@ -384,6 +389,10 @@ export class CrewMealPaymentsService {
       throw new NotFoundException(`SPJ ID '${spjId}' tidak ditemukan.`);
     }
 
+    if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat menambahkan uang perpal pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+    }
+
     const days = Math.max(1, Number(dto.daysCount) || 1);
     const ratePerDay = MoneyHelper.toAmount(dto.amountPerPersonPerDay);
     const totalAmountPerPerson = MoneyHelper.mul(ratePerDay, days);
@@ -425,6 +434,10 @@ export class CrewMealPaymentsService {
 
     if (!spj) {
       throw new NotFoundException(`SPJ ID '${spjId}' tidak ditemukan.`);
+    }
+
+    if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat mengklaim bonus full seat pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
     }
 
     if (spj.serviceType === TripServiceType.WISATA) {
@@ -489,10 +502,15 @@ export class CrewMealPaymentsService {
   async delete(paymentId: string, userId?: string): Promise<boolean> {
     const payment = await this.paymentRepo.findOne({
       where: { id: paymentId },
+      relations: ['spj'],
     });
 
     if (!payment) {
       throw new NotFoundException(`Baris hak kompensasi '${paymentId}' tidak ditemukan.`);
+    }
+
+    if (payment.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat menghapus hak kompensasi kru pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
     }
 
     if (payment.status === CrewMealPaymentStatus.PAID) {

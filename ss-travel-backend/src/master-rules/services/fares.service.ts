@@ -260,22 +260,50 @@ export class FaresService {
    * Prioritas 3: Fallback ke musim REGULER (routeId / origin-destination)
    */
   async calculateFare(dto: FareCalculationQueryDto): Promise<CalculatedFareResult> {
-    let origin = dto.origin ? dto.origin.trim().toUpperCase() : '';
-    let destination = dto.destination ? dto.destination.trim().toUpperCase() : '';
+    const normalizeCity = (city: string): string => {
+      const u = city.trim().toUpperCase();
+      if (u.includes('YOG') || u.includes('JOG')) return 'YOGYAKARTA';
+      if (u.includes('TANG') || u.includes('CPT') || u.includes('CIPUTAT') || u.includes('PORIS')) return 'TANGERANG';
+      if (u.includes('JKT') || u.includes('JAKARTA') || u.includes('LEBAK') || u.includes('KALIDERES') || u.includes('RAMBUTAN')) return 'JAKARTA';
+      if (u.includes('MGL') || u.includes('MAGELANG') || u.includes('MUNTILAN')) return 'MAGELANG';
+      if (u.includes('SLO') || u.includes('SOLO') || u.includes('SURAKARTA')) return 'SOLO';
+      return u;
+    };
+
+    let rawOrigin = dto.origin ? dto.origin.trim().toUpperCase() : '';
+    let rawDestination = dto.destination ? dto.destination.trim().toUpperCase() : '';
     let matchedRoute: RouteEntity | null = null;
 
     if (dto.routeId) {
       matchedRoute = await this.routeRepo.findOne({ where: { id: dto.routeId } });
       if (matchedRoute) {
-        if (!origin) origin = matchedRoute.origin;
-        if (!destination) destination = matchedRoute.destination;
+        if (!rawOrigin) rawOrigin = matchedRoute.origin;
+        if (!rawDestination) rawDestination = matchedRoute.destination;
+
+        const normOrigin = normalizeCity(rawOrigin);
+        const normDest = normalizeCity(rawDestination);
+        const routeOrigin = normalizeCity(matchedRoute.origin);
+        const routeDest = normalizeCity(matchedRoute.destination);
+
+        // Jika rute SPJ yang di-pass arahnya berlawanan dengan leg perjalanan (misal rute kepulangan Leg 2)
+        if (normOrigin === routeDest && normDest === routeOrigin) {
+          const returnRoute = await this.routeRepo.findOne({
+            where: { origin: matchedRoute.destination, destination: matchedRoute.origin },
+          });
+          if (returnRoute) {
+            matchedRoute = returnRoute;
+            dto.routeId = returnRoute.id;
+          }
+        }
       }
     }
 
-    if (!origin || !destination) {
+    if (!rawOrigin || !rawDestination) {
       throw new BadRequestException('Kota Asal dan Tujuan harus ditentukan atau dipilih melalui Master Rute.');
     }
 
+    const normOrigin = normalizeCity(rawOrigin);
+    const normDest = normalizeCity(rawDestination);
     const travelDate = dto.travelDate || new Date().toISOString().split('T')[0];
 
     // 1. Validasi Seat Class
@@ -294,9 +322,16 @@ export class FaresService {
       .orderBy("CASE WHEN s.code = 'REGULER' THEN 2 ELSE 1 END", 'ASC')
       .getMany();
 
+    const originAlternatives = [normOrigin];
+    if (normOrigin === 'JAKARTA') originAlternatives.push('TANGERANG');
+    if (normOrigin === 'TANGERANG') originAlternatives.push('JAKARTA');
+
+    const destAlternatives = [normDest];
+    if (normDest === 'JAKARTA') destAlternatives.push('TANGERANG');
+    if (normDest === 'TANGERANG') destAlternatives.push('JAKARTA');
+
     // 3. Cek apakah ada matriks tarif pada musim aktif yang cocok
     for (const season of activeSeasons) {
-      // 3.a Prioritas Route ID spesifik
       let match: FareMatrixEntity | null = null;
       if (dto.routeId) {
         match = await this.matrixRepo.findOne({
@@ -310,18 +345,23 @@ export class FaresService {
         });
       }
 
-      // 3.b Fallback ke Origin & Destination
       if (!match) {
-        match = await this.matrixRepo.findOne({
-          where: {
-            fareSeasonId: season.id,
-            origin,
-            destination,
-            seatClassId: dto.seatClassId,
-            isActive: true,
-          },
-          relations: ['seatClass', 'route'],
-        });
+        for (const o of originAlternatives) {
+          for (const d of destAlternatives) {
+            match = await this.matrixRepo.findOne({
+              where: {
+                fareSeasonId: season.id,
+                origin: o,
+                destination: d,
+                seatClassId: dto.seatClassId,
+                isActive: true,
+              },
+              relations: ['seatClass', 'route'],
+            });
+            if (match) break;
+          }
+          if (match) break;
+        }
       }
 
       if (match) {
@@ -330,8 +370,8 @@ export class FaresService {
           seasonName: season.name,
           seasonCode: season.code,
           isSeasonal: season.code !== 'REGULER',
-          origin,
-          destination,
+          origin: rawOrigin,
+          destination: rawDestination,
           travelDate,
           routeId: match.routeId || matchedRoute?.id,
           routeName: match.route?.name || matchedRoute?.name,
@@ -345,7 +385,7 @@ export class FaresService {
       }
     }
 
-    // 4. Jika musim musiman tidak memiliki spesifik rute, coba fallback ke musim REGULER
+    // 4. Fallback ke musim REGULER
     const regulerSeason = await this.seasonRepo.findOne({
       where: { code: 'REGULER', isActive: true },
     });
@@ -366,16 +406,22 @@ export class FaresService {
       }
 
       if (!regulerMatch) {
-        regulerMatch = await this.matrixRepo.findOne({
-          where: {
-            fareSeasonId: regulerSeason.id,
-            origin,
-            destination,
-            seatClassId: dto.seatClassId,
-            isActive: true,
-          },
-          relations: ['seatClass', 'route'],
-        });
+        for (const o of originAlternatives) {
+          for (const d of destAlternatives) {
+            regulerMatch = await this.matrixRepo.findOne({
+              where: {
+                fareSeasonId: regulerSeason.id,
+                origin: o,
+                destination: d,
+                seatClassId: dto.seatClassId,
+                isActive: true,
+              },
+              relations: ['seatClass', 'route'],
+            });
+            if (regulerMatch) break;
+          }
+          if (regulerMatch) break;
+        }
       }
 
       if (regulerMatch) {
@@ -384,8 +430,8 @@ export class FaresService {
           seasonName: regulerSeason.name,
           seasonCode: regulerSeason.code,
           isSeasonal: false,
-          origin,
-          destination,
+          origin: rawOrigin,
+          destination: rawDestination,
           travelDate,
           routeId: regulerMatch.routeId || matchedRoute?.id,
           routeName: regulerMatch.route?.name || matchedRoute?.name,
@@ -400,7 +446,7 @@ export class FaresService {
     }
 
     throw new NotFoundException(
-      `Tarif tiket tidak ditemukan untuk rute ${origin} -> ${destination} pada kelas '${seatClass.name}' untuk tanggal ${travelDate}.`,
+      `Tarif tiket tidak ditemukan untuk rute ${rawOrigin} -> ${rawDestination} pada kelas '${seatClass.name}' untuk tanggal ${travelDate}.`,
     );
   }
 }

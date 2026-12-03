@@ -215,3 +215,50 @@
   background: hsl(var(--muted-foreground) / 0.4);
 }
 
+/* Print optimization for audit sheets, profitability reports, and vouchers */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10pt !important;
+  }
+
+  /* Hide app shell, sidebar, navbar, action buttons */
+  header, nav, aside, .no-print, button, [data-radix-collection-item] button {
+    display: none !important;
+  }
+
+  /* Expand modal content for full print layout without modal frame/backdrop */
+  [role="dialog"] {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+  }
+
+  /* Hide dialog close X button */
+  [role="dialog"] > button {
+    display: none !important;
+  }
+
+  /* Prevent awkward page breaks inside cards and table rows */
+  .print-avoid-break, tr, table, .card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* Ensure background badges and contrast print accurately */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+

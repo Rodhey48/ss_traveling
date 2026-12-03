@@ -20,6 +20,7 @@ interface SectionMealServicesProps {
   totalEstimatedMealCost: number;
   isWisata: boolean;
   isTripInProgress: boolean;
+  financialStatus?: string;
   onManageSettlements: () => void;
   onOpenMealCoupon: (leg: SpjLeg) => void;
   onDeleteMealRecord: (id: string) => void;
@@ -33,10 +34,13 @@ export default function SectionMealServices({
   totalEstimatedMealCost,
   isWisata,
   isTripInProgress,
+  financialStatus,
   onManageSettlements,
   onOpenMealCoupon,
   onDeleteMealRecord,
 }: SectionMealServicesProps) {
+  const isSettled = financialStatus === 'SETTLED';
+
   return (
     <div className="space-y-4 pt-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -56,9 +60,18 @@ export default function SectionMealServices({
                 Manifes: {totalManifestPax} Pax
               </Badge>
               {totalMealCoupons > totalManifestPax && (
-                <Badge variant="outline" className="font-mono text-[11px] bg-rose-50/80 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 font-bold shadow-2xs">
-                  ⚠️ Selisih: +{totalMealCoupons - totalManifestPax} Pax
-                </Badge>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <Badge variant="outline" className="font-mono text-[11px] bg-rose-50/80 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 font-bold shadow-2xs">
+                    ⚠️ Selisih: +{totalMealCoupons - totalManifestPax} Pax
+                  </Badge>
+                  <Badge variant="outline" className="text-[10px] font-mono bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 font-semibold">
+                    {spjMealRecords.some((m) => m.status === 'PAID')
+                      ? '✓ Disetujui & Telah Dibayar Kantor'
+                      : isSettled
+                        ? '✓ Disetujui & Diverifikasi Kasir'
+                        : 'Menunggu Verifikasi'}
+                  </Badge>
+                </div>
               )}
               <Badge variant="outline" className="font-mono text-[11px] bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 font-semibold">
                 Beban 51102: {formatRupiah(totalEstimatedMealCost)}
@@ -80,9 +93,15 @@ export default function SectionMealServices({
               ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
               : 'border-amber-500/60 text-amber-700 dark:text-amber-300 bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-100'
               }`}
-            title={isWisata ? 'Khusus Layanan AKAP (Layanan Wisata tidak menggunakan kupon restoran mitra)' : undefined}
+            title={
+              isWisata
+                ? 'Khusus Layanan AKAP (Layanan Wisata tidak menggunakan kupon restoran mitra)'
+                : isSettled
+                  ? 'SPJ telah selesai direkonsiliasi (SETTLED). Buka riwayat pembayaran batch restoran mitra'
+                  : undefined
+            }
           >
-            <UtensilsCrossed className="w-3.5 h-3.5" /> Kelola Pembayaran Restoran ➔
+            <UtensilsCrossed className="w-3.5 h-3.5" /> {isSettled ? 'Lihat Riwayat Pembayaran ➔' : 'Kelola Pembayaran Restoran ➔'}
           </Button>
         </div>
       </div>
@@ -204,23 +223,26 @@ export default function SectionMealServices({
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={isWisata || !isTripInProgress}
+                        disabled={isWisata || !isTripInProgress || isSettled}
                         onClick={() => onOpenMealCoupon(leg)}
-                        className={`h-7 text-[11px] font-medium gap-1 ${isWisata || !isTripInProgress
-                          ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
-                          : 'border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                          }`}
+                        className={`h-7 text-[11px] font-medium gap-1 ${
+                          isWisata || !isTripInProgress || isSettled
+                            ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
+                            : 'border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                        }`}
                         title={
                           isWisata
                             ? 'Khusus Layanan AKAP (Konsumsi wisata dikelola panitia rombongan)'
-                            : !isTripInProgress
-                              ? 'Kupon servis makan restoran mitra hanya dapat dicatat saat bus sedang dalam perjalanan (IN_PROGRESS)'
-                              : 'Catat kupon servis makan penumpang di restoran mitra'
+                            : isSettled
+                              ? 'SPJ telah selesai direkonsiliasi (SETTLED). Kupon makan dikunci.'
+                              : !isTripInProgress
+                                ? 'Kupon servis makan restoran mitra hanya dapat dicatat saat bus sedang dalam perjalanan (IN_PROGRESS)'
+                                : 'Catat kupon servis makan penumpang di restoran mitra'
                         }
                       >
                         ✏️ {mealRec ? 'Edit Kupon' : 'Catat Kupon'}
                       </Button>
-                      {mealRec && mealRec.status !== 'PAID' && (
+                      {!isSettled && mealRec && mealRec.status !== 'PAID' && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -231,6 +253,7 @@ export default function SectionMealServices({
                             : 'text-muted-foreground hover:text-destructive hover:bg-destructive/10'
                             }`}
                           title={isWisata ? 'Khusus Layanan AKAP' : 'Hapus Kupon Makan'}
+                          aria-label="Hapus Kupon Makan"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>

@@ -21,10 +21,13 @@ interface SectionCrewCompensationsProps {
   isWisata: boolean;
   isTripInProgress: boolean;
   isTripCompleted: boolean;
+  financialStatus?: string;
   canDisburseUj: boolean;
   canUpdateSpj?: boolean;
   vehicleCapacity?: number;
   maxOccupancyPax?: number;
+  isFullSeatEligible?: boolean;
+  fullSeatEligibleLegsCount?: number;
   onOpenPerpal: () => void;
   onOpenFullSeat: () => void;
   onSyncCrewPayments: () => void;
@@ -40,10 +43,13 @@ export default function SectionCrewCompensations({
   isWisata,
   isTripInProgress,
   isTripCompleted,
+  financialStatus,
   canDisburseUj,
   canUpdateSpj = false,
   vehicleCapacity = 24,
   maxOccupancyPax = 0,
+  isFullSeatEligible: propIsFullSeatEligible,
+  fullSeatEligibleLegsCount = 0,
   onOpenPerpal,
   onOpenFullSeat,
   onSyncCrewPayments,
@@ -52,10 +58,11 @@ export default function SectionCrewCompensations({
 }: SectionCrewCompensationsProps) {
   const navigate = useNavigate();
   const canManageComp = canDisburseUj || canUpdateSpj;
+  const isSettled = financialStatus === 'SETTLED';
   const isFullSeatEligible =
-    !isWisata &&
-    vehicleCapacity > 0 &&
-    maxOccupancyPax >= vehicleCapacity;
+    propIsFullSeatEligible !== undefined
+      ? propIsFullSeatEligible
+      : !isWisata && vehicleCapacity > 0 && maxOccupancyPax >= vehicleCapacity;
 
   return (
     <div className="space-y-4 pt-6">
@@ -99,48 +106,57 @@ export default function SectionCrewCompensations({
           <Button
             size="sm"
             variant="outline"
-            onClick={() => navigate('/finance/crew-settlements')}
+            onClick={() => navigate(`/finance/crew-settlements${isSettled ? '?tab=batches' : ''}`)}
             className="h-8 text-xs font-semibold gap-1.5 border-purple-300 text-purple-700 bg-purple-50/50 hover:bg-purple-100 dark:border-purple-800 dark:text-purple-300 dark:bg-purple-950/30"
-            title="Buka menu Pembayaran Kompensasi Kru untuk transfer bank"
+            title={
+              isSettled
+                ? 'SPJ telah lunas (SETTLED). Buka menu riwayat batch transfer bank pembayaran hak kru'
+                : 'Buka menu Pembayaran Kompensasi Kru untuk transfer bank'
+            }
           >
             <CreditCard className="w-3.5 h-3.5 text-purple-600" />
-            <span>Kelola Transfer Bank ➔</span>
+            <span>{isSettled ? 'Lihat Riwayat Pembayaran ➔' : 'Kelola Transfer Bank ➔'}</span>
           </Button>
           {canManageComp && (
             <>
               <Button
                 size="sm"
-                disabled={!isTripInProgress && !isTripCompleted}
+                disabled={isSettled || (!isTripInProgress && !isTripCompleted)}
                 onClick={onOpenPerpal}
-                className={`h-8 text-xs font-semibold gap-1.5 ${!isTripInProgress && !isTripCompleted
+                className={`h-8 text-xs font-semibold gap-1.5 ${
+                  isSettled || (!isTripInProgress && !isTripCompleted)
                     ? 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed hover:bg-muted'
                     : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
-                  }`}
+                }`}
                 title={
-                  !isTripInProgress && !isTripCompleted
-                    ? 'Uang perpal kru (menginap di terminal) dicatat saat armada bus sedang beroperasi (IN_PROGRESS) atau setelah tiba'
-                    : 'Tambah uang perpal kru menginap di terminal'
+                  isSettled
+                    ? 'SPJ telah selesai direkonsiliasi (SETTLED). Penambahan uang perpal dikunci.'
+                    : !isTripInProgress && !isTripCompleted
+                      ? 'Uang perpal kru (menginap di terminal) dicatat saat armada bus sedang beroperasi (IN_PROGRESS) atau setelah tiba'
+                      : 'Tambah uang perpal kru menginap di terminal'
                 }
               >
                 <Hotel className="w-3.5 h-3.5" /> + Uang Perpal Kru (Menginap)
               </Button>
               <Button
                 size="sm"
-                disabled={isWisata || (!isTripInProgress && !isTripCompleted) || !isFullSeatEligible}
+                disabled={isSettled || isWisata || (!isTripInProgress && !isTripCompleted) || !isFullSeatEligible}
                 onClick={onOpenFullSeat}
                 className={`h-8 text-xs font-semibold gap-1.5 transition-all ${
-                  isWisata || (!isTripInProgress && !isTripCompleted) || !isFullSeatEligible
+                  isSettled || isWisata || (!isTripInProgress && !isTripCompleted) || !isFullSeatEligible
                     ? 'border border-slate-200 dark:border-zinc-800 bg-slate-100/80 text-slate-400 dark:bg-zinc-800/60 dark:text-zinc-500 opacity-60 cursor-not-allowed hover:bg-slate-100/80 dark:hover:bg-zinc-800/60 shadow-none'
                     : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
                 }`}
                 title={
-                  isWisata
-                    ? 'Khusus Layanan AKAP (Bonus Full Seat tidak berlaku untuk charter wisata)'
-                    : !isTripInProgress && !isTripCompleted
-                      ? 'Klaim bonus full seat dilakukan saat armada bus sedang beroperasi (IN_PROGRESS) atau setelah tiba'
-                      : !isFullSeatEligible
-                        ? `Terkunci: Bonus Full Seat membutuhkan okupansi 100% (${vehicleCapacity} kursi). Manifes tertinggi saat ini baru ${maxOccupancyPax} pax.`
-                        : 'Klaim bonus full seat kru (okupansi 100% terpenuhi)'
+                  isSettled
+                    ? 'SPJ telah selesai direkonsiliasi (SETTLED). Klaim bonus full seat dikunci.'
+                    : isWisata
+                      ? 'Khusus Layanan AKAP (Bonus Full Seat tidak berlaku untuk charter wisata)'
+                      : !isTripInProgress && !isTripCompleted
+                        ? 'Klaim bonus full seat dilakukan saat armada bus sedang beroperasi (IN_PROGRESS) atau setelah tiba'
+                        : !isFullSeatEligible
+                          ? `Terkunci: Bonus Full Seat membutuhkan okupansi 100% (${vehicleCapacity} kursi). Manifes tertinggi saat ini baru ${maxOccupancyPax} pax.`
+                          : 'Klaim bonus full seat kru (okupansi 100% terpenuhi)'
                 }
               >
                 {!isFullSeatEligible ? (
@@ -151,15 +167,27 @@ export default function SectionCrewCompensations({
                 ) : (
                   <>
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>+ Klaim Bonus Full Seat</span>
+                    <span>
+                      + Klaim Bonus Full Seat{fullSeatEligibleLegsCount > 0 ? ` (${fullSeatEligibleLegsCount} Leg)` : ''}
+                    </span>
                   </>
                 )}
               </Button>
               <Button
                 size="sm"
                 variant="outline"
+                disabled={isSettled}
                 onClick={onSyncCrewPayments}
-                className="h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                title={
+                  isSettled
+                    ? 'SPJ telah selesai direkonsiliasi (SETTLED). Sinkronisasi hak kru dikunci.'
+                    : 'Sinkronkan hak kru dari penugasan SPJ'
+                }
+                className={`h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5 ${
+                  isSettled
+                    ? 'opacity-50 cursor-not-allowed hover:bg-transparent'
+                    : 'hover:bg-slate-100 dark:hover:bg-zinc-800'
+                }`}
               >
                 <RefreshCw className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" /> Sinkronkan Hak Kru
               </Button>
@@ -174,7 +202,7 @@ export default function SectionCrewCompensations({
             <TableRow>
               <TableHead className="text-xs font-semibold">Nama Personil Kru</TableHead>
               <TableHead className="text-xs font-semibold">Kategori Hak</TableHead>
-              <TableHead className="text-xs font-semibold">Jadwal Pencairan</TableHead>
+              <TableHead className="text-xs font-semibold">Metode / Jadwal Pembayaran</TableHead>
               <TableHead className="text-xs font-semibold text-right">Nominal</TableHead>
               <TableHead className="text-xs font-semibold">Status Pembayaran</TableHead>
               <TableHead className="text-xs font-semibold">Keterangan / Ref Transfer</TableHead>
@@ -216,7 +244,27 @@ export default function SectionCrewCompensations({
                     )}
                   </TableCell>
                   <TableCell className="text-xs">
-                    {pay.payoutTiming === 'EARLY_DISBURSEMENT' ? (
+                    {pay.status === 'PAID' ? (
+                      pay.receiptRef?.startsWith('BATCH-KRU') || pay.paymentMethod === 'BANK_TRANSFER' ? (
+                        <div className="space-y-0.5">
+                          <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-300 font-semibold flex items-center gap-1 w-fit">
+                            💳 Transfer Bank
+                          </Badge>
+                          <span className="text-[10px] text-muted-foreground font-mono block">
+                            {pay.paidAt ? new Date(pay.paidAt).toLocaleDateString('id-ID') : 'Terbayar'}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="space-y-0.5">
+                          <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-amber-300 font-semibold flex items-center gap-1 w-fit">
+                            💵 Tunai Kasir Pool (BKK)
+                          </Badge>
+                          <span className="text-[10px] text-muted-foreground font-mono block">
+                            {pay.paidAt ? new Date(pay.paidAt).toLocaleDateString('id-ID') : 'Terbayar'}
+                          </span>
+                        </div>
+                      )
+                    ) : pay.payoutTiming === 'EARLY_DISBURSEMENT' ? (
                       <Badge variant="secondary" className="text-[10px]">
                         Di Jalan (Early Payout)
                       </Badge>
@@ -233,11 +281,20 @@ export default function SectionCrewCompensations({
                     </Badge>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {pay.receiptRef ? <span>Ref: {pay.receiptRef}</span> : <span>{pay.notes || '-'}</span>}
+                    {pay.receiptRef ? (
+                      <div>
+                        <span className="font-mono text-[11px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/50 px-1.5 py-0.5 rounded border border-purple-200 dark:border-purple-800">
+                          {pay.receiptRef}
+                        </span>
+                        {pay.notes && <div className="text-[11px] text-muted-foreground mt-0.5">{pay.notes}</div>}
+                      </div>
+                    ) : (
+                      <span>{pay.notes || '-'}</span>
+                    )}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1.5">
-                      {pay.status === 'PENDING' && canDisburseUj && isWisata && (
+                      {pay.status === 'PENDING' && !isSettled && canDisburseUj && isWisata && (
                         <Button
                           size="sm"
                           onClick={() => onOpenEarlyPayout(pay)}
@@ -247,13 +304,14 @@ export default function SectionCrewCompensations({
                           💸 Transfer Early
                         </Button>
                       )}
-                      {pay.status === 'PENDING' && canManageComp && onDeleteCrewPayment && (
+                      {pay.status === 'PENDING' && !isSettled && canManageComp && onDeleteCrewPayment && (
                         <Button
                           size="icon"
                           variant="ghost"
                           onClick={() => onDeleteCrewPayment(pay)}
                           className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                           title="Hapus / batalkan baris kompensasi kru"
+                          aria-label="Hapus / batalkan baris kompensasi kru"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>

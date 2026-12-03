@@ -703,8 +703,15 @@ export default function CashierPage() {
                     <TableCell className="text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400">
                       {formatRupiah(s.totalCashReceived)}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-amber-600 dark:text-amber-400">
-                      {s.totalCashPaid > 0 ? formatRupiah(s.totalCashPaid) : '-'}
+                    <TableCell className="text-right font-mono">
+                      {s.totalCashPaid > 0 ? (
+                        <span className="text-amber-600 dark:text-amber-400 font-semibold">{formatRupiah(s.totalCashPaid)}</span>
+                      ) : (
+                        <div className="text-[10px] leading-tight text-right">
+                          <span className="text-muted-foreground font-semibold">Rp 0 (Tunai)</span>
+                          <span className="block text-[9px] text-muted-foreground/80 italic">Hak kru via transfer bank</span>
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="font-mono text-[11px]">

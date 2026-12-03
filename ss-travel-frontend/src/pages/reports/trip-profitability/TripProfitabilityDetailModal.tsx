@@ -37,6 +37,7 @@ import {
   ChevronUp,
   Clock,
   Wallet,
+  RefreshCw,
 } from 'lucide-react';
 import { ReportService } from '@/services/report.service';
 import type { TripProfitabilityViewMode } from '@/types';
@@ -60,10 +61,12 @@ export function TripProfitabilityDetailModal({
     setExpandedJournals((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['trip-profitability-detail', spjId, viewMode],
     queryFn: () => ReportService.getTripProfitabilityDetail(spjId!, viewMode),
     enabled: open && Boolean(spjId),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const detail = data?.data;
@@ -89,6 +92,27 @@ export function TripProfitabilityDetailModal({
   const getPctOfGross = (cost: number): string => {
     if (gross <= 0) return '0.0';
     return ((cost / gross) * 100).toFixed(1);
+  };
+
+  const formatDepartureDate = (dateStr?: string) => {
+    if (!dateStr || dateStr === '-') return '-';
+    try {
+      const parts = dateStr.split('-');
+      if (parts.length === 3) {
+        const y = Number(parts[0]);
+        const m = Number(parts[1]) - 1;
+        const d = Number(parts[2]);
+        const dt = new Date(y, m, d);
+        return dt.toLocaleDateString('id-ID', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        });
+      }
+      return dateStr;
+    } catch {
+      return dateStr;
+    }
   };
 
   const totalJurnalDebit = (detail?.journalEntries || []).reduce(
@@ -177,8 +201,19 @@ export function TripProfitabilityDetailModal({
               <Button
                 variant="outline"
                 size="sm"
+                onClick={() => refetch()}
+                disabled={isFetching}
+                className="text-xs gap-1.5 h-8 border-slate-300 dark:border-zinc-700"
+                title="Muat ulang data audit terbaru dari server"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+                Segarkan
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={handlePrint}
-                className="text-xs gap-1.5 hidden sm:flex"
+                className="text-xs gap-1.5 hidden sm:flex h-8"
               >
                 <Printer className="w-3.5 h-3.5" />
                 Cetak Lembar Audit
@@ -208,18 +243,32 @@ export function TripProfitabilityDetailModal({
                 <span className="text-muted-foreground block font-mono text-[11px]">{detail.info.vehiclePlate}</span>
               </div>
               <div>
-                <span className="text-muted-foreground block text-[11px]">Trayek &amp; Tanggal</span>
+                <span className="text-muted-foreground block text-[11px]">Trayek &amp; Tanggal Berangkat</span>
                 <span className="font-semibold text-foreground block truncate">
                   {detail.info.origin} <ArrowRight className="inline h-3 w-3 text-muted-foreground mx-0.5" /> {detail.info.destination}
                 </span>
-                <span className="text-muted-foreground text-[11px] font-mono">{detail.info.departureDate}</span>
+                <span className="text-muted-foreground text-[11px] font-mono font-semibold block">
+                  {formatDepartureDate(detail.info.departureDate)}
+                </span>
               </div>
               <div>
-                <span className="text-muted-foreground block text-[11px]">Driver / Kru</span>
+                <span className="text-muted-foreground block text-[11px]">Driver &amp; Okupansi</span>
                 <span className="font-semibold text-foreground block truncate">{detail.info.driverName || '-'}</span>
-                <span className="text-muted-foreground text-[11px]">
-                  {detail.info.serviceType === 'WISATA' ? 'Trip Sewa Khusus' : `${detail.info.paxCount} Penumpang`}
-                </span>
+                <div className="text-[11px] text-muted-foreground">
+                  {detail.info.serviceType === 'WISATA' ? (
+                    'Trip Sewa Khusus'
+                  ) : (
+                    <div>
+                      <span className="font-semibold text-foreground block">
+                        {detail.info.paxCount} Pax (Total Kumulatif PP)
+                      </span>
+                      <span className="text-[10px] text-muted-foreground block font-mono">
+                        {detail.info.paxBreakdownText ||
+                          `Kapasitas Bus: ${detail.info.vehicleCapacity || 24} Kursi/Leg`}
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
               <div>
                 <span className="text-muted-foreground block text-[11px]">Cost Center</span>
@@ -233,6 +282,25 @@ export function TripProfitabilityDetailModal({
                 </Badge>
               </div>
             </div>
+
+            {/* CALLOUT DATA SEMENTARA (INTERIM DATA) JIKA SPJ BELUM SETTLED */}
+            {detail.info.status !== 'SETTLED' && (
+              <div className="p-3.5 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-xl flex items-start gap-3 text-xs leading-relaxed">
+                <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                    <span>Status: Perjalanan Sedang Berlangsung / Belum Rekonsiliasi Kasir Pool (Interim Data)</span>
+                    <Badge variant="outline" className="text-[10px] font-mono border-amber-400 text-amber-800 bg-amber-100/50">
+                      Fin: {detail.info.status}
+                    </Badge>
+                  </div>
+                  <p className="text-amber-800/90 dark:text-amber-300/90">
+                    Angka laba rugi di bawah ini mencerminkan transaksi yang <strong>telah terposting resmi ke Buku Besar GL</strong> (seperti piutang tiket agen terakrual).
+                    Seluruh nota fisik biaya jalan (BBM Solar, Tol, Parkir/Cuci), tiket kas kru di jalan, dan kargo bagasi akan <strong>dibukukan secara otomatis dan definitif</strong> saat armada bus tiba di garasi pool dan diselesaikan di Meja Kasir (Settlement BKM).
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* TABBED INTERFACE */}
             <Tabs defaultValue="bookkeeping" className="w-full">
@@ -398,25 +466,80 @@ export function TripProfitabilityDetailModal({
                             <Wallet className="w-3.5 h-3.5 text-blue-500" />
                             Sisa Fisik UJ Disetor ke Laci Kasir:
                           </span>
-                          <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
-                            Rp {Number(bookkeeping?.cashOutflow?.totalUjReturned || 0).toLocaleString('id-ID')}
-                          </span>
+                          {(() => {
+                            const ret = Number(bookkeeping?.cashOutflow?.totalUjReturned || 0);
+                            const disb = Number(bookkeeping?.cashOutflow?.totalUjDisbursed || 0);
+                            const spent = Number(bookkeeping?.cashOutflow?.totalSpentOnRoad || 0);
+                            const unreturned = disb - spent - ret;
+                            const isSettled = detail.info.status === 'SETTLED';
+
+                            if (ret > 0) {
+                              return (
+                                <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                                  Rp {ret.toLocaleString('id-ID')}
+                                </span>
+                              );
+                            }
+                            if (!isSettled && unreturned > 0) {
+                              return (
+                                <span className="font-mono text-muted-foreground text-[11px]">
+                                  Rp 0 (Belum Disetor Kru - Sisa Rp {unreturned.toLocaleString('id-ID')})
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                                Rp 0
+                              </span>
+                            );
+                          })()}
                         </div>
                       </div>
                     </div>
 
-                    <div className="p-3 bg-slate-50 dark:bg-zinc-800/60 border-t border-slate-200 dark:border-zinc-800 text-xs flex flex-col gap-1">
+                    <div className="p-3 bg-slate-50 dark:bg-zinc-800/60 border-t border-slate-200 dark:border-zinc-800 text-xs flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-medium text-muted-foreground">Total Realisasi Nota Operasional:</span>
                         <span className="font-mono font-bold text-rose-700 dark:text-rose-300">
                           Rp {Number(bookkeeping?.cashOutflow?.totalSpentOnRoad || 0).toLocaleString('id-ID')}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-0.5">
                         <span>Status Pertanggungjawaban UJ:</span>
-                        <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50 text-[10px] py-0">
-                          BALANCED (Pas Rp 0)
-                        </Badge>
+                        {(() => {
+                          const disb = Number(bookkeeping?.cashOutflow?.totalUjDisbursed || 0);
+                          const spent = Number(bookkeeping?.cashOutflow?.totalSpentOnRoad || 0);
+                          const ret = Number(bookkeeping?.cashOutflow?.totalUjReturned || 0);
+                          const unreturned = disb - spent - ret;
+                          const isSettled = detail.info.status === 'SETTLED';
+
+                          if (isSettled && unreturned === 0) {
+                            return (
+                              <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50 text-[10px] py-0 font-bold">
+                                BALANCED (Pas Rp 0)
+                              </Badge>
+                            );
+                          }
+                          if (!isSettled && unreturned > 0) {
+                            return (
+                              <Badge variant="outline" className="border-amber-400 text-amber-800 bg-amber-50 dark:bg-amber-950/40 text-[10px] py-0 font-bold">
+                                ⏳ Sisa UJ di Kru: Rp {unreturned.toLocaleString('id-ID')} (Menunggu Setor)
+                              </Badge>
+                            );
+                          }
+                          if (unreturned !== 0) {
+                            return (
+                              <Badge variant="outline" className="border-rose-400 text-rose-800 bg-rose-50 dark:bg-rose-950/40 text-[10px] py-0 font-bold">
+                                DISCREPANCY (Selisih Rp {Math.abs(unreturned).toLocaleString('id-ID')})
+                              </Badge>
+                            );
+                          }
+                          return (
+                            <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50 text-[10px] py-0 font-bold">
+                              BALANCED
+                            </Badge>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>
@@ -510,6 +633,8 @@ export function TripProfitabilityDetailModal({
                                     className={`text-[9px] px-1.5 py-0 font-semibold ${
                                       item.status === 'Lunas'
                                         ? 'border-emerald-300 text-emerald-700 bg-emerald-50/60 dark:bg-emerald-950/40'
+                                        : item.status.includes('Menunggu')
+                                        ? 'border-amber-400 text-amber-800 bg-amber-50/60 dark:bg-amber-950/40 font-semibold'
                                         : item.status === 'Sebagian Lunas'
                                         ? 'border-amber-300 text-amber-700 bg-amber-50/60 dark:bg-amber-950/40'
                                         : 'border-sky-300 text-sky-700 bg-sky-50/60 dark:bg-sky-950/40'

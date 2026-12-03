@@ -12,6 +12,7 @@ import {
   SpjUjExpenseEntity,
   SpjLegEntity,
   SpjExpensePaymentSource,
+  SpjFinancialStatus,
 } from '../../@models/trips';
 import {
   CreateSpjExpenseDto,
@@ -71,6 +72,10 @@ export class SpjExpensesService {
 
     if (!spj) {
       throw new NotFoundException(`SPJ dengan ID '${spjId}' tidak ditemukan.`);
+    }
+
+    if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat mencatat pengeluaran pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
     }
 
     const amount = MoneyHelper.toAmount(dto.amount);
@@ -137,10 +142,15 @@ export class SpjExpensesService {
   ): Promise<SpjExpenseEntity> {
     const expense = await this.expenseRepo.findOne({
       where: { id: expenseId },
+      relations: ['spj'],
     });
 
     if (!expense) {
       throw new NotFoundException(`Pengeluaran ID '${expenseId}' tidak ditemukan.`);
+    }
+
+    if (expense.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat memverifikasi pengeluaran pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
     }
 
     expense.status = dto.status;
@@ -159,11 +169,15 @@ export class SpjExpensesService {
   async delete(expenseId: string, userId: string): Promise<{ success: boolean }> {
     const expense = await this.expenseRepo.findOne({
       where: { id: expenseId },
-      relations: ['ujExpenses'],
+      relations: ['ujExpenses', 'spj'],
     });
 
     if (!expense) {
       throw new NotFoundException(`Pengeluaran ID '${expenseId}' tidak ditemukan.`);
+    }
+
+    if (expense.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat menghapus pengeluaran pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
     }
 
     // Jika tadinya memotong UJ, kembalikan saldo UJ

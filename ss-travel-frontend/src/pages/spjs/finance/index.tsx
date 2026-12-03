@@ -163,6 +163,7 @@ export default function SpjFinancePage() {
     if (!targetId) return;
     try {
       const [
+        freshSpj,
         ujData,
         expensesData,
         revenuesData,
@@ -172,6 +173,7 @@ export default function SpjFinancePage() {
         mealRecordsData,
         restsData,
       ] = await Promise.all([
+        SpjService.getSpj(targetId).catch(() => null),
         SpjFinanceService.getUj(targetId).catch(() => null),
         SpjFinanceService.getExpenses(targetId).catch(() => []),
         SpjFinanceService.getRevenues(targetId).catch(() => []),
@@ -181,6 +183,7 @@ export default function SpjFinancePage() {
         RestaurantSettlementService.getSpjMealRecords(targetId).catch(() => []),
         RestaurantSettlementService.getRestaurants().catch(() => []),
       ]);
+      if (freshSpj) setSpj(freshSpj);
       setUj(ujData);
       setExpenses(expensesData || []);
       setRevenues(revenuesData || []);
@@ -406,14 +409,32 @@ export default function SpjFinancePage() {
     .reduce((acc, e) => acc + Number(e.fuelLiters || 0), 0);
 
   const vehicleCapacity = spj?.vehicle?.capacity || 24;
-  const totalManifestPax = spj?.legs?.reduce((acc, l) => acc + (l.passengerCount || 0), 0) || 0;
-  const maxLegPax = spj?.legs?.reduce((acc, l) => Math.max(acc, l.passengerCount || 0), 0) || 0;
-  const maxOccupancyPax = Math.max(maxLegPax, totalTicketsSold);
+
+  // Sinkronisasi dinamis manifes per leg dari tiket riil agar tidak terjadi desinkronisasi/stale state
+  const legsWithDynamicPax = (spj?.legs || []).map((leg) => {
+    const legTicketPax = revenues
+      .filter((r) => r.spjLegId === leg.id)
+      .reduce((sum, r) => sum + Number(r.ticketCount || 0), 0);
+    return {
+      ...leg,
+      passengerCount: Math.max(leg.passengerCount || 0, legTicketPax),
+    };
+  });
+
+  const totalManifestPax = legsWithDynamicPax.reduce((acc, l) => acc + (l.passengerCount || 0), 0);
+  const maxLegPax = legsWithDynamicPax.reduce((acc, l) => Math.max(acc, l.passengerCount || 0), 0);
+
+  // Evaluasi Full Seat Per-Leg (Sesuai Blueprint Addendum v1.9)
+  // Syarat: Keterisian tiket/manifes pada leg tersebut mencapai 100% kapasitas kursi fisik bus
+  const fullSeatEligibleLegs = legsWithDynamicPax.filter(
+    (l) => vehicleCapacity > 0 && (l.passengerCount || 0) >= vehicleCapacity,
+  );
+  const isFullSeatEligible = !isWisata && fullSeatEligibleLegs.length > 0;
 
   const totalMealCoupons =
     spjMealRecords.length > 0
       ? spjMealRecords.reduce((acc, r) => acc + (r.actualPax || 0), 0)
-      : spj?.legs?.reduce((acc, l) => acc + (l.mealPaxCount !== undefined ? l.mealPaxCount : (l.passengerCount || 0)), 0) || 0;
+      : legsWithDynamicPax.reduce((acc, l) => acc + (l.mealPaxCount !== undefined ? l.mealPaxCount : (l.passengerCount || 0)), 0);
   const totalEstimatedMealCost =
     spjMealRecords.length > 0
       ? spjMealRecords.reduce((acc, r) => acc + Number(r.totalAmount || 0), 0)
@@ -425,6 +446,7 @@ export default function SpjFinancePage() {
 
   const totalCoordinationFee = coordinationFees.reduce((acc, f) => acc + Number(f.totalFee || 0), 0);
   const totalCoordinationTickets = coordinationFees.reduce((acc, f) => acc + (f.ticketCount || 0), 0);
+  const isSettled = spj?.financialStatus === 'SETTLED';
 
   if (loading) {
     return (
@@ -555,11 +577,16 @@ export default function SpjFinancePage() {
             expenses={expenses}
             canDisburseUj={canManageSpj}
             isTripInProgress={isTripInProgress}
+            financialStatus={spj?.financialStatus}
             totalExpensesAmount={totalExpensesAmount}
             totalFuelLiters={totalFuelLiters}
             totalCoordinationFee={totalCoordinationFee}
             totalCoordinationTickets={totalCoordinationTickets}
             onOpenExpenseForm={() => {
+              if (spj?.financialStatus === 'SETTLED') {
+                toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Pencatatan nota ditutup.');
+                return;
+              }
               if (!isTripInProgress) {
                 toast.info('Pencatatan nota pengeluaran (BBM/tol) hanya aktif saat armada bus sedang dalam perjalanan (status: IN_PROGRESS).');
                 return;
@@ -585,27 +612,44 @@ export default function SpjFinancePage() {
             cargoDeclarationsCount={cargoDeclarations.length}
             totalCargoAmount={totalCargoAmount}
             onOpenAgentTicket={() => {
+              if (spj?.financialStatus === 'SETTLED') {
+                toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penjualan tiket agen dikunci.');
+                return;
+              }
               if (!isTripInProgress && !isTripCompleted) {
                 toast.info('Tiket agen dicatat saat bus jalan (IN_PROGRESS) atau tiba di tujuan.');
                 return;
               }
               setAgentTicketModalOpen(true);
             }}
-            onOpenRevenueForm={() => setRevenueFormOpen(true)}
+            onOpenRevenueForm={() => {
+              if (spj?.financialStatus === 'SETTLED') {
+                toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penambahan penerimaan dikunci.');
+                return;
+              }
+              setRevenueFormOpen(true);
+            }}
             onDeleteRevenue={requestDeleteRevenue}
           />
 
           {/* Bagian 4: Tagihan Servis Makan Restoran Mitra */}
           <SectionMealServices
-            legs={spj.legs}
+            legs={legsWithDynamicPax}
             spjMealRecords={spjMealRecords}
             totalMealCoupons={totalMealCoupons}
             totalManifestPax={totalManifestPax}
             totalEstimatedMealCost={totalEstimatedMealCost}
             isWisata={isWisata}
             isTripInProgress={isTripInProgress}
-            onManageSettlements={() => navigate('/finance/restaurant-settlements')}
+            financialStatus={spj?.financialStatus}
+            onManageSettlements={() =>
+              navigate(`/finance/restaurant-settlements${isSettled ? '?tab=batches' : ''}`)
+            }
             onOpenMealCoupon={(leg) => {
+              if (spj?.financialStatus === 'SETTLED') {
+                toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Kupon makan dikunci.');
+                return;
+              }
               if (!isTripInProgress) {
                 toast.info('Kupon servis makan restoran mitra hanya dapat dicatat saat bus sedang dalam perjalanan (status: IN_PROGRESS).');
                 return;
@@ -624,14 +668,21 @@ export default function SpjFinancePage() {
             isWisata={isWisata}
             isTripInProgress={isTripInProgress}
             isTripCompleted={isTripCompleted}
+            financialStatus={spj?.financialStatus}
             onSyncCoordination={() => {
+              if (spj?.financialStatus === 'SETTLED') {
+                toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Sinkronisasi koordinasi dikunci.');
+                return;
+              }
               if (!isTripInProgress && !isTripCompleted) {
                 toast.info('Sinkronisasi uang koordinasi aktif setelah bus diberangkatkan (IN_PROGRESS) atau setelah tiba.');
                 return;
               }
               handleSyncCoordinationFees();
             }}
-            onManageCoordinationFees={() => navigate('/finance/coordination-fees')}
+            onManageCoordinationFees={() =>
+              navigate(`/finance/coordination-fees${isSettled ? '?tab=batches' : ''}`)
+            }
             onDeleteCoordinationFee={handleDeleteCoordinationFee}
           />
 
@@ -644,11 +695,18 @@ export default function SpjFinancePage() {
             isWisata={isWisata}
             isTripInProgress={isTripInProgress}
             isTripCompleted={isTripCompleted}
+            financialStatus={spj?.financialStatus}
             canDisburseUj={canDisburseUj}
             canUpdateSpj={canUpdateSpj}
             vehicleCapacity={vehicleCapacity}
-            maxOccupancyPax={maxOccupancyPax}
+            maxOccupancyPax={maxLegPax}
+            isFullSeatEligible={isFullSeatEligible}
+            fullSeatEligibleLegsCount={fullSeatEligibleLegs.length}
             onOpenPerpal={() => {
+              if (spj?.financialStatus === 'SETTLED') {
+                toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penambahan uang perpal dikunci.');
+                return;
+              }
               if (!isTripInProgress && !isTripCompleted) {
                 toast.info('Uang perpal kru (menginap di terminal) dicatat saat bus sedang beroperasi (IN_PROGRESS) atau setelah tiba.');
                 return;
@@ -656,13 +714,23 @@ export default function SpjFinancePage() {
               setPerpalModalOpen(true);
             }}
             onOpenFullSeat={() => {
+              if (spj?.financialStatus === 'SETTLED') {
+                toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Klaim bonus dikunci.');
+                return;
+              }
               if (!isTripInProgress && !isTripCompleted) {
                 toast.info('Klaim bonus full seat kru dicatat saat bus sedang beroperasi (IN_PROGRESS) atau setelah tiba.');
                 return;
               }
               setFullSeatModalOpen(true);
             }}
-            onSyncCrewPayments={handleSyncCrewPayments}
+            onSyncCrewPayments={() => {
+              if (spj?.financialStatus === 'SETTLED') {
+                toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Sinkronisasi hak kru dikunci.');
+                return;
+              }
+              handleSyncCrewPayments();
+            }}
             onOpenEarlyPayout={(pay) => {
               setSelectedPayment(pay);
               setEarlyPayoutOpen(true);
@@ -746,7 +814,7 @@ export default function SpjFinancePage() {
         spjId={id}
         isWisata={isWisata}
         crewAssignments={spj.crewAssignments}
-        legs={spj.legs}
+        legs={legsWithDynamicPax}
         onSuccess={() => {
           if (id) loadFinanceData(id);
         }}
@@ -788,8 +856,9 @@ export default function SpjFinancePage() {
         open={fullSeatModalOpen}
         onOpenChange={setFullSeatModalOpen}
         spjId={id}
-        vehicleCapacity={spj.vehicle?.capacity || 28}
+        vehicleCapacity={vehicleCapacity}
         crewAssignments={spj.crewAssignments}
+        legs={legsWithDynamicPax}
         totalTicketsSold={totalTicketsSold}
         totalManifestPax={totalManifestPax}
         onSuccess={() => {

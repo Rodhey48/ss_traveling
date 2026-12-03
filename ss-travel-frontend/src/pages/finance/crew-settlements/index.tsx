@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Users,
   User,
@@ -65,8 +66,18 @@ import type {
 } from '@/types';
 
 export default function CrewSettlementsPage() {
-  const [activeTab, setActiveTab] = useState<'pending' | 'grouped' | 'batches'>('pending');
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<'pending' | 'grouped' | 'batches'>(
+    tabParam === 'batches' ? 'batches' : tabParam === 'grouped' ? 'grouped' : 'pending'
+  );
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (tabParam === 'batches' || tabParam === 'grouped' || tabParam === 'pending') {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
 
   // Data states
   const [pendingData, setPendingData] = useState<PendingCrewSettlementsResponse | null>(null);

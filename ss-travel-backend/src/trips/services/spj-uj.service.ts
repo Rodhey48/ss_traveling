@@ -20,6 +20,7 @@ import {
   SpjAdditionalRequestStatus,
   CrewAssignmentRole,
   TripServiceType,
+  SpjFinancialStatus,
 } from '../../@models/trips';
 import { AccountEntity } from '../../@models/finance/account.entity';
 import { BankAccountEntity } from '../../@models/finance/bank-account.entity';
@@ -142,6 +143,15 @@ export class SpjUjService {
     userId: string,
   ): Promise<SpjUjEntity> {
     const uj = await this.getOrCreateUj(spjId);
+
+    const spj = await this.spjRepo.findOne({
+      where: { id: spjId },
+      relations: ['crewAssignments', 'crewAssignments.crew'],
+    });
+
+    if (spj && spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat mencairkan UJ pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+    }
 
     const amount = MoneyHelper.toAmount(dto.amount);
     if (MoneyHelper.toDecimal(amount).lte(0)) {
@@ -307,6 +317,11 @@ export class SpjUjService {
   ): Promise<SpjUjEntity> {
     const uj = await this.getOrCreateUj(spjId);
 
+    const spj = await this.spjRepo.findOne({ where: { id: spjId } });
+    if (spj && spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat memproses pengembalian UJ pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+    }
+
     const amount = MoneyHelper.toAmount(dto.amount);
     if (MoneyHelper.toDecimal(amount).lte(0)) {
       throw new BadRequestException('Nominal pengembalian UJ harus lebih besar dari 0.');
@@ -354,6 +369,11 @@ export class SpjUjService {
     userId: string,
   ): Promise<SpjUjAdditionalRequestEntity> {
     const uj = await this.getOrCreateUj(spjId);
+
+    const spj = await this.spjRepo.findOne({ where: { id: spjId } });
+    if (spj && spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat mengajukan tambahan UJ pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+    }
 
     const amount = MoneyHelper.toAmount(dto.amount);
     if (MoneyHelper.toDecimal(amount).lte(0)) {
@@ -430,6 +450,10 @@ export class SpjUjService {
     const sourceSpj = await this.spjRepo.findOne({ where: { id: sourceSpjId } });
     if (!sourceSpj) {
       throw new NotFoundException(`SPJ Sumber (Breakdown) ID '${sourceSpjId}' tidak ditemukan.`);
+    }
+
+    if (sourceSpj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat melakukan rollover UJ dari SPJ yang sudah selesai direkonsiliasi (SETTLED).');
     }
 
     const targetSpj = await this.spjRepo.findOne({ where: { id: dto.targetSpjId } });

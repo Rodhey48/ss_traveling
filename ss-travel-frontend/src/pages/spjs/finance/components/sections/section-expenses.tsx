@@ -16,6 +16,7 @@ interface SectionExpensesProps {
   expenses: SpjExpense[];
   canDisburseUj: boolean;
   isTripInProgress: boolean;
+  financialStatus?: string;
   totalExpensesAmount: number;
   totalFuelLiters: number;
   totalCoordinationFee: number;
@@ -29,6 +30,7 @@ export default function SectionExpenses({
   expenses,
   canDisburseUj,
   isTripInProgress,
+  financialStatus,
   totalExpensesAmount,
   totalFuelLiters,
   totalCoordinationFee,
@@ -37,6 +39,7 @@ export default function SectionExpenses({
   onVerifyExpense,
   onDeleteExpense,
 }: SectionExpensesProps) {
+  const isSettled = financialStatus === 'SETTLED';
   return (
     <div className="space-y-4 pt-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -153,19 +156,29 @@ export default function SectionExpenses({
                   </TableCell>
                   {canDisburseUj && (
                     <TableCell className="text-right space-x-1">
-                      {exp.status === 'PENDING' && (
-                        <Button size="sm" onClick={() => onVerifyExpense(exp.id, 'APPROVED')} className="h-7 text-[11px] font-semibold">
+                      {exp.status === 'PENDING' && !isSettled && (
+                        <Button
+                          size="sm"
+                          onClick={() => onVerifyExpense(exp.id, 'APPROVED')}
+                          className="h-7 text-[11px] font-semibold"
+                          title="Verifikasi nota fisik pengeluaran operasional"
+                          aria-label="Verifikasi nota fisik pengeluaran operasional"
+                        >
                           Verifikasi
                         </Button>
                       )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => onDeleteExpense(exp.id)}
-                        className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
+                      {!isSettled && exp.status !== 'APPROVED' ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => onDeleteExpense(exp.id)}
+                          className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          title="Hapus Pengeluaran"
+                          aria-label="Hapus Pengeluaran"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      ) : null}
                     </TableCell>
                   )}
                 </TableRow>

@@ -14,6 +14,7 @@ import {
   SpjCrewAssignmentEntity,
   SpjRevenueDeclarationType,
   SpjRevenueDeclarationStatus,
+  SpjFinancialStatus,
   CrewMealPaymentCategory,
   CrewMealPaymentStatus,
   CrewPayoutTiming,
@@ -141,6 +142,10 @@ export class SpjRevenueService {
 
     if (!spj) {
       throw new NotFoundException(`SPJ dengan ID '${spjId}' tidak ditemukan.`);
+    }
+
+    if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat menambahkan deklarasi penerimaan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
     }
 
     const amount = MoneyHelper.toAmount(dto.amount);
@@ -679,6 +684,10 @@ export class SpjRevenueService {
 
     if (!declaration) {
       throw new NotFoundException(`Deklarasi penerimaan ID '${declarationId}' tidak ditemukan.`);
+    }
+
+    if (declaration.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException('Tidak dapat menghapus penerimaan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
     }
 
     if (declaration.status === SpjRevenueDeclarationStatus.VERIFIED) {

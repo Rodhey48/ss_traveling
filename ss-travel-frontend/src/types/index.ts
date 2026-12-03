@@ -2491,8 +2491,10 @@ export interface TripProfitabilityItem {
   destination: string;
   vehicleCode: string;
   vehiclePlate: string;
+  vehicleCapacity?: number;
   driverName?: string;
   paxCount: number;
+  paxBreakdownText?: string;
   ticketRevenue: string;
   cargoRevenue: string;
   charterRevenue: string;

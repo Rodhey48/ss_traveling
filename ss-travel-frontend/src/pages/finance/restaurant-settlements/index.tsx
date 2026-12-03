@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   UtensilsCrossed,
@@ -68,8 +69,18 @@ import type {
 } from '@/types';
 
 export default function RestaurantSettlementsPage() {
-  const [activeTab, setActiveTab] = useState<'pending' | 'batches' | 'restaurants'>('pending');
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<'pending' | 'batches' | 'restaurants'>(
+    tabParam === 'batches' ? 'batches' : tabParam === 'restaurants' ? 'restaurants' : 'pending'
+  );
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (tabParam === 'batches' || tabParam === 'restaurants' || tabParam === 'pending') {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
 
   // Data states
   const [pendingRecords, setPendingRecords] = useState<SpjMealRecord[]>([]);
@@ -153,17 +164,49 @@ export default function RestaurantSettlementsPage() {
   }, [restaurantFilter, searchQuery]);
 
   const toggleSelectRecord = (id: string) => {
-    setSelectedRecordIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+    const record = pendingRecords.find((r) => r.id === id);
+    if (!record) return;
+
+    if (selectedRecordIds.includes(id)) {
+      setSelectedRecordIds((prev) => prev.filter((item) => item !== id));
+      return;
+    }
+
+    // Periksa apakah sudah ada record terpilih dari restoran lain
+    if (selectedRecords.length > 0) {
+      const activeRestId = selectedRecords[0].restaurantId;
+      const activeRestName = selectedRecords[0].restaurant?.name || 'Restoran Terpilih';
+      if (record.restaurantId !== activeRestId) {
+        toast.warning(
+          `Pembayaran gelondongan hanya dapat dilakukan ke satu restoran per batch. Anda sedang memilih tagihan ${activeRestName}. Kosongkan pilihan terlebih dahulu atau filter per restoran.`,
+        );
+        return;
+      }
+    }
+
+    setSelectedRecordIds((prev) => [...prev, id]);
   };
 
   const selectAllPending = () => {
-    if (selectedRecordIds.length === pendingRecords.length) {
+    if (selectedRecordIds.length === pendingRecords.length && pendingRecords.length > 0) {
       setSelectedRecordIds([]);
-    } else {
-      setSelectedRecordIds(pendingRecords.map((r) => r.id));
+      return;
     }
+
+    // Jika filter ALL dan terdapat beberapa restoran dalam pendingRecords
+    const uniqueRestIds = Array.from(new Set(pendingRecords.map((r) => r.restaurantId)));
+    if (restaurantFilter === 'ALL' && uniqueRestIds.length > 1) {
+      const firstRestId = pendingRecords[0].restaurantId;
+      const firstRestName = pendingRecords[0].restaurant?.name || 'Restoran';
+      const firstRestIds = pendingRecords.filter((r) => r.restaurantId === firstRestId).map((r) => r.id);
+      setSelectedRecordIds(firstRestIds);
+      toast.info(
+        `Memilih seluruh tagihan (${firstRestIds.length} SPJ) untuk ${firstRestName}. Untuk membayar restoran lain, silakan filter per restoran atau bayar terpisah.`,
+      );
+      return;
+    }
+
+    setSelectedRecordIds(pendingRecords.map((r) => r.id));
   };
 
   const selectedRecords = pendingRecords.filter((r) => selectedRecordIds.includes(r.id));
@@ -172,7 +215,7 @@ export default function RestaurantSettlementsPage() {
 
   // Target restaurant for the selected batch
   const targetRestaurant =
-    selectedRecords.find((r) => r.restaurant)?.restaurant ||
+    selectedRecords[0]?.restaurant ||
     (restaurantFilter !== 'ALL'
       ? restaurants.find((rm) => rm.id === restaurantFilter)
       : undefined);
@@ -183,6 +226,13 @@ export default function RestaurantSettlementsPage() {
       toast.error('Pilih minimal satu SPJ untuk dibayar gelondongan.');
       return;
     }
+
+    const distinctRestaurants = Array.from(new Set(selectedRecords.map((r) => r.restaurantId)));
+    if (distinctRestaurants.length > 1) {
+      toast.error('Seluruh SPJ yang dipilih harus berasal dari restoran mitra yang sama.');
+      return;
+    }
+
     if (!batchBankAccountId) {
       toast.error('Pilih rekening bank kantor sumber pembayaran.');
       return;

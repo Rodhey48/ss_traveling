@@ -76,11 +76,22 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 export default function CoordinationFeesPage() {
-  const [activeTab, setActiveTab] = useState<'pending' | 'batches' | 'rules'>('pending');
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<'pending' | 'batches' | 'rules'>(
+    tabParam === 'batches' ? 'batches' : tabParam === 'rules' ? 'rules' : 'pending'
+  );
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (tabParam === 'batches' || tabParam === 'rules' || tabParam === 'pending') {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
 
   // Data states
   const [pendingFees, setPendingFees] = useState<SpjCoordinationFee[]>([]);
@@ -193,17 +204,48 @@ export default function CoordinationFeesPage() {
   };
 
   const toggleSelectFee = (id: string) => {
-    setSelectedFeeIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+    const fee = pendingFees.find((f) => f.id === id);
+    if (!fee) return;
+
+    if (selectedFeeIds.includes(id)) {
+      setSelectedFeeIds((prev) => prev.filter((item) => item !== id));
+      return;
+    }
+
+    // Periksa jika sudah ada fee terpilih dari koordinator lain
+    if (selectedFees.length > 0) {
+      const activeCoordId = selectedFees[0].coordinatorId;
+      const activeCoordName = selectedFees[0].coordinator?.name || 'Koordinator Terpilih';
+      if (fee.coordinatorId && activeCoordId && fee.coordinatorId !== activeCoordId) {
+        toast.warning(
+          `Pembayaran gelondongan hanya dapat dilakukan ke satu koordinator per batch. Anda sedang memilih tagihan ${activeCoordName}. Kosongkan pilihan terlebih dahulu atau filter per koordinator.`,
+        );
+        return;
+      }
+    }
+
+    setSelectedFeeIds((prev) => [...prev, id]);
   };
 
   const selectAllPending = () => {
-    if (selectedFeeIds.length === pendingFees.length) {
+    if (selectedFeeIds.length === pendingFees.length && pendingFees.length > 0) {
       setSelectedFeeIds([]);
-    } else {
-      setSelectedFeeIds(pendingFees.map((f) => f.id));
+      return;
     }
+
+    const uniqueCoordIds = Array.from(new Set(pendingFees.map((f) => f.coordinatorId).filter(Boolean)));
+    if (selectedCoordinatorId === 'ALL' && uniqueCoordIds.length > 1) {
+      const firstCoordId = pendingFees[0].coordinatorId;
+      const firstCoordName = pendingFees[0].coordinator?.name || 'Koordinator';
+      const firstCoordFees = pendingFees.filter((f) => f.coordinatorId === firstCoordId).map((f) => f.id);
+      setSelectedFeeIds(firstCoordFees);
+      toast.info(
+        `Memilih seluruh tagihan (${firstCoordFees.length} SPJ) untuk ${firstCoordName}. Untuk koordinator lain, silakan filter per koordinator atau bayar terpisah.`,
+      );
+      return;
+    }
+
+    setSelectedFeeIds(pendingFees.map((f) => f.id));
   };
 
   const selectedFees = pendingFees.filter((f) => selectedFeeIds.includes(f.id));
@@ -212,7 +254,7 @@ export default function CoordinationFeesPage() {
 
   // Target coordinator for the selected batch
   const targetCoordinator =
-    selectedFees.find((f) => f.coordinator)?.coordinator ||
+    selectedFees[0]?.coordinator ||
     (selectedCoordinatorId !== 'ALL'
       ? availableCoordinators.find((c) => c.id === selectedCoordinatorId)
       : undefined);
@@ -236,6 +278,13 @@ export default function CoordinationFeesPage() {
       toast.error('Pilih minimal satu SPJ untuk dibayar gelondongan.');
       return;
     }
+
+    const distinctCoordinators = Array.from(new Set(selectedFees.map((f) => f.coordinatorId).filter(Boolean)));
+    if (distinctCoordinators.length > 1) {
+      toast.error('Seluruh SPJ yang dipilih harus berasal dari koordinator lapangan yang sama.');
+      return;
+    }
+
     if (!batchBankAccountId) {
       toast.error('Pilih rekening bank kantor sumber pembayaran.');
       return;

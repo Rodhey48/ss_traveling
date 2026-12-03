@@ -19,6 +19,7 @@ interface SectionCoordinationFeesProps {
   isWisata: boolean;
   isTripInProgress: boolean;
   isTripCompleted: boolean;
+  financialStatus?: string;
   onSyncCoordination: () => void;
   onManageCoordinationFees: () => void;
   onDeleteCoordinationFee: (id: string) => void;
@@ -31,10 +32,12 @@ export default function SectionCoordinationFees({
   isWisata,
   isTripInProgress,
   isTripCompleted,
+  financialStatus,
   onSyncCoordination,
   onManageCoordinationFees,
   onDeleteCoordinationFee,
 }: SectionCoordinationFeesProps) {
+  const isSettled = financialStatus === 'SETTLED';
   return (
     <div className="space-y-4 pt-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -67,21 +70,24 @@ export default function SectionCoordinationFees({
           <Button
             size="sm"
             variant="outline"
-            disabled={isWisata || (!isTripInProgress && !isTripCompleted)}
+            disabled={isWisata || isSettled || (!isTripInProgress && !isTripCompleted)}
             onClick={onSyncCoordination}
-            className={`h-8 text-xs font-medium gap-1.5 ${isWisata || (!isTripInProgress && !isTripCompleted)
-              ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
-              : 'border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
-              }`}
+            className={`h-8 text-xs font-medium gap-1.5 ${
+              isWisata || isSettled || (!isTripInProgress && !isTripCompleted)
+                ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
+                : 'border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
+            }`}
             title={
               isWisata
                 ? 'Khusus Layanan AKAP (Tidak ada biaya koordinasi pengurus jalur terminal pada bus pariwisata)'
-                : !isTripInProgress && !isTripCompleted
-                  ? 'Uang koordinasi pengurus jalur dihitung proporsional dari tiket penumpang saat bus beroperasi (IN_PROGRESS)'
-                  : 'Sinkronkan kalkulasi uang koordinasi SPJ'
+                : isSettled
+                  ? 'SPJ telah selesai direkonsiliasi (SETTLED). Sinkronisasi kewajiban koordinasi telah dikunci.'
+                  : !isTripInProgress && !isTripCompleted
+                    ? 'Uang koordinasi pengurus jalur dihitung proporsional dari tiket penumpang saat bus beroperasi (IN_PROGRESS)'
+                    : 'Sinkronkan kalkulasi uang koordinasi SPJ'
             }
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isWisata ? 'text-muted-foreground' : 'text-amber-600'}`} /> Sinkronkan Koordinasi
+            <RefreshCw className={`w-3.5 h-3.5 ${isWisata || isSettled ? 'text-muted-foreground' : 'text-amber-600'}`} /> Sinkronkan Koordinasi
           </Button>
           <Button
             size="sm"
@@ -92,9 +98,15 @@ export default function SectionCoordinationFees({
               ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
               : 'border-amber-500/60 text-amber-700 dark:text-amber-300 bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-100'
               }`}
-            title={isWisata ? 'Khusus Layanan AKAP (Tidak ada biaya koordinasi pengurus jalur terminal pada bus pariwisata)' : undefined}
+            title={
+              isWisata
+                ? 'Khusus Layanan AKAP (Tidak ada biaya koordinasi pengurus jalur terminal pada bus pariwisata)'
+                : isSettled
+                  ? 'SPJ telah selesai direkonsiliasi (SETTLED). Buka riwayat pembayaran transfer gelondongan koordinasi jalur'
+                  : undefined
+            }
           >
-            Kelola Transfer Gelondongan ➔
+            {isSettled ? 'Lihat Riwayat Pembayaran ➔' : 'Kelola Transfer Gelondongan ➔'}
           </Button>
         </div>
       </div>
@@ -236,7 +248,7 @@ export default function SectionCoordinationFees({
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    {cf.status !== 'PAID' && (
+                    {!isSettled && cf.status !== 'PAID' && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -247,6 +259,7 @@ export default function SectionCoordinationFees({
                           : 'text-muted-foreground hover:text-destructive hover:bg-destructive/10'
                           }`}
                         title={isWisata ? 'Khusus Layanan AKAP' : 'Hapus Kewajiban Koordinasi'}
+                        aria-label="Hapus Kewajiban Koordinasi"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>

@@ -380,15 +380,18 @@ export default function SectionRevenues({
                   </TableCell>
                   {canDisburseUj && (
                     <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => onDeleteRevenue(rev.id)}
-                        className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        title="Hapus deklarasi penerimaan"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
+                      {!isLocked && rev.status !== 'VERIFIED' && financialStatus !== 'SETTLED' ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => onDeleteRevenue(rev.id)}
+                          className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          title="Hapus deklarasi penerimaan"
+                          aria-label="Hapus deklarasi penerimaan"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      ) : null}
                     </TableCell>
                   )}
                 </TableRow>
