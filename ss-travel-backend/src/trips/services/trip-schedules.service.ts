@@ -363,7 +363,10 @@ export class TripSchedulesService {
     let buId = dto.businessUnitId;
     if (!buId) {
       const bu = await this.businessUnitRepo.findOne({
-        where: { code: dto.serviceType === TripServiceType.AKAP ? 'AKAP' : 'PARIWISATA' },
+        where:
+          dto.serviceType === TripServiceType.AKAP
+            ? { code: 'AKAP' }
+            : [{ code: 'WISATA' }, { code: 'PARIWISATA' }],
       });
       if (bu) buId = bu.id;
     }

@@ -106,16 +106,20 @@ export default function SectionCrewCompensations({
           <Button
             size="sm"
             variant="outline"
-            onClick={() => navigate(`/finance/crew-settlements${isSettled ? '?tab=batches' : ''}`)}
+            onClick={() => navigate(`/finance/crew-settlements${totalCrewPending > 0 ? '?tab=pending' : '?tab=batches'}`)}
             className="h-8 text-xs font-semibold gap-1.5 border-purple-300 text-purple-700 bg-purple-50/50 hover:bg-purple-100 dark:border-purple-800 dark:text-purple-300 dark:bg-purple-950/30"
             title={
-              isSettled
-                ? 'SPJ telah lunas (SETTLED). Buka menu riwayat batch transfer bank pembayaran hak kru'
-                : 'Buka menu Pembayaran Kompensasi Kru untuk transfer bank'
+              totalCrewPending > 0
+                ? `Terdapat ${formatRupiah(totalCrewPending)} hak kru belum dicairkan. Buka menu Pembayaran Kompensasi Kru`
+                : 'Buka menu Pembayaran Kompensasi Kru'
             }
           >
             <CreditCard className="w-3.5 h-3.5 text-purple-600" />
-            <span>{isSettled ? 'Lihat Riwayat Pembayaran ➔' : 'Kelola Transfer Bank ➔'}</span>
+            <span>
+              {totalCrewPending > 0
+                ? `Bayar Hak Kru (${formatRupiah(totalCrewPending)}) ➔`
+                : 'Lihat Riwayat Pembayaran ➔'}
+            </span>
           </Button>
           {canManageComp && (
             <>
@@ -294,14 +298,14 @@ export default function SectionCrewCompensations({
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1.5">
-                      {pay.status === 'PENDING' && !isSettled && canDisburseUj && isWisata && (
+                      {pay.status === 'PENDING' && canDisburseUj && isWisata && (
                         <Button
                           size="sm"
                           onClick={() => onOpenEarlyPayout(pay)}
                           className="h-7 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
-                          title="Transfer sebagian nafkah premi di muka saat tour wisata (Skenario 2)"
+                          title="Transfer hak kompensasi kru via rekening bank operasional"
                         >
-                          💸 Transfer Early
+                          💸 Transfer Bank
                         </Button>
                       )}
                       {pay.status === 'PENDING' && !isSettled && canManageComp && onDeleteCrewPayment && (

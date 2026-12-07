@@ -108,11 +108,17 @@ export function ArInvoiceDetailModal({ open, onOpenChange, invoice, onApprove }:
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-muted-foreground font-semibold uppercase">Metode Setoran</div>
+                <div className="text-[11px] text-muted-foreground font-semibold uppercase">Metode Setoran / Bayar</div>
                 <div className="text-xs font-bold mt-0.5">
-                  {invoice.settlementType === 'BANK_TRANSFER' || invoice.notes?.includes('BANK_TRANSFER') || invoice.sourceType === 'OTA_SETTLEMENT' ? (
+                  {invoice.settlementType === 'BANK_TRANSFER' ||
+                  invoice.notes?.includes('BANK_TRANSFER') ||
+                  invoice.sourceType === 'OTA_SETTLEMENT' ||
+                  invoice.sourceType === 'CHARTER_CONTRACT' ||
+                  invoice.allocations?.[0]?.receipt?.paymentMethod === 'BANK_TRANSFER' ? (
                     <span className="text-blue-600 dark:text-blue-400 font-bold">🏦 Transfer Bank</span>
-                  ) : invoice.settlementType === 'CASH_TO_OFFICE' || invoice.notes?.includes('CASH_TO_OFFICE') ? (
+                  ) : invoice.settlementType === 'CASH_TO_OFFICE' ||
+                    invoice.notes?.includes('CASH_TO_OFFICE') ||
+                    invoice.allocations?.[0]?.receipt?.paymentMethod === 'CASH' ? (
                     <span className="text-amber-600 dark:text-amber-400 font-bold">🏢 Kas Kantor (Tunai)</span>
                   ) : invoice.settlementType === 'CASH_TO_CREW' || invoice.notes?.includes('CASH_TO_CREW') ? (
                     <span className="text-purple-600 dark:text-purple-400 font-bold">🚚 Titip Kru Bus</span>

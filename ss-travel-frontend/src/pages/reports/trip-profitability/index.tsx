@@ -458,7 +458,9 @@ export default function TripProfitabilityPage() {
                           {item.origin} <ArrowRight className="inline h-3 w-3 text-muted-foreground mx-0.5" /> {item.destination}
                         </div>
                         <div className="text-[11px] text-muted-foreground">
-                          {item.paxCount} Penumpang {item.serviceType === 'AKAP' && '(Total PP)'}
+                          {item.serviceType === 'WISATA'
+                            ? (item.paxCount > 0 ? `${item.paxCount} Pax (Rombongan Charter)` : 'Sewa Wisata (Tanpa Manifes Tiket)')
+                            : `${item.paxCount} Penumpang (Total PP)`}
                         </div>
                       </td>
 

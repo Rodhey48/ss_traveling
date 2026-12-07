@@ -596,3 +596,25 @@ Setiap tahap dikerjakan secara paralel per fitur (*Vertical Slice*): **Database 
   * [ ] Pemeriksaan keamanan, sanitize input, dan audit logging.
   * [ ] Backend build & frontend build 100% bebas warning/error.
   * [ ] Dokumentasi user manual lengkap.
+
+---
+
+## Phase 4: Modernisasi Dinamis Modul Kontrak Sewa Wisata & Direct 1-Click Settlement (Completed — 2026-12-07)
+Berdasarkan arahan & kesepakatan pengujian operasional riil, modul Kontrak Sewa Wisata & Penagihan (Section 3 pada `/spjs/:id/finance`) telah disempurnakan menjadi arsitektur dinamis:
+
+1. [x] **Fleksibilitas Termin Pembayaran & Dukungan "Lunas 100% di Muka"**:
+   - [x] Jika pelanggan melunasi 100% di muka (`dpReceived >= totalPackagePrice`): Kartu Termin 2 (Pelunasan) **otomatis tidak ditampilkan**; cukup 1 kartu tunggal `Pembayaran Kontrak (Lunas 100% di Muka)` berbadge hijau `✓ LUNAS 100%`.
+   - [x] Nominal DP fleksibel di modal DP: Disediakan tombol preset cepat `[30%]`, `[50%]`, dan `[Lunas 100%]` serta input nominal bebas berformat Rupiah otomatis.
+   - [x] Sisa kontrak pelunasan dihitung dinamis: $\text{Sisa Piutang} = \text{Total Kontrak} - \text{Total DP Diterima}$. Kartu pelunasan Termin 2 hanya muncul jika $\text{Sisa} > 0$.
+
+2. [x] **Kondisionalitas Cashback / Komisi Rekanan B2B (Opsional)**:
+   - [x] Kartu Termin 3 (Cashback) **tidak tampil permanen default**. Untuk pesanan langsung (*direct order*, keluarga/komunitas tanpa perantara), bagian cashback disembunyikan agar tampilan bersih dan ringkas.
+   - [x] Tombol opsional `[+ Tambah Kesepakatan Komisi / Cashback Rekanan B2B (Opsional)]` disediakan di bawah kartu kontrak untuk membuka form cashback bila ada kesepakatan komisi rekanan.
+   - [x] Tombol `[✕]` untuk menyembunyikan kembali kartu bila belum ada transaksi. Kartu otomatis tetap terkunci tampil jika sudah ada transaksi cashback riil atau tagihan AP terbuka.
+
+3. [x] **Otomasi 1-Klik Pelunasan Sisa Kontrak (*Direct In-Place Settlement*)**:
+   - [x] Menghilangkan friksi pembuatan faktur manual dan navigasi bolak-balik ke modul `/ar-invoices`.
+   - [x] Tombol cerdas `[⚡ Pelunasan 1-Klik]` di kartu Termin 2 membuka modal dialog `SettleCharterContractModal`.
+   - [x] Eksekusi atomik backend (`POST /api/v1/ar/charter-direct-settle`): Menerbitkan nomor faktur `INV/WIS/...`, mengakui omzet pendapatan sewa 100% (`42101`), membebaskan DP `24101`, mencatat mutasi kas/bank penerimaan pelunasan (`RCT/AR/...`), dan mengalokasikan piutang `12101` berstatus `PAID` secara instan dalam 1 transaksi PostgreSQL.
+   - [x] Mendukung juga pengakuan pendapatan 100% instan untuk kontrak yang telah lunas 100% di muka via tombol `[⚡ Akui Pendapatan Sewa (Rilis DP 100%)]`.
+

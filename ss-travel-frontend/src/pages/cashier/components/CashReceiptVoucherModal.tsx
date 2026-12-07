@@ -69,7 +69,7 @@ export const CashReceiptVoucherModal: React.FC<CashReceiptVoucherModalProps> = (
 
         <div className="py-4 space-y-4 text-sm">
           {/* Metadata Transaksi */}
-          <div className="grid grid-cols-2 gap-4 rounded-lg bg-slate-50 p-4 border border-slate-200">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 rounded-lg bg-slate-50 p-4 border border-slate-200">
             <div>
               <p className="text-xs text-slate-500">Nomor SPJ:</p>
               <p className="font-semibold text-slate-800">{settlement.spj?.spjNo || '-'}</p>
@@ -81,12 +81,18 @@ export const CashReceiptVoucherModal: React.FC<CashReceiptVoucherModalProps> = (
               </p>
             </div>
             <div>
+              <p className="text-xs text-slate-500">Nomor Jurnal GL:</p>
+              <p className="font-mono font-bold text-emerald-700">
+                {settlement.journalEntry?.journalNo || (settlement.journalEntryId ? `Ref-${settlement.settlementNo}` : '-')}
+              </p>
+            </div>
+            <div>
               <p className="text-xs text-slate-500">Kasir Penerima:</p>
               <p className="font-semibold text-slate-800">
                 {settlement.cashier?.name || 'Kasir Pool Ciputat'}
               </p>
             </div>
-            <div>
+            <div className="sm:col-span-2">
               <p className="text-xs text-slate-500">Tanggal Rekonsiliasi:</p>
               <p className="font-semibold text-slate-800">
                 {settlement.reviewedAt

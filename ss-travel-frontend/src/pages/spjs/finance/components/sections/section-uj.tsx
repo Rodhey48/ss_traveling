@@ -8,7 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { SpjUj } from '@/types';
+import type { SpjUj, SpjUjAdditionalRequest } from '@/types';
 import {
   ArrowRightLeft,
   PlusCircle,
@@ -30,6 +30,7 @@ interface SectionUjProps {
   onOpenAdditionalReq: () => void;
   onOpenRollover: () => void;
   onProcessAddReq: (requestId: string, status: 'APPROVED' | 'REJECTED') => void;
+  onOpenApproveAddReq?: (req: SpjUjAdditionalRequest) => void;
 }
 
 export default function SectionUj({
@@ -44,6 +45,7 @@ export default function SectionUj({
   onOpenAdditionalReq,
   onOpenRollover,
   onProcessAddReq,
+  onOpenApproveAddReq,
 }: SectionUjProps) {
   return (
     <div className="space-y-4 pt-1 first:pt-0">
@@ -309,7 +311,11 @@ export default function SectionUj({
                         <>
                           <Button
                             size="sm"
-                            onClick={() => onProcessAddReq(req.id, 'APPROVED')}
+                            onClick={() =>
+                              onOpenApproveAddReq
+                                ? onOpenApproveAddReq(req)
+                                : onProcessAddReq(req.id, 'APPROVED')
+                            }
                             className="h-7 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
                           >
                             Setujui &amp; Transfer

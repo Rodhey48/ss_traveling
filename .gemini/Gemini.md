@@ -56,3 +56,7 @@ SS Travelink ERP (PT SS Travelink Official) adalah sistem ERP manajemen transpor
 - [x] Separation of Duties (SoD) & RBAC OR Logic (`@RequireAnyPermissions`) for Cross-Functional Ops/Finance Monitoring.
 - [x] SPJ Financial UI State Machine & Operational Lifecycle Status Guard (`/spjs/:id/finance`).
 - [x] 100% Quality Assurance: 36 backend test suites (282 unit tests) & 6 E2E test suites (43 tests) passed.
+- [x] Full Official UAT-FEAT-02 Passed (SPJ Sewa Wisata Multi-Day 5 Hari, Gross Rp 17.5M, Net Margin Rp 8.525M 48.71%, GL balanced, 100% Pass).
+- [x] B2B Partner Cashback (Option B Synergy) implemented: `CreateCharterCashbackDto`, `ArService.createCharterCashback` with atomic GL posting (Debit 54103 vs Kredit 11122), `getCharterContractStatus` detection (direct GL + AP invoices), `PayCharterCashbackModal`, and 3-card Charter Billing Section layout.
+- [x] Skenario 2 E2E Test expanded with Tahap 10b (Cashback B2B Rp 500.000 via Transfer Bank BCA) & verified 100% passing (13/13 tests, margin Rp 8.6M / 49.14%).
+- [ ] **AGENDA BESOK**: Pengujian live interaktif SPJ Wisata dengan fitur Cashback B2B di browser UI, dilanjutkan dengan git commit menyeluruh untuk seluruh perubahan yang telah diverifikasi.

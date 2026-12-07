@@ -588,6 +588,53 @@ describe('SPJ Wisata (Charter Multi-Day) Lifecycle & P&L E2E Verification (Skena
     expect(spjRes.body.data.financialStatus).toBe(SpjFinancialStatus.SETTLED);
   });
 
+  it('Tahap 10b: Pembayaran Komisi / Cashback Rekanan B2B Rp 500.000 via Transfer Bank BCA (Opsi B - Jurnal #6)', async () => {
+    const cashbackPayload = {
+      tripId: spjId,
+      recipientName: customerName,
+      recipientBankName: 'BCA',
+      recipientAccountNumber: '8877665544',
+      amount: 500000,
+      paymentDate: '2026-10-22',
+      bankAccountId,
+      referenceNo: 'TRF-CASHBACK-MITRA01',
+      notes: 'Komisi kemitraan B2B sewa pariwisata 5 hari tour Jawa Tengah',
+    };
+
+    const res = await reqHelper('post', '/api/v1/ar/charter-cashback')
+      .send(cashbackPayload)
+      .expect(201);
+
+    expect(res.body.status).toBe(true);
+    expect(res.body.data.journalId).toBeDefined();
+    expect(res.body.data.amount).toBe(500000);
+    createdJournalIds.push(res.body.data.journalId);
+
+    // Verifikasi Jurnal Cashback: (D) 54103 Beban Komisi 500.000, (K) Bank BCA 500.000
+    const journalRes = await reqHelper('get', `/api/v1/journals/${res.body.data.journalId}`)
+      .expect(200);
+
+    const journal = journalRes.body.data;
+    expect(Number(journal.totalDebit)).toBe(500000);
+    expect(Number(journal.totalCredit)).toBe(500000);
+
+    const expLine = journal.lines.find((l: any) => l.account.code === '54103');
+    const bankLine = journal.lines.find((l: any) => l.account.code === bankAccountCode);
+    expect(expLine).toBeDefined();
+    expect(Number(expLine.debit)).toBe(500000);
+    expect(bankLine).toBeDefined();
+    expect(Number(bankLine.credit)).toBe(500000);
+
+    // Verifikasi status kontrak sewa wisata mendeteksi cashback telah lunas
+    const statusRes = await reqHelper('get', `/api/v1/ar/charter-status/${spjId}`)
+      .expect(200);
+
+    expect(statusRes.body.data.cashback).toBeDefined();
+    expect(statusRes.body.data.cashback.isPaid).toBe(true);
+    expect(statusRes.body.data.cashback.totalAmount).toBe(500000);
+    expect(statusRes.body.data.cashback.items.length).toBeGreaterThanOrEqual(1);
+  });
+
   it('Tahap 11: Audit Laporan Profitabilitas SPJ Wisata (Trip Contribution Margin)', async () => {
     const res = await reqHelper('get', `/api/v1/reports/trip-profitability/${spjId}`)
       .expect(200);
@@ -607,12 +654,15 @@ describe('SPJ Wisata (Charter Multi-Day) Lifecycle & P&L E2E Verification (Skena
     // Biaya kompensasi kru: 2 driver x (500rb makan + 750rb premi) = 2.500.000
     expect(Number(info.crewCost)).toBe(2500000);
 
-    // Total Beban Langsung Trip: 3.2m + 2.4m + 2.5m = 8.100.000
-    expect(Number(info.totalDirectCost)).toBe(8100000);
+    // Biaya koordinasi lapangan & komisi rekanan B2B: 300k (Korlap) + 500k (Cashback 54103) = 800.000
+    expect(Number(info.agentAndPartnerCost)).toBe(800000);
 
-    // Margin Kontribusi Laba Bersih Trip: 17.500.000 - 8.100.000 = +9.400.000
-    expect(Number(info.contributionMargin)).toBe(9400000);
-    expect(Number(info.contributionMarginRatio)).toBeGreaterThan(50);
+    // Total Beban Langsung Trip: 3.2m + 2.4m + 2.5m + 800k = 8.900.000
+    expect(Number(info.totalDirectCost)).toBe(8900000);
+
+    // Margin Kontribusi Laba Bersih Trip: 17.500.000 - 8.900.000 = +8.600.000 (49.14%)
+    expect(Number(info.contributionMargin)).toBe(8600000);
+    expect(Number(info.contributionMarginRatio)).toBeGreaterThan(49);
   });
 
   it('Tahap 12: Audit Laporan Laba Rugi (Income Statement) Periode Berjalan', async () => {

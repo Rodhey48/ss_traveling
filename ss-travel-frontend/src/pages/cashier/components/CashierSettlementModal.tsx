@@ -21,6 +21,7 @@ import {
   Check,
   Info,
   RotateCcw,
+  Building2,
 } from 'lucide-react';
 import { CashierService } from '@/services/cashier.service';
 import { CashBankService } from '@/services/cash-bank.service';
@@ -104,10 +105,13 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
       const accounts = resCash.data || [];
       setCashAccounts(accounts);
 
-      // Auto-select Kas Pool Ciputat
+      // Auto-select Kas Pool sesuai Divisi SPJ
       if (accounts.length > 0) {
-        const poolCiputat = accounts.find((c) => c.code.includes('CIPUTAT')) || accounts[0];
-        setSelectedCashAccountId(poolCiputat.id);
+        const isWisata = resSummary.spj?.serviceType === 'WISATA';
+        const defaultAcc = isWisata
+          ? accounts.find((c) => c.code === 'CASH-OPS-WISATA' || c.name.toLowerCase().includes('wisata')) || accounts[0]
+          : accounts.find((c) => c.code === 'CASH-OPS-AKAP' || c.name.toLowerCase().includes('akap')) || accounts[0];
+        setSelectedCashAccountId(defaultAcc.id);
       }
 
       // Default depositor: Driver 1
@@ -286,6 +290,32 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
         )}
 
         <div className="space-y-6 pt-2">
+          {/* PEMILIHAN KAS OPERASIONAL POOL KASIR */}
+          <div className="p-3 bg-slate-100/70 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="space-y-0.5">
+              <Label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <Building2 className="w-4 h-4 text-emerald-600" />
+                Laci Kasir / Kas Operasional Penerima <span className="text-red-500">*</span>
+              </Label>
+              <p className="text-[11px] text-muted-foreground">
+                Rekening kas pool yang menampung fisik uang masuk BKM (pengembalian UJ/setoran) atau mengeluarkan BKK.
+              </p>
+            </div>
+            <div className="w-full sm:w-72">
+              <select
+                className="w-full h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                value={selectedCashAccountId}
+                onChange={(e) => setSelectedCashAccountId(e.target.value)}
+              >
+                {cashAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.code} - {acc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           {/* VISUALISASI DUA KANTONG KAS KRU (ANTI-NETTING) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {/* KANTONG 1: UANG JALAN (UJ) */}
@@ -315,7 +345,7 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-slate-100">
-                  <span className="text-slate-500">Nota Pengeluaran Sah (BBM/Tol):</span>
+                  <span className="text-slate-500">Nota Pengeluaran Riil (BBM, Tol, Parkir, Lodging, dll):</span>
                   <span className="font-mono font-medium text-slate-700">
                     - {formatRupiah(summary.kantong1Uj.totalSpent)}
                   </span>

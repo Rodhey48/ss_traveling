@@ -1,6 +1,111 @@
 # Project Milestones: SS Traveling
 
+## Phase 4: Modernisasi Dinamis Modul Kontrak Sewa Wisata & 1-Click Settlement (Completed — 2026-12-07)
+
+### 2026-12-07: Penyelesaian Live UAT Siklus Penuh SPJ Wisata SS-04 (SPJ/WIS/2612/0016) — Kontrak Dinamis, 1-Click Settlement & Penutupan Buku Definitif (SETTLED)
+- **Status Dokumen & Finansial**:
+  - Dokumen SPJ `SPJ/WIS/2612/0016` (Armada `SS-04`, Super Executive 28 Seat, Klien: `PT Pesona Wisata Nusantara`) resmi tuntas sempurna dengan status akhir **`COMPLETED` / `SETTLED`**.
+  - **Siklus Kontrak & Pembayaran B2B**:
+    * DP Bulat Bebas: Rp 5.000.000 (33,33%) dibukukan via kuitansi `RCT/AR/2612/0009` & jurnal liabilitas `JV/2612/0178` (`(D) 11122` vs `(K) 24101`).
+    * Direct 1-Click Settlement: Sisa kontrak Rp 10.000.000 (66,67%) dieksekusi in-place tanpa berpindah modul, menerbitkan faktur `INV/WIS/2612/0003` (`PAID`), kuitansi `RCT/AR/2612/0010`, jurnal omzet 100% `JV/2612/0179` (`(D) 12101` Rp 10jt + `(D) 24101` Rp 5jt vs `(K) 42101` Rp 15jt), dan pelunasan bank `JV/2612/0180` (`(D) 11122` Rp 10jt vs `(K) 12101` Rp 10jt).
+    * Pembayaran Cashback B2B: Rp 500.000 ditransfer via Bank BCA Wisata (`JV/2612/0181` `(D) 54103` vs `(K) 11122`), kartu terkunci permanen.
+  - **Siklus Operasional & Meja Kasir (Anti-Netting)**:
+    * Pencairan UJ: Rp 4.500.000 dicairkan dari Kas Wisata `11102` ke tangan supir Pak Budi (`JV/2612/0182`).
+    * Realisasi Nota Pengeluaran Jalan: Rp 3.000.000 (BBM Solar `51101` Rp 2.000.000, Tol `52101` Rp 800.000, Parkir `52102` Rp 200.000).
+    * Rekonsiliasi Kasir Pool: Sisa fisik kas UJ Rp 1.500.000 dikembalikan utuh ke Kas Operasional Wisata (`11102`) via `SETTLE/2612/0028` dan bukti setor `BKM/2612/0028`. Jurnal atomik `JV/2612/0183` membebankan seluruh biaya jalan, mengakrualkan hak kru Rp 1.275.000, menerima kas fisik, dan menihilkan saldo UJ (`13101` menjadi Rp 0,00).
+  - **Pelunasan Payroll Kru (Early Payout / Transfer Bank)**:
+    * Total hak kru Rp 1.275.000 lunas ditransfer via Bank BCA Wisata (`11122`) dalam batch `BATCH-KRU-2612-0013` (Pak Budi Driver Rp 750.000, Mas Anto Kondektur Rp 525.000).
+    * Jurnal `JV/2612/0184` menihilkan seluruh utang kompensasi (`23101` menjadi Rp 0,00).
+- **Hasil Audit Laba Rugi Perjalanan & Rekonsiliasi Arus Kas**:
+  - **Omzet Bruto Kontrak (42101)**: **Rp 15.000.000**
+  - **Total Beban Operasional**: **Rp 4.775.000**
+    * Beban BBM Solar (51101): Rp 2.000.000
+    * Beban Tol (52101): Rp 800.000
+    * Beban Parkir & Retribusi (52102): Rp 200.000
+    * Beban Komisi / Cashback Rekanan (54103): Rp 500.000
+    * Beban Kompensasi & Uang Makan Kru (53101 + 53102): Rp 1.275.000
+  - **Laba Bersih Perjalanan (Net Profit)**: **Rp 10.225.000 (Margin 68,17%)**!
+  - **Rekonsiliasi Arus Kas Bersih**: Kas Wisata ($-3.000.000$) + Bank BCA Wisata ($+13.225.000$) $=$ **$+10.225.000$ (Persis 100% sama dengan Laba Bersih)**.
+  - **Total Transaksi GL**: 7 Jurnal (`JV/2612/0178` s.d. `JV/2612/0184`), Total Debit $=$ Total Kredit $=$ **Rp 42.050.000** (Zero Discrepancy).
+  - **Saldo Terbuka**: Piutang Usaha (`12101`) Rp 0, Titipan DP (`24101`) Rp 0, Utang Kru (`23101`) Rp 0, Uang Jalan (`13101`) Rp 0.
+
+### 2026-12-07: Penyelesaian Penuh Phase 4 — DP Fleksibel, Dukungan Lunas 100% di Muka, Cashback Rekanan Kondisional & 1-Click Settlement
+- **Fleksibilitas Termin Pembayaran & Dukungan Lunas 100% di Muka**:
+  - `CreateDownPaymentModal`: Menambahkan prop `totalPackagePrice` dan tombol preset pintar `[30%]`, `[50%]`, dan `[Lunas 100% di Muka]` dengan format Rupiah dinamis dan saran otomatis catatan kontrak.
+  - `section-charter-billing.tsx`:
+    * Jika kontrak lunas 100% di muka (`dpReceived >= totalPackagePrice`): Kartu Termin 2 (Pelunasan) otomatis disembunyikan; kartu Termin 1 berubah menjadi `Pembayaran Kontrak (Lunas 100% di Muka)` berbadge hijau emerald `✓ LUNAS 100% DI MUKA`.
+    * Disediakan tombol aksi langsung `[⚡ Akui Pendapatan Sewa (Rilis DP 100%)]` untuk membukukan omzet ke akun `42101` dan merilis liabilitas titipan sewa `24101` tanpa beban piutang tambahan.
+- **Kondisionalitas Cashback / Komisi Rekanan B2B (Clean UX)**:
+  - Kartu Termin 3 (Cashback) kini berstatus kondisional: disembunyikan secara default untuk pesanan langsung (*direct order*, keluarga/komunitas) agar antarmuka tetap bersih dan rapi.
+  - Tombol opsional `[+ Tambah Kesepakatan Komisi / Cashback Rekanan B2B (Opsional)]` disematkan di bawah kartu kontrak untuk memunculkan form cashback bila terdapat kemitraan biro tour.
+  - Kartu otomatis tetap terkunci tampil bila telah memiliki transaksi cashback riil atau tagihan AP terbuka, dilengkapi tombol `[✕]` untuk menyembunyikan kembali bila belum ada transaksi.
+- **Otomasi 1-Klik Pelunasan Sisa Kontrak (Direct In-Place Settlement)**:
+  - **Backend NestJS**:
+    * Menambahkan DTO `SettleCharterContractDto` dengan validasi lengkap (`tripId`, `customerName`, `paymentDate`, `paymentMethod`, `bankAccountId`, `cashAccountId`, `amount`, `reference`, `notes`).
+    * `ArService.settleCharterContract`: Transaksi atomik PostgreSQL yang secara otomatis menerbitkan invoice `INV/WIS/...`, mengakui pendapatan sewa 100% (`42101`), membebaskan DP `24101`, mencatat penerimaan kas/bank `RCT/AR/...`, mengalokasikan piutang `12101`, dan memperbarui status invoice menjadi `PAID`.
+    * `ArController`: Endpoint baru `POST /api/v1/ar/charter-direct-settle` dengan otorisasi RBAC `@RequireAnyPermissions('ArInvoices:create', 'SPJ:update', 'CashBank:create')`.
+  - **Frontend React**:
+    * `SettleCharterContractModal.tsx`: Modal terdedikasi Glassmorphism yang menampilkan rincian kontrak, sisa pelunasan, selector metode pembayaran, auto-select Bank BCA Wisata (`11122`), boks edukasi jurnal GL atomik, dan tombol eksekusi `[⚡ Eksekusi Pelunasan 1-Klik]`.
+    * `section-charter-billing.tsx`: Mengintegrasikan tombol `[⚡ Pelunasan 1-Klik]` langsung pada kartu Termin 2, menghilangkan kebutuhan navigasi bolak-balik ke modul `/ar-invoices`.
+- **Verifikasi Kualitas Penuh**:
+  - Backend NestJS `yarn build` sukses 100%.
+  - Frontend Vite React `yarn build` sukses 100%.
+  - Unit test backend `ar.service.spec.ts` (9/9 tests) dan seluruh 36 test suites backend (295 unit tests) lulus 100%.
+  - Seluruh 13 skenario E2E lifecycle test `spj-wisata-lifecycle.e2e-spec.ts` lulus 100%.
+
 ## Phase 3: Core Implementation (In Progress)
+
+### 2026-12-07: Penyelesaian Live UAT Siklus Penuh SPJ Wisata (SPJ/WIS/2612/0010) & Verifikasi Cashback B2B (Opsi B)
+- **Status Dokumen & Finansial**:
+  - Dokumen SPJ `SPJ/WIS/2612/0010` (Bus `SS-02`, nopol `B 7234 SS`, Klien: `PT Mitra Sejahtera Abadi`) resmi tuntas dengan status **`COMPLETED` / `SETTLED`**.
+  - **Kontrak Sewa Wisata 100% Lunas**: DP 30% Rp 5.250.000 (`RCT/AR/2612/0007`) + Pelunasan 70% Rp 12.250.000 (`INV/WIS/2612/0002`, `RCT/AR/2612/0008`) via Bank BCA Wisata (`11122`).
+  - **Pengakuan Pendapatan 100%**: Jurnal `JV/2612/0160` seimbang: (D) `12101` Piutang Rp 12.250.000, (D) `24101` Pembebasan DP Rp 5.250.000, (K) `42101` Pendapatan Sewa Wisata Rp 17.500.000.
+  - **Pembayaran Cashback B2B (Opsi B)**: Jurnal `JV/2612/0159` seimbang: (D) `54103` Beban Cashback Rekanan Wisata Rp 500.000 vs (K) `11122` Bank BCA Wisata Rp 500.000.
+  - **Rekonsiliasi Kasir Pool Anti-Netting**: Modal UJ Rp 6.000.000 $-$ Realisasi Nota BBM/Tol Rp 5.000.000 $=$ Sisa UJ fisik Rp 1.000.000 disetor ke laci Kas Operasional Wisata (`11102`) via voucher BKM. Status UJ: `BALANCED`, Status Revenue: `MATCHED`.
+  - **Pelunasan Payroll Kru 3 Batch**: Total Rp 3.375.000 lunas dibayarkan per orang via Bank BCA Wisata (`JV/2612/0169` Pak Hendra Rp 1.250.000, `JV/2612/0170` Pak Triyanto Rp 1.250.000, `JV/2612/0171` Mas Anto Rp 875.000).
+- **Hasil Audit Laba Rugi & Neraca**:
+  - **Omzet Bruto**: Rp 17.500.000 (100% Kontrak).
+  - **Total Beban Langsung**: Rp 8.875.000 (Nota Rp 5.000.000 + Hak Kru Rp 3.375.000 + Cashback Rp 500.000).
+  - **Laba Kontribusi Bersih**: **Rp 8.625.000 (49,29%)**.
+  - **Piutang & Utang Terbuka**: Nihil (**Rp 0,00**).
+  - **Isolasi Akun Wisata**: Kas Wisata `11102` Rp 400.000 & Bank BCA Wisata `11122` Rp 46.750.000 positif tanpa kebocoran ke unit AKAP.
+- **Penyempurnaan Sistem yang Diterapkan Selama UAT**:
+  - *TripProfitabilityService*: Memperbaiki query piutang agar membaca seluruh faktur dan mengeliminasi sisa kontrak semu ketika faktur berstatus `PAID`.
+  - *TripProfitabilityDetailModal*: Menyelaraskan teks piutang kosong sesuai termin sewa wisata dan label grafik biaya ke-4 menjadi *Komisi & Cashback Rekanan*.
+  - *CashReceiptVoucherModal*: Menyematkan kolom resmi *Nomor Jurnal GL* pada cetak voucher BKM kasir pool.
+  - *PayCharterCashbackModal*: Mengganti input numeric dengan format Rupiah otomatis, menghilangkan step-mismatch, memvalidasi rentang nilai terhadap total kontrak, serta mewajibkan bank dan nomor rekening tujuan penerima.
+
+### 2026-12-04: Implementasi Fitur Komisi / Cashback Rekanan B2B Sewa Wisata (Opsi B) & Sinergi Modul AP
+- **Implementasi Komisi / Cashback B2B (Option B Synergy)**:
+  - **Backend NestJS**:
+    * Menambahkan DTO `CreateCharterCashbackDto` dengan validasi ketat (nominal > 0, rekening bank kantor, tanggal transfer, referensi, nama penerima, akun bank tujuan).
+    * `ArService.createCharterCashback`: Membukukan pengeluaran cashback langsung via Transfer Bank secara atomik: `(D) 54103 Beban Komisi / Cashback Agen Rekanan Wisata` dan `(K) 11122 Bank BCA Operasional Wisata` (atau rekening bank kantor terpilih) terikat ke dimensi `tripId`, `vehicleId`, `businessUnitId`, dan `costCenterId`.
+    * `ArService.getCharterContractStatus`: Memperluas kueri status kontrak carter untuk mendeteksi status cashback baik yang dibayar langsung (Jurnal GL), melalui modul AP Invoices (`ap_invoices` akun `54103`), maupun tagihan AP yang masih pending/draft.
+    * `ArController`: Endpoint baru `POST /api/v1/ar/charter-cashback` dengan pengamanan RBAC `@RequireAnyPermissions('ArInvoices:create', 'SPJ:update', 'CashBank:create')`.
+  - **Frontend React**:
+    * `PayCharterCashbackModal.tsx`: Modal terdedikasi dengan Glassmorphism styling, info ringkasan SPJ & Klien B2B, form input nama penerima, bank & nomor rekening tujuan, nominal rupiah, tanggal, rekening sumber kantor (default BCA Wisata), referensi transfer, serta boks edukasi akuntansi debit/kredit GL otomatis.
+    * `section-charter-billing.tsx`: Merombak layout Bagian 3 Kontrak Sewa Wisata dari 2 kartu menjadi **3 Kartu Terintegrasi** (Termin 1: DP 30%, Termin 2: Pelunasan 70%, Termin 3: Cashback Rekanan B2B). Menampilkan status transfer real-time (Lunas ditransfer dengan nomor jurnal GL, via tagihan AP terbuka, atau tombol bayar langsung).
+    * `ar.service.ts` & `types/index.ts`: Mendefinisikan antarmuka `CharterCashbackItem`, `CreateCharterCashbackFormData`, dan memperbarui `CharterContractStatus`.
+  - **Verifikasi E2E & Validasi Profitabilitas**:
+    * Memperluas `test/spj-wisata-lifecycle.e2e-spec.ts` dengan penambahan **Tahap 10b (Pembayaran Cashback Rekanan B2B Rp 500.000 via Transfer Bank BCA)**.
+    * Seluruh 13 tahap pengujian E2E Skenario 2 lulus 100% (PASS).
+    * Beban cashback Rp 500.000 terserap otomatis ke `agentAndPartnerCost` (bersama Rp 300.000 Korlap = Rp 800.000), total beban langsung SPJ Rp 8.900.000, menghasilkan margin kontribusi bersih **Rp 8.600.000 (49,14%)**.
+  - **Kualitas Teknis**: Backend `yarn build` sukses, Frontend `yarn build` sukses, 36 unit test suites (294 tests) dan 13 E2E tests lulus 100%.
+
+### 2026-12-04: Kelulusan Resmi 100% UAT-FEAT-02 (SPJ Sewa Pariwisata / Charter Multi-Day) & Rekonsiliasi Keuangan Terpadu
+- **Status Dokumen UAT-FEAT-02 Resmi Lulus & Production-Ready**:
+  - Seluruh 5 Tahapan UAT (Booking Jadwal Charter 5 Hari, DP 30% Rp 5,25jt ke akun `24101`, Rilis SPJ Wisata Rate Harian, Pencairan UJ Awal Kasir Rp 6jt & Tambahan UJ Rp 1jt, Input 5 Nota UJ Lapangan Rp 5,6jt, Early Payout Premi Kru di Jalan Rp 800rb via Transfer Bank, Pelunasan Invoice AR 70% Rp 12,25jt, Rekonsiliasi Kasir Pool Anti-Netting BKM Rp 1,4jt, dan Pelunasan Penuh Sisa Utang Kru Rp 2,575jt via Kasir/Bank) telah diverifikasi 100% Lulus (PASS).
+  - Dokumen pengujian `.gemini/uat/uat-feat-02-spj-wisata-charter-multiday.md` telah disahkan dan berstatus `🟢 PASSED & VERIFIED (Lulus Penuh & Tervalidasi)`.
+- **Integritas Keuangan & Audit Double-Entry**:
+  - **Saldo Akun Penampung Nihil (Rp 0,00)**: Piutang Charter `12101`, DP Diterima di Muka `24101`, Uang Jalan `13101`, dan Utang Kompensasi Kru `23101` seluruhnya bersih bersaldo **Rp 0,00**.
+  - **Laba Rugi Divisi Wisata**: Pendapatan Sewa Bruto Rp 17.500.000, Total Beban Langsung Operasional Rp 8.975.000, Laba Kontribusi Bersih **Rp 8.525.000 (48,71%)**, presisi sempurna sesuai blueprint sistem bus v1.3.
+  - **Keseimbangan Neraca Saldo**: Total Aset Rp 112.790.500 = Liabilitas Rp 0,00 + Ekuitas Rp 112.790.500. Selisih GL Rp 0,00.
+  - **Isolasi Rekening Kas/Bank Divisi**: Terbukti saldo Kas Wisata `11102` (Rp 5.400.000) dan BCA Wisata `11122` (Rp 33.125.000) terisolasi positif tanpa kebocoran ke akun AKAP (`11103`/`11121`).
+  - **Laporan GL SPJ**: 10 jurnal GL terkait perjalanan telah `POSTED` seimbang dengan total debit/kredit Rp 55.000.000.
+- **Penyelarasan & Penyempurnaan Sistem**:
+  - **Konsistensi Tanggal Keberangkatan**: Menyelaraskan tanggal leg dan query agregasi laporan profitabilitas (`aggregateByJourneyGroup`) memprioritaskan `plannedDepartureAt` jadwal operasional berbasis WIB (`Asia/Jakarta`), sehingga tampilan laporan konsisten menampilkan tanggal **5 Desember 2026** (06.00 WIB).
+  - **Sinkronisasi Data Seeder**: Menetralkan nama master kru pada seeder (`Mas Anto (Kondektur Bus)` vs plat SS-01), mendaftarkan COA `52106 Beban Akomodasi & Penginapan Kru`, dan mengunci tarif uang makan harian pariwisata pada seeder master rules.
+  - **Proteksi UI Pelunasan Kru**: Modal payroll transfer bank mewajibkan pemilihan rekening bank tujuan dengan placeholder informatif dan mengunci tombol eksekusi hingga akun dipilih.
 
 ### 2026-12-03: Kelulusan Resmi 100% UAT-FEAT-01-ADV (AKAP PP Multi-Channel) & Kesiapan Skenario 2 (Wisata/Charter)
 - **Status Dokumen UAT-FEAT-01-ADV Resmi Lulus & Production-Ready**:

@@ -122,6 +122,29 @@ export class ProcessAdditionalRequestDto {
   @IsOptional()
   @IsString()
   rejectionReason?: string;
+
+  @ApiPropertyOptional({
+    enum: SpjPaymentMethod,
+    description: 'Metode pencairan: CASH atau BANK_TRANSFER',
+  })
+  @IsOptional()
+  @IsEnum(SpjPaymentMethod)
+  paymentMethod?: SpjPaymentMethod;
+
+  @ApiPropertyOptional({ description: 'ID Rekening Bank Sumber Dana' })
+  @IsOptional()
+  @IsUUID()
+  bankAccountId?: string;
+
+  @ApiPropertyOptional({ description: 'ID Kas Operasional Sumber Dana' })
+  @IsOptional()
+  @IsUUID()
+  cashAccountId?: string;
+
+  @ApiPropertyOptional({ description: 'Nomor referensi mutasi / transfer bank' })
+  @IsOptional()
+  @IsString()
+  receiptRef?: string;
 }
 
 export class UjRolloverDto {

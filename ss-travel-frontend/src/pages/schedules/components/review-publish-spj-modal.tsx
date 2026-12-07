@@ -96,7 +96,9 @@ export default function ReviewPublishSpjModal({
     } else {
       const dep = new Date(schedule.plannedDepartureAt);
       const ret = new Date(schedule.plannedReturnAt);
-      const days = Math.max(1, Math.ceil((ret.getTime() - dep.getTime()) / (1000 * 60 * 60 * 24)) + 1);
+      const utc1 = Date.UTC(dep.getFullYear(), dep.getMonth(), dep.getDate());
+      const utc2 = Date.UTC(ret.getFullYear(), ret.getMonth(), ret.getDate());
+      const days = Math.max(1, Math.round((utc2 - utc1) / (1000 * 60 * 60 * 24)) + 1);
       return { multiplier: days, unitLabel: `${days} Hari Sewa` };
     }
   }, [schedule, isRoundTrip]);

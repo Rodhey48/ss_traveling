@@ -19,6 +19,7 @@ import {
   Info,
   X,
   BookOpen,
+  AlertCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -68,6 +69,7 @@ import type {
 export default function CrewSettlementsPage() {
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
+  const spjIdParam = searchParams.get('spjId');
   const [activeTab, setActiveTab] = useState<'pending' | 'grouped' | 'batches'>(
     tabParam === 'batches' ? 'batches' : tabParam === 'grouped' ? 'grouped' : 'pending'
   );
@@ -142,6 +144,7 @@ export default function CrewSettlementsPage() {
           search: debouncedSearch || undefined,
           paymentCategory: categoryFilter !== 'ALL' ? (categoryFilter as any) : undefined,
           crewId: crewFilter !== 'ALL' ? crewFilter : undefined,
+          spjId: spjIdParam || undefined,
         }),
         CrewSettlementService.getBatches().catch(() => []),
         CashBankService.findAllBankAccounts({ includeInactive: false }).catch(() => ({ data: [] })),
@@ -158,7 +161,7 @@ export default function CrewSettlementsPage() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, categoryFilter, crewFilter]);
+  }, [debouncedSearch, categoryFilter, crewFilter, spjIdParam]);
 
   useEffect(() => {
     loadData();
@@ -270,9 +273,8 @@ export default function CrewSettlementsPage() {
       toast.warning('Pilih minimal satu pos hak kru untuk dibayarkan.');
       return;
     }
-    if (!selectedBankId && bankAccounts.length > 0) {
-      setSelectedBankId(bankAccounts[0].id);
-    }
+    // Placeholder mode: jangan auto-select rekening agar pengguna memilih sendiri sesuai divisi/unit usaha
+    setSelectedBankId('');
     setPaymentModalOpen(true);
   };
 
@@ -399,7 +401,7 @@ export default function CrewSettlementsPage() {
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Rekapitulasi snapshot hak kompensasi kru per SPJ (Beban 53101-53104) dan eksekusi pembayaran transfer bank korporat (Bank BCA Operasional AKAP 11121).
+            Rekapitulasi snapshot hak kompensasi kru per SPJ (Beban 53101-53104) dan eksekusi pembayaran transfer bank korporat sesuai unit usaha (Bank BCA Wisata 11122 / BCA AKAP 11121).
           </p>
         </div>
 
@@ -505,7 +507,7 @@ export default function CrewSettlementsPage() {
             Tata Kelola Kompensasi &amp; Hak Kru (Payroll Operasional)
           </p>
           <p className="leading-relaxed">
-            Kompensasi kru supir dan kondektur (Premi Ritase `53102`, Uang Perpal `53101`, Komisi Kargo `53104`, dan Bonus Full Seat `53103`) dikelola secara transparan dan <strong>tidak boleh dipotongkan sepihak dari setoran kas penumpang</strong> (Prinsip Anti-Netting). Pencairan dapat dieksekusi via transfer bank korporat secara batch, yang otomatis membukukan pemotongan saldo Bank BCA Operasional (`11121`) di Buku Besar GL serta menerbitkan bukti transfer resmi WhatsApp.
+            Kompensasi kru supir dan kondektur (Premi Ritase `53102`, Uang Perpal `53101`, Komisi Kargo `53104`, dan Bonus Full Seat `53103`) dikelola secara transparan dan <strong>tidak boleh dipotongkan sepihak dari setoran kas penumpang</strong> (Prinsip Anti-Netting). Pencairan dapat dieksekusi via transfer bank korporat secara batch sesuai unit usaha armada (BCA Wisata `11122` / BCA AKAP `11121`) yang otomatis membukukan pengeluaran di Buku Besar GL serta menerbitkan bukti transfer resmi WhatsApp.
           </p>
         </div>
       </div>
@@ -1142,11 +1144,11 @@ export default function CrewSettlementsPage() {
             <div className="space-y-3 text-xs">
               <div>
                 <label className="font-semibold text-foreground block mb-1">
-                  Rekening Bank Sumber Pembayaran <span className="text-red-500">*</span>
+                  Rekening Bank / Kas Sumber Pembayaran <span className="text-red-500">*</span>
                 </label>
                 <Select value={selectedBankId} onValueChange={setSelectedBankId}>
                   <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder="Pilih Rekening Bank Pengirim" />
+                    <SelectValue placeholder="-- Pilih Rekening Sumber Dana (Wajib Dipilih) --" />
                   </SelectTrigger>
                   <SelectContent>
                     {bankAccounts.map((b) => (
@@ -1156,24 +1158,29 @@ export default function CrewSettlementsPage() {
                     ))}
                     {cashAccounts.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
-                        💵 Kas {c.name} ({c.code})
+                        💵 Kas {c.name} ({c.code}) {c.account?.code ? `[COA ${c.account.code}]` : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                {selectedBankId && (
+                {selectedBankId ? (
                   <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-1.5 bg-purple-50/50 dark:bg-purple-950/30 p-2 rounded-lg border border-purple-200/60 dark:border-purple-800/60">
                     <Info className="w-3.5 h-3.5 text-purple-600 shrink-0" />
                     <span>
                       Jurnal GL otomatis mengkredit Rekening Pengirim:{' '}
                       <strong className="text-foreground">
                         {bankAccounts.find((b) => b.id === selectedBankId)
-                          ? `${bankAccounts.find((b) => b.id === selectedBankId)?.bankName} (COA ${bankAccounts.find((b) => b.id === selectedBankId)?.account?.code || '11121'})`
+                          ? `${bankAccounts.find((b) => b.id === selectedBankId)?.bankName} (COA ${bankAccounts.find((b) => b.id === selectedBankId)?.account?.code || '-'})`
                           : cashAccounts.find((c) => c.id === selectedBankId)
-                          ? `${cashAccounts.find((c) => c.id === selectedBankId)?.name} (Kas)`
+                          ? `${cashAccounts.find((c) => c.id === selectedBankId)?.name} (Kas ${cashAccounts.find((c) => c.id === selectedBankId)?.account?.code || '-'})`
                           : 'Bank/Kas Operasional'}
                       </strong>
                     </span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 mt-1.5 bg-amber-50 dark:bg-amber-950/30 p-2 rounded-lg border border-amber-200 dark:border-amber-800">
+                    <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>Silakan pilih rekening bank/kas sumber dana pembayaran (misal BCA Wisata 11122 untuk charter wisata, BCA AKAP 11121 untuk AKAP).</span>
                   </div>
                 )}
               </div>
@@ -1208,7 +1215,7 @@ export default function CrewSettlementsPage() {
                   Catatan Transfer (Opsional)
                 </label>
                 <Input
-                  placeholder="Contoh: Pelunasan hak ritase dan perpal kru AKAP..."
+                  placeholder="Contoh: Pelunasan hak ritase dan perpal kru..."
                   value={paymentNotes}
                   onChange={(e) => setPaymentNotes(e.target.value)}
                   className="h-9 text-xs"
@@ -1230,8 +1237,8 @@ export default function CrewSettlementsPage() {
             <Button
               size="sm"
               onClick={handleExecutePayment}
-              disabled={submitting}
-              className="text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white gap-1.5"
+              disabled={submitting || !selectedBankId}
+              className="text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? 'Memproses Transfer...' : 'Konfirmasi & Eksekusi Pembayaran'}
             </Button>

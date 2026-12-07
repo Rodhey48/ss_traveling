@@ -331,11 +331,18 @@ export default function SchedulesPage() {
     }
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string, spj?: TripSchedule['spj']) => {
     switch (status) {
       case 'CONFIRMED':
         return <Badge className="bg-blue-600 text-white shadow-2xs text-[10px]">CONFIRMED (Terkunci)</Badge>;
       case 'IN_PROGRESS':
+        if (spj?.operationalStatus === 'ISSUED') {
+          return (
+            <Badge className="bg-amber-500/90 hover:bg-amber-600 text-white shadow-2xs text-[10px] gap-1">
+              <Clock className="w-3 h-3" /> SPJ Terbit (Siap Berangkat)
+            </Badge>
+          );
+        }
         return <Badge className="bg-emerald-600 text-white animate-pulse shadow-2xs text-[10px]">IN_PROGRESS (SPJ Jalan)</Badge>;
       case 'COMPLETED':
         return <Badge variant="secondary" className="text-[10px]">COMPLETED (Selesai)</Badge>;
@@ -789,7 +796,7 @@ export default function SchedulesPage() {
                           )}
                         </TableCell>
 
-                        <TableCell>{getStatusBadge(s.status)}</TableCell>
+                        <TableCell>{getStatusBadge(s.status, s.spj)}</TableCell>
 
                         <TableCell className="text-right space-x-1">
                           {/* Tombol Lihat Detail (Mode Tinjau) untuk status non-DRAFT atau Edit untuk DRAFT */}

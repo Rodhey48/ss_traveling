@@ -13,11 +13,13 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions } from '../../@guards/permissions/permissions.decorator';
+import { RequirePermissions, RequireAnyPermissions } from '../../@guards/permissions/permissions.decorator';
 import { ArService } from '../services/ar.service';
 import {
   CreateArInvoiceDto,
   CreateCharterPelunasanInvoiceDto,
+  CreateCharterCashbackDto,
+  SettleCharterContractDto,
   ArInvoiceQueryDto,
 } from '../../@dto/finance/ar-invoice.dto';
 import {
@@ -64,6 +66,40 @@ export class ArController {
     return {
       status: true,
       message: 'Invoice pelunasan sewa wisata berhasil diterbitkan',
+      data,
+    };
+  }
+
+  @Post('charter-direct-settle')
+  @RequireAnyPermissions('ArInvoices:create', 'SPJ:update', 'CashBank:create')
+  @ApiOperation({
+    summary: 'Pelunasan 1-klik kontrak sewa wisata (Penerbitan Invoice + Pelunasan Kas/Bank langsung)',
+  })
+  async settleCharterContract(
+    @Body() dto: SettleCharterContractDto,
+    @Req() req: RequestInterface,
+  ): Promise<ResponseInterface> {
+    const data = await this.arService.settleCharterContract(dto, req.user?.id);
+    return {
+      status: true,
+      message: 'Pelunasan sisa kontrak sewa wisata berhasil dibukukan dan diposting ke jurnal GL',
+      data,
+    };
+  }
+
+  @Post('charter-cashback')
+  @RequireAnyPermissions('ArInvoices:create', 'SPJ:update', 'CashBank:create')
+  @ApiOperation({
+    summary: 'Pembayaran komisi / cashback rekanan sewa wisata B2B (Transfer Bank)',
+  })
+  async createCharterCashback(
+    @Body() dto: CreateCharterCashbackDto,
+    @Req() req: RequestInterface,
+  ): Promise<ResponseInterface> {
+    const data = await this.arService.createCharterCashback(dto, req.user?.id);
+    return {
+      status: true,
+      message: 'Pembayaran komisi / cashback rekanan berhasil dicatat dan diposting ke jurnal GL',
       data,
     };
   }
@@ -152,7 +188,7 @@ export class ArController {
   }
 
   @Get('charter-status/:tripId')
-  @RequirePermissions('ArInvoices:read')
+  @RequireAnyPermissions('ArInvoices:read', 'SPJ:read')
   @ApiOperation({
     summary: 'Status finansial kontrak sewa wisata (DP, Invoice Pelunasan, Saldo Piutang)',
   })

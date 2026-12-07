@@ -267,11 +267,14 @@ export default function TimelineGantt({
     }
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string, spj?: any) => {
     switch (status) {
       case 'CONFIRMED':
         return <span className="text-[9px] px-1 py-0.2 rounded bg-blue-100/80 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 font-semibold shrink-0">Siap Jalan</span>;
       case 'IN_PROGRESS':
+        if (spj?.operationalStatus === 'ISSUED') {
+          return <span className="text-[9px] px-1 py-0.2 rounded bg-amber-100/80 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-semibold shrink-0">SPJ Terbit</span>;
+        }
         return <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-100/80 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold animate-pulse shrink-0">Jalan</span>;
       case 'COMPLETED':
         return <span className="text-[9px] px-1 py-0.2 rounded bg-muted text-muted-foreground font-medium shrink-0">Selesai</span>;
@@ -553,7 +556,7 @@ export default function TimelineGantt({
                                         </div>
 
                                         <div className="flex items-center gap-0.5 shrink-0">
-                                          {getStatusBadge(s.status)}
+                                          {getStatusBadge(s.status, s.spj)}
                                           {bar.endsAfterView && (
                                             <ArrowRight className="w-2.5 h-2.5 text-primary shrink-0" />
                                           )}

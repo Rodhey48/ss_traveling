@@ -199,12 +199,13 @@ export class SpjUjService {
                 ? 'BANK-BCA-OPS-WIS'
                 : 'BANK-BCA-OPS-AKAP';
             bank = await this.bankAccountRepo.findOne({
-              where: [
-                { code: targetCode, isActive: true },
-                { code: 'BANK-BCA-OPS-AKAP', isActive: true },
-                { isActive: true },
-              ],
+              where: { code: targetCode, isActive: true },
             });
+            if (!bank) {
+              bank = await this.bankAccountRepo.findOne({
+                where: { isActive: true },
+              });
+            }
           }
 
           if (bank) {
@@ -429,7 +430,10 @@ export class SpjUjService {
           crewAssignmentId: req.crewAssignmentId,
           disbursementType: SpjDisbursementType.ADDITIONAL,
           amount: req.amount,
-          paymentMethod: SpjPaymentMethod.BANK_TRANSFER,
+          paymentMethod: dto.paymentMethod || SpjPaymentMethod.BANK_TRANSFER,
+          bankAccountId: dto.bankAccountId,
+          cashAccountId: dto.cashAccountId,
+          receiptRef: dto.receiptRef,
           notes: `Pencairan persetujuan tambahan UJ: ${req.reason}`,
         },
         userId,

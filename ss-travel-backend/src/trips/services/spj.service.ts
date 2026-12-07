@@ -261,7 +261,10 @@ export class SpjService {
     let buId = dto.businessUnitId;
     if (!buId) {
       const bu = await this.businessUnitRepo.findOne({
-        where: { code: dto.serviceType === TripServiceType.AKAP ? 'AKAP' : 'PARIWISATA' },
+        where:
+          dto.serviceType === TripServiceType.AKAP
+            ? { code: 'AKAP' }
+            : [{ code: 'WISATA' }, { code: 'PARIWISATA' }],
       });
       if (bu) buId = bu.id;
     }
@@ -424,12 +427,14 @@ export class SpjService {
       throw new BadRequestException('Penerbitan SPJ memerlukan minimal 1 orang pengemudi (Driver).');
     }
 
-    // Durasi hari untuk pariwisata
+    // Durasi hari untuk pariwisata (berbasis tanggal kalender inklusif)
     const depDate = new Date(schedule.plannedDepartureAt);
     const retDate = new Date(schedule.plannedReturnAt);
+    const utc1 = Date.UTC(depDate.getFullYear(), depDate.getMonth(), depDate.getDate());
+    const utc2 = Date.UTC(retDate.getFullYear(), retDate.getMonth(), retDate.getDate());
     const durationDays = Math.max(
       1,
-      Math.ceil((retDate.getTime() - depDate.getTime()) / (1000 * 60 * 60 * 24)) + 1,
+      Math.round((utc2 - utc1) / (1000 * 60 * 60 * 24)) + 1,
     );
 
     // Legs: default 2 Leg (PP) untuk AKAP, atau sesuai pilihan isRoundTrip

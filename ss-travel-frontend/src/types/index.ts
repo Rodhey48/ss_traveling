@@ -1467,6 +1467,10 @@ export interface CreateSpjUjAdditionalRequestFormData {
 export interface ProcessAdditionalRequestFormData {
   status: 'APPROVED' | 'REJECTED';
   rejectionReason?: string;
+  paymentMethod?: SpjPaymentMethod;
+  bankAccountId?: string;
+  cashAccountId?: string;
+  receiptRef?: string;
 }
 
 export interface UjRolloverFormData {
@@ -1849,6 +1853,7 @@ export interface CrewCashSettlement {
   bkmNo?: string;
   bkkNo?: string;
   journalEntryId?: string;
+  journalEntry?: JournalEntry;
   remittances?: CrewCashRemittance[];
   discrepancies?: CrewCashDiscrepancy[];
   createdAt: string;
@@ -2221,12 +2226,42 @@ export interface ArReceipt {
   createdAt: string;
 }
 
+export interface CharterCashbackItem {
+  id: string;
+  source: 'DIRECT_PAYMENT' | 'AP_INVOICE' | 'JOURNAL';
+  amount: number;
+  recipientName?: string;
+  paymentDate?: string;
+  referenceNo?: string;
+  bankName?: string;
+  journalNo?: string;
+  billNo?: string;
+  status?: string;
+}
+
 export interface CharterContractStatus {
   downPaymentReceived: number;
   totalInvoiced: number;
   totalPaid: number;
   remainingBalance: number;
   isFullyPaid: boolean;
+  cashback?: {
+    totalAmount: number;
+    isPaid: boolean;
+    items: CharterCashbackItem[];
+  };
+}
+
+export interface CreateCharterCashbackFormData {
+  tripId: string;
+  recipientName: string;
+  recipientBankName?: string;
+  recipientAccountNumber?: string;
+  amount: number;
+  paymentDate: string;
+  bankAccountId: string;
+  referenceNo?: string;
+  notes?: string;
 }
 
 export interface CreateDownPaymentFormData {
@@ -2249,6 +2284,19 @@ export interface CreateCharterPelunasanFormData {
   invoiceDate: string;
   dueDate: string;
   remainingAmount: number;
+  notes?: string;
+}
+
+export interface SettleCharterContractFormData {
+  tripId: string;
+  customerId?: string;
+  customerName: string;
+  paymentDate: string;
+  paymentMethod: FinancePaymentMethod;
+  bankAccountId?: string;
+  cashAccountId?: string;
+  amount: number;
+  reference?: string;
   notes?: string;
 }
 
@@ -2510,6 +2558,7 @@ export interface TripProfitabilityItem {
   contributionMarginRatio: number;
   pendingCrewCompensation?: string;
   netMarginAfterAllCrew?: string;
+  operationalStatus?: string;
   status: string;
 }
 
@@ -2887,6 +2936,11 @@ export interface FundTransfer {
   approvedAt?: string;
   rejectionReason?: string;
   journalEntryId?: string;
+  journalEntry?: {
+    id: string;
+    journalNo: string;
+    status: string;
+  };
   createdAt: string;
   updatedAt: string;
 }

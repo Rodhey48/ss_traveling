@@ -1,20 +1,22 @@
 import {
-  Body,
   Controller,
-  Delete,
   Get,
-  Param,
   Post,
   Put,
+  Patch,
+  Body,
+  Param,
+  Delete,
   Query,
   UseGuards,
+  Req,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { CustomersService } from '../services/customers.service';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions } from '../../@guards/permissions/permissions.decorator';
-import { CustomersService } from '../services/customers.service';
+import { RequirePermissions, RequireAnyPermissions } from '../../@guards/permissions/permissions.decorator';
 import {
   CreateCustomerDto,
   UpdateCustomerDto,
@@ -30,7 +32,7 @@ export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
 
   @Get()
-  @RequirePermissions('customers:read')
+  @RequireAnyPermissions('Customers:read', 'customers:read', 'ArInvoices:read')
   @ApiOperation({ summary: 'Get all customers with pagination and filter' })
   async findAll(
     @Query() query: CustomerQueryFilterDto,
@@ -39,7 +41,7 @@ export class CustomersController {
   }
 
   @Get('autocomplete')
-  @RequirePermissions('customers:read')
+  @RequireAnyPermissions('Customers:read', 'customers:read', 'ArInvoices:read')
   @ApiOperation({ summary: 'Quick search customer autocomplete for schedules & booking' })
   async autocomplete(
     @Query('search') search?: string,
@@ -48,12 +50,11 @@ export class CustomersController {
   }
 
   @Get(':id')
-  @RequirePermissions('customers:read')
+  @RequireAnyPermissions('Customers:read', 'customers:read', 'ArInvoices:read')
   @ApiOperation({ summary: 'Get single customer details' })
   async findOne(@Param('id') id: string): Promise<ResponseInterface> {
     return this.customersService.findOne(id);
   }
-
   @Post()
   @RequirePermissions('customers:create')
   @ApiOperation({ summary: 'Create new customer / lead' })

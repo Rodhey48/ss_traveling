@@ -308,35 +308,26 @@ export default function ArInvoicesPage() {
     <div className="space-y-6 p-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <Heading
-          title="Modul Piutang Usaha & DP Sewa Wisata (AR)"
-          description="Pencatatan uang muka sewa wisata 30% (Skenario 2), penerbitan invoice pelunasan 70%, dan pelunasan piutang."
+          title="Modul Piutang Usaha & Penerimaan (AR)"
+          description="Pengelolaan faktur penagihan piutang usaha (invoices), pelunasan penerimaan (receipts), dan pencatatan uang muka pelanggan."
         />
         <div className="flex flex-wrap items-center gap-2">
           <Button
             onClick={() => setIsGeneralArModalOpen(true)}
-            variant="outline"
             size="sm"
-            className="gap-1.5 font-semibold text-xs h-8.5"
+            className="gap-1.5 font-semibold text-xs h-8.5 shadow-2xs bg-indigo-600 hover:bg-indigo-700 text-white"
           >
-            <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            + Buat Invoice AR Umum
+            <Sparkles className="h-4 w-4" />
+            + Buat Invoice AR
           </Button>
           <Button
             onClick={() => setIsDpModalOpen(true)}
-            size="sm"
-            className="gap-1.5 font-semibold text-xs h-8.5 shadow-2xs"
-          >
-            <DollarSign className="h-4 w-4" />
-            + Terima DP Sewa Wisata (30%)
-          </Button>
-          <Button
-            onClick={() => setIsCharterModalOpen(true)}
             variant="outline"
             size="sm"
-            className="gap-1.5 font-semibold text-xs h-8.5"
+            className="gap-1.5 font-semibold text-xs h-8.5 border-slate-300 dark:border-zinc-700"
           >
-            <FileCheck2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            + Invoice Pelunasan Wisata (70%)
+            <DollarSign className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            + Terima Uang Muka (DP)
           </Button>
           <Button
             variant="outline"

@@ -133,13 +133,21 @@ export default function TransferDetailModal({
           {transfer.status === 'APPROVED' && (
             <div className="flex items-start gap-2.5 p-3 rounded-lg border bg-muted/40 text-muted-foreground">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <div>
+              <div className="space-y-1">
                 <p className="font-semibold text-foreground">Transaksi Telah Disetujui</p>
                 <p className="text-[11px] mt-0.5">
                   Disetujui oleh <strong>{transfer.approvedBy?.name || 'Finance Manager'}</strong>
                   {transfer.approvedAt ? ` pada ${new Date(transfer.approvedAt).toLocaleDateString('id-ID')}` : ''}.
                   Jurnal pembukuan kas/bank telah otomatis diposting ke Buku Besar.
                 </p>
+                {(transfer.journalEntry?.journalNo || transfer.journalEntryId) && (
+                  <div className="flex items-center gap-1.5 pt-1">
+                    <span className="text-[11px] font-medium text-foreground">No. Jurnal GL:</span>
+                    <Badge variant="outline" className="font-mono font-bold text-[11px] text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800">
+                      {transfer.journalEntry?.journalNo || `JV #${transfer.journalEntryId?.slice(0, 8)}`}
+                    </Badge>
+                  </div>
+                )}
               </div>
             </div>
           )}

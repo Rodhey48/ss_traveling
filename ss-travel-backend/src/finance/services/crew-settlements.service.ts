@@ -208,10 +208,10 @@ export class CrewSettlementsService {
       throw new BadRequestException('Rekening Bank / Kas sumber pembayaran tidak ditemukan atau belum ditautkan ke COA.');
     }
 
-    // Ambil akun-akun beban kru kelompok 53
+    // Ambil akun-akun beban kru kelompok 53 dan akun liabilitas utang kru 23101
     const accounts = await this.accountRepo.find({
       where: {
-        code: In(['53101', '53102', '53103', '53104']),
+        code: In(['53101', '53102', '53103', '53104', '23101']),
       },
     });
     const accMap = new Map<string, AccountEntity>();
@@ -256,19 +256,36 @@ export class CrewSettlementsService {
         catLabel = 'Uang Perpal';
       }
 
-      const debitAcc = accMap.get(targetCode);
-      if (!debitAcc) {
-        throw new NotFoundException(`Akun COA ${targetCode} untuk kompensasi kru tidak ditemukan.`);
+      // Jika SPJ sudah berstatus SETTLED, beban kru telah diakrualkan ke akun 23101 saat rekonsiliasi kasir pool
+      // Maka pembayaran batch mendebit 23101 (Utang Kompensasi Kru) untuk melunasi kewajiban tanpa dobel beban
+      const isAccrued = pay.spj?.financialStatus === 'SETTLED';
+      const utangAcc = accMap.get('23101');
+
+      let debitAccountId: string;
+      let lineDescription: string;
+
+      if (isAccrued && utangAcc) {
+        debitAccountId = utangAcc.id;
+        lineDescription = `Pelunasan Utang ${catLabel} - ${pay.crew?.name || 'Kru'} (SPJ ${pay.spj?.spjNo || '-'}) [${batchNo}]`;
+      } else {
+        const debitAcc = accMap.get(targetCode);
+        if (!debitAcc) {
+          throw new NotFoundException(`Akun COA ${targetCode} untuk kompensasi kru tidak ditemukan.`);
+        }
+        debitAccountId = debitAcc.id;
+        lineDescription = `${catLabel} - ${pay.crew?.name || 'Kru'} (SPJ ${pay.spj?.spjNo || '-'}) [${batchNo}]`;
       }
 
       journalLines.push({
-        accountId: debitAcc.id,
+        accountId: debitAccountId,
         debit: Number(pay.amount),
         credit: 0,
-        description: `${catLabel} - ${pay.crew?.name || 'Kru'} (SPJ ${pay.spj?.spjNo || '-'}) [${batchNo}]`,
+        description: lineDescription,
         tripId: pay.spjId,
         vehicleId: pay.spj?.vehicleId,
         costCenterId: pay.spj?.costCenterId,
+        businessUnitId: pay.spj?.businessUnitId,
+        profitCenterId: pay.spj?.profitCenterId,
       });
 
       // Breakdown per personil kru
@@ -289,12 +306,31 @@ export class CrewSettlementsService {
       crewBreakdownMap.set(cId, cGroup);
     }
 
+    const firstSpj = payments[0]?.spj;
+    const allSameBu = payments.every(
+      (p) => p.spj?.businessUnitId && p.spj.businessUnitId === firstSpj?.businessUnitId,
+    );
+    const allSameCc = payments.every(
+      (p) => p.spj?.costCenterId && p.spj.costCenterId === firstSpj?.costCenterId,
+    );
+    const allSamePc = payments.every(
+      (p) => p.spj?.profitCenterId && p.spj.profitCenterId === firstSpj?.profitCenterId,
+    );
+    const allSameTrip = payments.every(
+      (p) => p.spjId && p.spjId === payments[0]?.spjId,
+    );
+
     // Baris Kredit Bank
     journalLines.push({
       accountId: targetCreditAccountId,
       debit: 0,
       credit: Number(totalAmount),
       description: `Pembayaran Kompensasi Hak Kru (${batchNo}) via ${paymentSourceLabel}${dto.referenceNumber ? ` [Ref: ${dto.referenceNumber}]` : ''}`,
+      tripId: allSameTrip ? payments[0].spjId : undefined,
+      vehicleId: allSameTrip ? firstSpj?.vehicleId : undefined,
+      businessUnitId: allSameBu ? firstSpj?.businessUnitId : undefined,
+      costCenterId: allSameCc ? firstSpj?.costCenterId : undefined,
+      profitCenterId: allSamePc ? firstSpj?.profitCenterId : undefined,
     });
 
     const totalCrewCount = crewBreakdownMap.size;

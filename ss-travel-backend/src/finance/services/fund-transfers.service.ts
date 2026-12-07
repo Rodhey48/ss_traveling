@@ -98,6 +98,7 @@ export class FundTransfersService {
       .leftJoinAndSelect('ft.targetCashAccount', 'tca')
       .leftJoinAndSelect('ft.requestedBy', 'req')
       .leftJoinAndSelect('ft.approvedBy', 'app')
+      .leftJoinAndSelect('ft.journalEntry', 'je')
       .orderBy('ft.createdAt', 'DESC');
 
     if (filter.status) {

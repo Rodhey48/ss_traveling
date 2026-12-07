@@ -82,9 +82,11 @@ describe('ArService', () => {
           create: jest.fn((entity, data) => ({ id: 'new-id', ...data })),
           save: jest.fn((entity, data) => Promise.resolve(data)),
           findOne: jest.fn(),
+          find: jest.fn().mockResolvedValue([]),
         };
         return cb(mockManager);
       }),
+      query: jest.fn().mockResolvedValue([]),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -230,6 +232,86 @@ describe('ArService', () => {
     });
   });
 
+  describe('createCharterCashback', () => {
+    it('should post debit 54103 and credit bank journal for charter cashback', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-wisata-1',
+        spjNo: 'SPJ/WIS/2612/0003',
+        serviceType: 'WISATA',
+        vehicleId: 'veh-1',
+        costCenterId: 'cc-1',
+        businessUnitId: 'bu-1',
+      });
+      accountRepo.findOne.mockResolvedValue({ id: 'acc-54103', code: '54103' });
+      bankAccountRepo.findOne.mockResolvedValue({
+        id: 'bank-wisata-1',
+        accountId: 'acc-bank-11122',
+        accountName: 'Bank BCA Wisata',
+      });
+
+      const res = await service.createCharterCashback({
+        tripId: 'spj-wisata-1',
+        recipientName: 'PT Mitra Sejahtera Abadi',
+        recipientBankName: 'BCA',
+        recipientAccountNumber: '8830192831',
+        amount: 500000,
+        paymentDate: '2026-12-05',
+        bankAccountId: 'bank-wisata-1',
+        referenceNo: 'TRF-CASHBACK-01',
+      });
+
+      expect(res).toBeDefined();
+      expect(res.amount).toBe(500000);
+      expect(accountingPostingService.postJournal).toHaveBeenCalled();
+    });
+  });
+
+  describe('settleCharterContract (1-Click Direct Settlement)', () => {
+    it('should create invoice, post revenue recognition, and settle remaining balance atomically', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-wisata-1',
+        spjNo: 'SPJ/WIS/2612/0010',
+        serviceType: 'WISATA',
+        companyId: 'comp-1',
+        vehicleId: 'veh-1',
+        costCenterId: 'cc-1',
+        businessUnitId: 'bu-1',
+        tripSchedule: { customerId: 'cust-1' },
+      });
+
+      accountRepo.findOne.mockImplementation(async ({ where }: any) => {
+        if (where.code === '12101') return { id: 'acc-12101', code: '12101' };
+        if (where.code === '24101') return { id: 'acc-24101', code: '24101' };
+        if (where.code === '42101') return { id: 'acc-42101', code: '42101' };
+        return null;
+      });
+
+      bankAccountRepo.findOne.mockResolvedValue({
+        id: 'bank-wisata-1',
+        accountId: 'acc-bank-11122',
+        accountName: 'Bank BCA Wisata',
+        bankName: 'BCA',
+        accountNumberMasked: '•••• 1122',
+      });
+
+      const res = await service.settleCharterContract({
+        tripId: 'spj-wisata-1',
+        customerName: 'PT Mitra Sejahtera Abadi',
+        paymentDate: '2026-12-07',
+        paymentMethod: FinancePaymentMethod.BANK_TRANSFER,
+        bankAccountId: 'bank-wisata-1',
+        amount: 12250000,
+        reference: 'TRF-SETTLE-01',
+      });
+
+      expect(res).toBeDefined();
+      expect(res.invoice).toBeDefined();
+      expect(res.invoice.status).toBe(ArInvoiceStatus.PAID);
+      expect(res.receipt).toBeDefined();
+      expect(accountingPostingService.postJournal).toHaveBeenCalled();
+    });
+  });
+
   describe('getCharterContractStatus', () => {
     it('should calculate DP received, total invoiced, and remaining balance', async () => {
       receiptRepo.find = jest.fn().mockResolvedValue([
@@ -245,7 +327,9 @@ describe('ArService', () => {
       expect(status.totalPaid).toBe(12250000);
       expect(status.remainingBalance).toBe(0);
       expect(status.isFullyPaid).toBe(true);
+      expect(status.cashback).toBeDefined();
     });
   });
 });
+
 

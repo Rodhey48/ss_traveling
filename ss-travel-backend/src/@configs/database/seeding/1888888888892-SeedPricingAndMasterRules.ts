@@ -258,10 +258,10 @@ export class SeedPricingAndMasterRules1888888888892 implements MigrationInterfac
 
     // Tourism rates (PER_DAY)
     const tourismCrewRates = [
-      { role: 'DRIVER', meal: 0.0, incentive: 150000.0, bonus: 0.0 },
-      { role: 'CO_DRIVER', meal: 0.0, incentive: 150000.0, bonus: 0.0 },
-      { role: 'CONDUCTOR', meal: 0.0, incentive: 100000.0, bonus: 0.0 },
-      { role: 'STEWARDESS', meal: 0.0, incentive: 100000.0, bonus: 0.0 },
+      { role: 'DRIVER', meal: 100000.0, incentive: 150000.0, bonus: 0.0 },
+      { role: 'CO_DRIVER', meal: 100000.0, incentive: 150000.0, bonus: 0.0 },
+      { role: 'CONDUCTOR', meal: 75000.0, incentive: 100000.0, bonus: 0.0 },
+      { role: 'STEWARDESS', meal: 75000.0, incentive: 100000.0, bonus: 0.0 },
     ];
 
     for (const r of tourismCrewRates) {

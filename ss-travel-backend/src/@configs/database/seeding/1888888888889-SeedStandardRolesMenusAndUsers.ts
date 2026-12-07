@@ -148,7 +148,7 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
       },
       {
         email: 'driver.budi@sstravel.com',
-        name: 'Pak Budi (Driver 1 SS-01)',
+        name: 'Pak Budi (Driver Bus)',
         nip: 'DRV-001',
         phone: '081200000009',
         type: 'employee',
@@ -156,7 +156,7 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
       },
       {
         email: 'driver.joko@sstravel.com',
-        name: 'Pak Joko (Driver 2 SS-01)',
+        name: 'Pak Joko (Driver Bus)',
         nip: 'DRV-002',
         phone: '081200000010',
         type: 'employee',
@@ -196,7 +196,7 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
       },
       {
         email: 'conductor.anto@sstravel.com',
-        name: 'Mas Anto (Kondektur SS-01)',
+        name: 'Mas Anto (Kondektur Bus)',
         nip: 'CND-001',
         phone: '081200000012',
         type: 'employee',

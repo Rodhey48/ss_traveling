@@ -15,6 +15,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArInvoiceStatus,
   ArSourceType,
+  FinancePaymentMethod,
 } from '../../@models/finance/finance.enums';
 
 export class CreateArInvoiceLineDto {
@@ -204,3 +205,102 @@ export class ArInvoiceQueryDto {
   @Type(() => Number)
   limit?: number;
 }
+
+export class CreateCharterCashbackDto {
+  @ApiProperty({ example: 'uuid-spj-wisata' })
+  @IsString()
+  @IsNotEmpty()
+  tripId!: string;
+
+  @ApiProperty({ example: 'PT Mitra Sejahtera Abadi / Bpk. Aris Setiawan' })
+  @IsString()
+  @IsNotEmpty()
+  recipientName!: string;
+
+  @ApiProperty({ example: 'BCA' })
+  @IsString()
+  @IsNotEmpty()
+  recipientBankName!: string;
+
+  @ApiProperty({ example: '1234567890' })
+  @IsString()
+  @IsNotEmpty()
+  recipientAccountNumber!: string;
+
+  @ApiProperty({ example: 500000 })
+  @IsNumber()
+  @Min(1)
+  @Type(() => Number)
+  amount!: number;
+
+  @ApiProperty({ example: '2026-12-05' })
+  @IsDateString()
+  paymentDate!: string;
+
+  @ApiProperty({ example: 'uuid-bank-account-wisata' })
+  @IsString()
+  @IsNotEmpty()
+  bankAccountId!: string;
+
+  @ApiPropertyOptional({ example: 'TRF-CASHBACK-MITRA01' })
+  @IsString()
+  @IsOptional()
+  referenceNo?: string;
+
+  @ApiPropertyOptional({ example: 'Cashback kemitraan sewa bus pariwisata 5 hari' })
+  @IsString()
+  @IsOptional()
+  notes?: string;
+}
+
+export class SettleCharterContractDto {
+  @ApiProperty({ example: 'uuid-spj-wisata' })
+  @IsString()
+  @IsNotEmpty()
+  tripId!: string;
+
+  @ApiPropertyOptional({ example: 'uuid-customer' })
+  @IsString()
+  @IsOptional()
+  customerId?: string;
+
+  @ApiProperty({ example: 'PT Mitra Sejahtera Abadi' })
+  @IsString()
+  @IsNotEmpty()
+  customerName!: string;
+
+  @ApiProperty({ example: '2026-12-07' })
+  @IsDateString()
+  paymentDate!: string;
+
+  @ApiProperty({ enum: FinancePaymentMethod, example: FinancePaymentMethod.BANK_TRANSFER })
+  @IsEnum(FinancePaymentMethod)
+  paymentMethod!: FinancePaymentMethod;
+
+  @ApiPropertyOptional({ example: 'uuid-bank-wisata' })
+  @IsString()
+  @IsOptional()
+  bankAccountId?: string;
+
+  @ApiPropertyOptional({ example: 'uuid-cash-wisata' })
+  @IsString()
+  @IsOptional()
+  cashAccountId?: string;
+
+  @ApiProperty({ example: 12250000 })
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  amount!: number;
+
+  @ApiPropertyOptional({ example: 'TRF-PELUNASAN-01' })
+  @IsString()
+  @IsOptional()
+  reference?: string;
+
+  @ApiPropertyOptional({ example: 'Pelunasan sisa kontrak 70% sewa bus pariwisata' })
+  @IsString()
+  @IsOptional()
+  notes?: string;
+}
+

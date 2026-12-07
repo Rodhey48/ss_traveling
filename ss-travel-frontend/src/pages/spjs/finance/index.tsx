@@ -40,6 +40,7 @@ import { TripProfitabilityDetailModal } from '@/pages/reports/trip-profitability
 
 // Sub-components: Dialog Modals
 import AdditionalUjModal from './components/dialogs/additional-uj-modal';
+import ApproveAdditionalUjModal from './components/dialogs/approve-additional-uj-modal';
 import AgentTicketModal from './components/dialogs/agent-ticket-modal';
 import DisburseUjModal from './components/dialogs/disburse-uj-modal';
 import EarlyPayoutModal from './components/dialogs/early-payout-modal';
@@ -59,6 +60,7 @@ import SectionCrewCompensations from './components/sections/section-crew-compens
 import SectionExpenses from './components/sections/section-expenses';
 import SectionMealServices from './components/sections/section-meal-services';
 import SectionRevenues from './components/sections/section-revenues';
+import SectionCharterBilling from './components/sections/section-charter-billing';
 import SectionUj from './components/sections/section-uj';
 
 export default function SpjFinancePage() {
@@ -106,6 +108,8 @@ export default function SpjFinancePage() {
   const [disburseOpen, setDisburseOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [additionalReqOpen, setAdditionalReqOpen] = useState(false);
+  const [requestToApprove, setRequestToApprove] = useState<any>(null);
+  const [isApprovingAddReq, setIsApprovingAddReq] = useState(false);
   const [rolloverOpen, setRolloverOpen] = useState(false);
   const [expenseFormOpen, setExpenseFormOpen] = useState(false);
   const [revenueFormOpen, setRevenueFormOpen] = useState(false);
@@ -290,6 +294,17 @@ export default function SpjFinancePage() {
     }
   };
 
+  const handleStartSpj = async () => {
+    if (!id || !spj) return;
+    try {
+      await SpjService.startSpj(id);
+      toast.success(`Armada bus '${spj.vehicle?.code}' resmi diberangkatkan (IN_PROGRESS)!`);
+      handleRefresh();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Gagal memberangkatkan bus.');
+    }
+  };
+
   const handleCompleteSpj = async () => {
     if (!id || !spj) return;
     try {
@@ -315,6 +330,29 @@ export default function SpjFinancePage() {
       if (id) loadFinanceData(id);
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Gagal memproses pengajuan tambahan.');
+    }
+  };
+
+  const handleConfirmApproveAddReq = async (payload: {
+    paymentMethod: any;
+    bankAccountId?: string;
+    cashAccountId?: string;
+    receiptRef?: string;
+  }) => {
+    if (!requestToApprove) return;
+    setIsApprovingAddReq(true);
+    try {
+      await SpjFinanceService.processAdditionalRequest(requestToApprove.id, {
+        status: 'APPROVED',
+        ...payload,
+      });
+      toast.success('Pengajuan tambahan UJ berhasil disetujui & dicairkan dari rekening terpilih!');
+      setRequestToApprove(null);
+      if (id) loadFinanceData(id);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Gagal memproses persetujuan tambahan UJ.');
+    } finally {
+      setIsApprovingAddReq(false);
     }
   };
 
@@ -473,11 +511,13 @@ export default function SpjFinancePage() {
       {/* 1. Header & Operational Status Banners */}
       <FinanceHeaderBanners
         spj={spj}
+        uj={uj}
         refreshing={refreshing}
         canDisburseUj={canManageSpj}
         onRefresh={handleRefresh}
         onBack={() => navigate('/spjs')}
         onCompleteSpj={handleCompleteSpj}
+        onStartSpj={canManageSpj ? handleStartSpj : undefined}
       />
 
       {/* 2. Executive KPI Summary Cards */}
@@ -570,6 +610,7 @@ export default function SpjFinancePage() {
               setRolloverOpen(true);
             }}
             onProcessAddReq={handleProcessAddReq}
+            onOpenApproveAddReq={(req) => setRequestToApprove(req)}
           />
 
           {/* Bagian 2: Pengeluaran Operasional (BBM, Tol, dll) */}
@@ -597,40 +638,48 @@ export default function SpjFinancePage() {
             onDeleteExpense={handleDeleteExpense}
           />
 
-          {/* Bagian 3: Deklarasi Kas & Tiket Mitra Agen */}
-          <SectionRevenues
-            revenues={revenues}
-            isWisata={isWisata}
-            isDraft={isDraft}
-            isTripCompleted={isTripCompleted}
-            financialStatus={spj?.financialStatus}
-            isCancelled={isCancelled}
-            canDisburseUj={canManageSpj}
-            totalTicketsSold={totalTicketsSold}
-            totalRevenuesGross={totalRevenuesGross}
-            totalAgentCommissions={totalAgentCommissions}
-            cargoDeclarationsCount={cargoDeclarations.length}
-            totalCargoAmount={totalCargoAmount}
-            onOpenAgentTicket={() => {
-              if (spj?.financialStatus === 'SETTLED') {
-                toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penjualan tiket agen dikunci.');
-                return;
-              }
-              if (!isTripInProgress && !isTripCompleted) {
-                toast.info('Tiket agen dicatat saat bus jalan (IN_PROGRESS) atau tiba di tujuan.');
-                return;
-              }
-              setAgentTicketModalOpen(true);
-            }}
-            onOpenRevenueForm={() => {
-              if (spj?.financialStatus === 'SETTLED') {
-                toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penambahan penerimaan dikunci.');
-                return;
-              }
-              setRevenueFormOpen(true);
-            }}
-            onDeleteRevenue={requestDeleteRevenue}
-          />
+          {/* Bagian 3: Kontrak Sewa Wisata (Wisata) ATAU Deklarasi Tiket Mitra Agen (AKAP) */}
+          {isWisata ? (
+            <SectionCharterBilling
+              spj={spj}
+              canDisburseUj={canManageSpj}
+              onRefreshSpj={handleRefresh}
+            />
+          ) : (
+            <SectionRevenues
+              revenues={revenues}
+              isWisata={isWisata}
+              isDraft={isDraft}
+              isTripCompleted={isTripCompleted}
+              financialStatus={spj?.financialStatus}
+              isCancelled={isCancelled}
+              canDisburseUj={canManageSpj}
+              totalTicketsSold={totalTicketsSold}
+              totalRevenuesGross={totalRevenuesGross}
+              totalAgentCommissions={totalAgentCommissions}
+              cargoDeclarationsCount={cargoDeclarations.length}
+              totalCargoAmount={totalCargoAmount}
+              onOpenAgentTicket={() => {
+                if (spj?.financialStatus === 'SETTLED') {
+                  toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penjualan tiket agen dikunci.');
+                  return;
+                }
+                if (!isTripInProgress && !isTripCompleted) {
+                  toast.info('Tiket agen dicatat saat bus jalan (IN_PROGRESS) atau tiba di tujuan.');
+                  return;
+                }
+                setAgentTicketModalOpen(true);
+              }}
+              onOpenRevenueForm={() => {
+                if (spj?.financialStatus === 'SETTLED') {
+                  toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penambahan penerimaan dikunci.');
+                  return;
+                }
+                setRevenueFormOpen(true);
+              }}
+              onDeleteRevenue={requestDeleteRevenue}
+            />
+          )}
 
           {/* Bagian 4: Tagihan Servis Makan Restoran Mitra */}
           <SectionMealServices
@@ -786,6 +835,18 @@ export default function SpjFinancePage() {
         onSuccess={() => {
           if (id) loadFinanceData(id);
         }}
+      />
+
+      <ApproveAdditionalUjModal
+        open={Boolean(requestToApprove)}
+        onOpenChange={(open) => {
+          if (!open) setRequestToApprove(null);
+        }}
+        request={requestToApprove}
+        bankAccounts={bankAccounts}
+        cashAccounts={cashAccounts}
+        isSubmitting={isApprovingAddReq}
+        onConfirm={handleConfirmApproveAddReq}
       />
 
       <RolloverUjModal

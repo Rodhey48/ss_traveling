@@ -5,6 +5,8 @@ import type {
   CharterContractStatus,
   CreateArInvoiceFormData,
   CreateCharterPelunasanFormData,
+  CreateCharterCashbackFormData,
+  SettleCharterContractFormData,
   CreateArReceiptFormData,
   CreateDownPaymentFormData,
   ArInvoiceFilterParams,
@@ -28,6 +30,35 @@ export const ArService = {
     data: CreateCharterPelunasanFormData,
   ): Promise<ArInvoice> => {
     const response = await api.post('api/v1/ar/charter-pelunasan', data);
+    return response.data.data;
+  },
+
+  /**
+   * Pelunasan 1-Klik Kontrak Sewa Wisata (Direct In-Place Settlement)
+   */
+  settleCharterContract: async (
+    data: SettleCharterContractFormData,
+  ): Promise<{
+    invoice: ArInvoice;
+    receipt: ArReceipt | null;
+    message: string;
+  }> => {
+    const response = await api.post('api/v1/ar/charter-direct-settle', data);
+    return response.data.data;
+  },
+
+  /**
+   * Pembayaran Komisi / Cashback Rekanan Sewa Wisata B2B (Transfer Bank)
+   */
+  createCharterCashback: async (
+    data: CreateCharterCashbackFormData,
+  ): Promise<{
+    journalId: string;
+    journalNo: string;
+    amount: number;
+    recipientName: string;
+  }> => {
+    const response = await api.post('api/v1/ar/charter-cashback', data);
     return response.data.data;
   },
 

@@ -1,36 +1,42 @@
 import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import type { Spj } from '@/types';
+import type { Spj, SpjUj } from '@/types';
 import {
   ArrowLeft,
   CheckCircle2,
   Info,
+  Play,
   RefreshCw,
   Wallet,
 } from 'lucide-react';
 
 interface FinanceHeaderBannersProps {
   spj: Spj;
+  uj?: SpjUj | null;
   refreshing: boolean;
   canDisburseUj: boolean;
   onRefresh: () => void;
   onBack: () => void;
   onCompleteSpj?: () => void;
+  onStartSpj?: () => void;
 }
 
 export default function FinanceHeaderBanners({
   spj,
+  uj,
   refreshing,
   canDisburseUj,
   onRefresh,
   onBack,
   onCompleteSpj,
+  onStartSpj,
 }: FinanceHeaderBannersProps) {
   const navigate = useNavigate();
   const isIssued = spj.operationalStatus === 'ISSUED';
   const isTripInProgress = spj.operationalStatus === 'IN_PROGRESS';
   const isTripCompleted = spj.operationalStatus === 'COMPLETED';
+  const isUjDisbursed = Number(uj?.totalDisbursed || 0) > 0;
 
   const driver1 =
     spj.crewAssignments?.find((c) => c.role === 'DRIVER')?.crew?.name ||
@@ -150,15 +156,39 @@ export default function FinanceHeaderBanners({
       {isIssued && (
         <div className="p-3.5 rounded-xl border border-amber-200/80 bg-amber-50/60 dark:border-amber-900/40 dark:bg-amber-950/20 text-xs text-amber-950 dark:text-amber-200 flex items-start gap-3 shadow-2xs">
           <Info className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-xs">Status Operasional SPJ: ISSUED (Armada Menunggu Berangkat di Pool)</span>
-              <Badge variant="outline" className="text-[10px] h-4 bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 border-amber-300">
-                Garasi / Pool Asal
-              </Badge>
+          <div className="space-y-1.5 flex-1">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-xs">Status Operasional SPJ: ISSUED (Armada Menunggu Berangkat di Pool)</span>
+                <Badge variant="outline" className="text-[10px] h-4 bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 border-amber-300">
+                  Garasi / Pool Asal
+                </Badge>
+              </div>
+              {onStartSpj && (
+                <Button
+                  size="sm"
+                  onClick={onStartSpj}
+                  className="h-7 text-xs font-semibold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  Berangkatkan Bus (IN_PROGRESS) 🚀
+                </Button>
+              )}
             </div>
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Dokumen SPJ telah resmi terbit. Silakan <strong>cairkan modal Uang Jalan (UJ)</strong> supir di kasir pool sebelum bus keluar garasi. Tombol pencatatan pengeluaran di jalan (BBM &amp; tol), kupon servis makan, dan klaim kru akan <strong>aktif otomatis saat bus diberangkatkan (IN_PROGRESS)</strong> melalui tombol <em>"Berangkatkan Bus"</em> pada menu Jadwal &amp; Operasional.
+              {isUjDisbursed ? (
+                <>
+                  Dokumen SPJ telah resmi terbit dan modal UJ telah dicairkan kasir pool (
+                  <strong className="text-foreground">
+                    Rp {Number(uj?.totalDisbursed).toLocaleString('id-ID')}
+                  </strong>
+                  ). Klik tombol <strong>"Berangkatkan Bus (IN_PROGRESS)"</strong> saat armada resmi keluar garasi untuk mengaktifkan pencatatan nota operasional di jalan (BBM, Tol, dll).
+                </>
+              ) : (
+                <>
+                  Dokumen SPJ telah resmi terbit (Armada Standby di Garasi). Silakan kasir pool mencairkan amplop modal Uang Jalan (UJ) pada <strong>Bagian 1: Modal Uang Jalan</strong> di bawah ini sebelum memberangkatkan bus.
+                </>
+              )}
             </p>
           </div>
         </div>

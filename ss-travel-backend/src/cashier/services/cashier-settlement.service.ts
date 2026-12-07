@@ -164,6 +164,7 @@ export class CashierSettlementService {
       .leftJoinAndSelect('spj.vehicle', 'vehicle')
       .leftJoinAndSelect('s.cashier', 'cashier')
       .leftJoinAndSelect('s.reviewedBy', 'reviewedBy')
+      .leftJoinAndSelect('s.journalEntry', 'journalEntry')
       .leftJoinAndSelect('s.remittances', 'remittances')
       .leftJoinAndSelect('s.discrepancies', 'discrepancies');
 
@@ -784,6 +785,7 @@ export class CashierSettlementService {
           '52101', // Beban Tol
           '52102', // Beban Parkir, TPR, & Penyeberangan
           '52103', // Beban Cuci & Perlengkapan Armada
+          '52106', // Beban Akomodasi & Penginapan Kru Bus
           '53101', // Beban Uang Makan Kru
           '53102', // Beban Premi Kru
           '53103', // Beban Bonus Full Seat
@@ -814,6 +816,7 @@ export class CashierSettlementService {
     const bbmAcc = accountMap.get('51101');
     const tolAcc = accountMap.get('52101');
     const parkirAcc = accountMap.get('52102') || accountMap.get('52103');
+    const lodgingAcc = accountMap.get('52106') || parkirAcc;
     const cuciAcc = accountMap.get('52103') || parkirAcc;
     const tiketAcc = accountMap.get('41101');
     const kargoAcc = accountMap.get('43101');
@@ -859,11 +862,12 @@ export class CashierSettlementService {
       let acc = bbmAcc;
       if (exp.type === SpjExpenseType.TOLL) {
         acc = tolAcc || bbmAcc;
+      } else if (exp.type === SpjExpenseType.CREW_LODGING) {
+        acc = lodgingAcc || parkirAcc || bbmAcc;
       } else if (
         exp.type === SpjExpenseType.PARKING ||
         exp.type === SpjExpenseType.PARKING_TOURISM ||
-        exp.type === SpjExpenseType.RETRIBUTION ||
-        exp.type === SpjExpenseType.CREW_LODGING
+        exp.type === SpjExpenseType.RETRIBUTION
       ) {
         acc = parkirAcc || bbmAcc;
       } else if (exp.type === SpjExpenseType.OTHER) {
@@ -913,6 +917,63 @@ export class CashierSettlementService {
           });
         }
       }
+    }
+
+    // Akrual Kompensasi Kru yang belum dibayar tunai di kasir meja garasi (akan ditransfer via Bank Payroll)
+    const unpaidCrewPayments = manager && typeof manager.find === 'function'
+      ? await manager.find(CrewMealPaymentEntity, {
+          where: {
+            spjId: spj.id,
+            status: CrewMealPaymentStatus.PENDING,
+          },
+          relations: ['crew'],
+        })
+      : [];
+
+    const utangKruAcc = accountMap.get('23101');
+    let totalUnpaidCrew = 0;
+
+    for (const pay of unpaidCrewPayments) {
+      const pAmt = Number(pay.amount);
+      if (pAmt > 0) {
+        let acc = accountMap.get('53101'); // Default Uang Makan & Perpal Kru
+        if (pay.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE) {
+          acc = accountMap.get('53102') || acc;
+        } else if (pay.paymentCategory === CrewMealPaymentCategory.FULL_SEAT_BONUS) {
+          acc = accountMap.get('53103') || acc;
+        } else if (pay.paymentCategory === CrewMealPaymentCategory.CARGO_COMMISSION) {
+          acc = accountMap.get('53104') || acc;
+        }
+
+        if (acc) {
+          lines.push({
+            accountId: acc.id,
+            debit: pAmt,
+            credit: 0,
+            description: `Akrual ${acc.name} - ${pay.crew?.name || 'Kru'} (${pay.paymentCategory}) SPJ ${spj.spjNo}`,
+            tripId: spj.id,
+            vehicleId: spj.vehicleId,
+            businessUnitId,
+            profitCenterId,
+            costCenterId,
+          });
+          totalUnpaidCrew = Number(MoneyHelper.add(totalUnpaidCrew, pAmt));
+        }
+      }
+    }
+
+    if (utangKruAcc && totalUnpaidCrew > 0) {
+      lines.push({
+        accountId: utangKruAcc.id,
+        debit: 0,
+        credit: totalUnpaidCrew,
+        description: `Akrual Utang Kompensasi & Hak Kru Operasional SPJ ${spj.spjNo}`,
+        tripId: spj.id,
+        vehicleId: spj.vehicleId,
+        businessUnitId,
+        profitCenterId,
+        costCenterId,
+      });
     }
 
     // --- SISI KREDIT ---
