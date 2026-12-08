@@ -11,6 +11,8 @@ import { BankAccountEntity } from './bank-account.entity';
 import { AccountEntity } from './account.entity';
 import { VehicleEntity } from '../fleet/vehicle.entity';
 import { CostCenterEntity } from '../organization/cost-center.entity';
+import { BusinessUnitEntity } from '../organization/business-unit.entity';
+import { SpjEntity } from '../trips/spj.entity';
 import { JournalEntryEntity } from './journal-entry.entity';
 import { UsersEntity } from '../user/user.entity';
 import {
@@ -86,12 +88,26 @@ export class CashTransactionEntity extends BaseEntity {
   @JoinColumn({ name: 'vehicle_id' })
   vehicle?: VehicleEntity;
 
+  @Column({ type: 'uuid', name: 'trip_id', nullable: true })
+  tripId?: string;
+
+  @ManyToOne(() => SpjEntity, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'trip_id' })
+  trip?: SpjEntity;
+
   @Column({ type: 'uuid', name: 'cost_center_id', nullable: true })
   costCenterId?: string;
 
   @ManyToOne(() => CostCenterEntity, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'cost_center_id' })
   costCenter?: CostCenterEntity;
+
+  @Column({ type: 'uuid', name: 'business_unit_id', nullable: true })
+  businessUnitId?: string;
+
+  @ManyToOne(() => BusinessUnitEntity, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'business_unit_id' })
+  businessUnit?: BusinessUnitEntity;
 
   @Column({
     type: 'enum',

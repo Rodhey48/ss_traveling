@@ -21,6 +21,7 @@ import { formatRupiah } from '../../utils';
 interface SectionUjProps {
   uj: SpjUj | null;
   canDisburseUj: boolean;
+  canManageSpj?: boolean;
   isDraft: boolean;
   isTripInProgress: boolean;
   isTripCompleted: boolean;
@@ -36,6 +37,7 @@ interface SectionUjProps {
 export default function SectionUj({
   uj,
   canDisburseUj,
+  canManageSpj,
   isDraft,
   isTripInProgress,
   isTripCompleted,
@@ -160,15 +162,15 @@ export default function SectionUj({
           >
             <Send className="w-3.5 h-3.5 text-muted-foreground" /> Minta Tambahan UJ
           </Button>
-          {canDisburseUj && (
+          {(canDisburseUj || canManageSpj) && (
             <Button
               size="sm"
               variant="outline"
-              disabled={!isTripInProgress || Number(uj?.balance || 0) <= 0}
+              disabled={isDraft || isCancelled || Number(uj?.balance || 0) <= 0}
               onClick={onOpenRollover}
               title={
-                !isTripInProgress
-                  ? 'Estafet rollover saldo UJ hanya aktif saat terjadi penggantian armada di jalan (IN_PROGRESS)'
+                isDraft || isCancelled
+                  ? 'Estafet rollover saldo UJ tidak aktif untuk SPJ draft/dibatalkan'
                   : Number(uj?.balance || 0) <= 0
                     ? 'Tidak ada saldo UJ yang dapat diestafetkan'
                     : 'Estafet UJ saat penggantian armada bus di tol (Skenario 3)'

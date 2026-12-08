@@ -1,5 +1,32 @@
 # Project Milestones: SS Traveling
 
+## Phase 5: Anomali Operasional, Emergency Breakdown Armada, Rollover Uang Jalan & Konsolidasi Journey Group (Completed — 2026-12-09)
+
+### 2026-12-09: Penyelesaian Penuh & Kelulusan Resmi UAT-FEAT-03 (Emergency Breakdown di KM 214 Tol Cipali, Rollover UJ Rp2jt, & Penutupan Definitif 2 SPJ)
+- **Status Dokumen & Finansial**:
+  - Dokumen SPJ Induk `SPJ/AKP/2612/0013` (Armada Rusak `SS-08`, B 7890 SS) dan SPJ Pengganti `SPJ/AKP/2612/0014` (Armada Pengganti `SS-10`, B 7012 SS) resmi tuntas sempurna dengan status akhir **`COMPLETED` / `SETTLED`**.
+  - **Siklus Anomali & Rollover Uang Jalan (Zero-Sum Balance Rule)**:
+    * Modal UJ Awal SS-08: Rp 3.500.000 dicairkan dari Kas Operasional Pool (`11101`) via `JV/2612/0187`.
+    * Biaya Perjalanan Pra-Mogok: Solar Rp 1.100.000 + Tol Rp 400.000 = Rp 1.500.000.
+    * Sisa Fisik UJ Rp 2.000.000 dialihkan (*rollover*) langsung di KM 214 Tol Cipali kepada armada pengganti SS-10 via modal Rollover UJ (`JV/2612/0188`: `(D) 13101 SS-10` vs `(K) 13101 SS-08`), menihilkan saldo UJ induk menjadi Rp 0,00.
+    * Biaya Tambahan SS-10: Solar Rp 600.000 + Tol Rp 550.000 = Rp 1.150.000.
+    * Sisa Fisik UJ Akhir SS-10: Rp 850.000 disetor utuh ke laci kasir pool bersama setoran tunai tiket Rp 1.350.000 (Total BKM Masuk Laci Rp 2.200.000).
+  - **Penanganan Emergency Derek & Beban Aset Bus Rusak**:
+    * Biaya Derek Tol Resmi Rp 960.000 & Perbaikan Bengkel Darurat Rp 2.000.000 dibukukan ke modul AP Invoices (`INV/AP/2612/0008` & `INV/AP/2612/0009`), teratribusi langsung ke Cost Center `CC-OPS-AKAP` dan aset bus `SS-08` (`52103 Beban Perbaikan & Pemeliharaan Armada`).
+    * Pelunasan vendor AP Derek PT Jasa Tol Sejahtera Rp 2.960.000 lunas ditransfer via Bank BCA Ops AKAP (`PAY/AP/2612/0008` & `PAY/AP/2612/0009`, `JV/2612/0196-0197`).
+  - **Pelunasan Piutang OTA & Arus Kas Masuk (Revenue Deduplication Rule)**:
+    * Piutang tiket online RedBus Rp 3.000.000 lunas diterima via Bank BCA Ops AKAP (`RCT/AR/2612/0011` & `JV/2612/0195`), dengan proteksi anti-double counting pada laporan arus kas profitabilitas.
+  - **Penyelesaian Payroll Kru & Uang Koordinasi Jalur**:
+    * Hak Kru SS-10 dibayar tunai di pool sebesar Rp 420.000 via BKK Kasir.
+    * Hak Kru SS-08 dan sisa kru SS-10 dibayar via transfer bank BCA Ops AKAP sebesar Rp 870.000 dalam 3 batch transfer (`JV/2612/0198-0200`).
+    * Uang Koordinasi Paguyuban Rp 240.000 lunas ditransfer kepada H. Ahmad Sodik (`BATCH-KOR-202612-0003`, `TRF-BCA-KOR-261208`, `JV/2612/0201`), menihilkan utang koordinasi `22102` menjadi Rp 0.
+- **Konsolidasi Profitabilitas Journey Group (`JG-AKP-202612-0003`)**:
+  - **Omzet Bruto Konsolidasi**: **Rp 6.350.000** (Tiket Rp 6.000.000 + Kargo Rp 350.000).
+  - **Total Beban Operasional Langsung**: **Rp 8.220.000** (BBM Rp 1.700.000 + Tol/Parkir Rp 950.000 + Perbaikan/Derek Darurat Rp 4.000.000 + Komisi Agen/Korlap Rp 700.000 + Hak Kru Rp 870.000).
+  - **Margin Kontribusi Bersih Konsolidasi**: **-Rp 1.870.000** (Defisit terakui transparan akibat insiden mogok armada induk).
+  - **Treasury Solven**: Saldo Bank BCA Ops AKAP (`11121`) Rp 201.500 (positif).
+  - **Kualitas Teknis**: Backend dan Frontend build sukses 100%, status UAT-FEAT-03 resmi **`🟢 PASSED (100% Lulus)`**.
+
 ## Phase 4: Modernisasi Dinamis Modul Kontrak Sewa Wisata & 1-Click Settlement (Completed — 2026-12-07)
 
 ### 2026-12-07: Penyelesaian Live UAT Siklus Penuh SPJ Wisata SS-04 (SPJ/WIS/2612/0016) — Kontrak Dinamis, 1-Click Settlement & Penutupan Buku Definitif (SETTLED)

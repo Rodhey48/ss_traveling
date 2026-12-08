@@ -9,6 +9,9 @@ import { CashTransactionEntity } from '../../@models/finance/cash-transaction.en
 import { CashAccountEntity } from '../../@models/finance/cash-account.entity';
 import { BankAccountEntity } from '../../@models/finance/bank-account.entity';
 import { AccountEntity } from '../../@models/finance/account.entity';
+import { CostCenterEntity } from '../../@models/organization/cost-center.entity';
+import { BusinessUnitEntity } from '../../@models/organization/business-unit.entity';
+import { SpjEntity } from '../../@models/trips/spj.entity';
 import {
   JournalEntryEntity,
   JournalSourceType,
@@ -192,6 +195,8 @@ export class PettyCashService {
       .leftJoinAndSelect('t.sourceCashAccount', 'sca')
       .leftJoinAndSelect('t.vehicle', 'v')
       .leftJoinAndSelect('t.costCenter', 'cc')
+      .leftJoinAndSelect('t.businessUnit', 'bu')
+      .leftJoinAndSelect('t.trip', 'trip')
       .leftJoinAndSelect('t.createdByUser', 'creator')
       .leftJoinAndSelect('t.verifiedByUser', 'verifier')
       .leftJoinAndSelect('t.journalEntry', 'journal')
@@ -244,11 +249,17 @@ export class PettyCashService {
         'sourceCashAccount',
         'vehicle',
         'costCenter',
+        'businessUnit',
+        'trip',
         'createdByUser',
         'verifiedByUser',
         'journalEntry',
         'journalEntry.lines',
         'journalEntry.lines.account',
+        'journalEntry.lines.businessUnit',
+        'journalEntry.lines.costCenter',
+        'journalEntry.lines.vehicle',
+        'journalEntry.lines.trip',
       ],
     });
 
@@ -316,6 +327,28 @@ export class PettyCashService {
 
     const isAutoVerified = Boolean(dto.autoVerify);
 
+    let resolvedBuId = dto.businessUnitId;
+    let resolvedCcId = dto.costCenterId || cashAccount.costCenterId;
+
+    if (!resolvedBuId && dto.tripId) {
+      const trip = await this.dataSource.getRepository(SpjEntity).findOne({ where: { id: dto.tripId } });
+      if (trip) {
+        resolvedBuId = trip.businessUnitId;
+        if (!resolvedCcId) resolvedCcId = trip.costCenterId;
+      }
+    }
+
+    if (!resolvedBuId && resolvedCcId) {
+      const cc = await this.dataSource.getRepository(CostCenterEntity).findOne({ where: { id: resolvedCcId } });
+      if (cc?.code?.includes('AKAP')) {
+        const bu = await this.dataSource.getRepository(BusinessUnitEntity).findOne({ where: { code: 'AKAP' } });
+        if (bu) resolvedBuId = bu.id;
+      } else if (cc?.code?.includes('WISATA')) {
+        const bu = await this.dataSource.getRepository(BusinessUnitEntity).findOne({ where: { code: 'WISATA' } });
+        if (bu) resolvedBuId = bu.id;
+      }
+    }
+
     const transaction = this.transactionRepo.create({
       transactionNo,
       cashAccountId: dto.cashAccountId,
@@ -325,7 +358,9 @@ export class PettyCashService {
       recipient: dto.recipient,
       expenseAccountId: dto.expenseAccountId,
       vehicleId: dto.vehicleId || undefined,
-      costCenterId: dto.costCenterId || cashAccount.costCenterId || undefined,
+      tripId: dto.tripId || undefined,
+      costCenterId: resolvedCcId || undefined,
+      businessUnitId: resolvedBuId || undefined,
       category: dto.category,
       description: dto.description,
       receiptNo: dto.receiptNo,
@@ -573,6 +608,25 @@ export class PettyCashService {
   ): Promise<void> {
     const formattedAmount = MoneyHelper.toDecimal(transaction.amount).toFixed(2);
 
+    let businessUnitId = transaction.businessUnitId;
+    let costCenterId = transaction.costCenterId || cashAccount.costCenterId;
+
+    if (!businessUnitId && transaction.tripId) {
+      const trip = await this.dataSource.getRepository(SpjEntity).findOne({ where: { id: transaction.tripId } });
+      if (trip?.businessUnitId) businessUnitId = trip.businessUnitId;
+    }
+
+    if (!businessUnitId && costCenterId) {
+      const cc = await this.dataSource.getRepository(CostCenterEntity).findOne({ where: { id: costCenterId } });
+      if (cc?.code?.includes('AKAP')) {
+        const bu = await this.dataSource.getRepository(BusinessUnitEntity).findOne({ where: { code: 'AKAP' } });
+        if (bu) businessUnitId = bu.id;
+      } else if (cc?.code?.includes('WISATA')) {
+        const bu = await this.dataSource.getRepository(BusinessUnitEntity).findOne({ where: { code: 'WISATA' } });
+        if (bu) businessUnitId = bu.id;
+      }
+    }
+
     const journal = await this.postingService.postJournal(
       {
         journalDate: transaction.transactionDate,
@@ -585,7 +639,9 @@ export class PettyCashService {
             debit: formattedAmount,
             credit: '0.00',
             vehicleId: transaction.vehicleId,
-            costCenterId: transaction.costCenterId || cashAccount.costCenterId,
+            costCenterId,
+            businessUnitId,
+            tripId: transaction.tripId,
             description: `${expenseAccount.name}: ${transaction.description}`,
           },
           {
@@ -593,6 +649,8 @@ export class PettyCashService {
             debit: '0.00',
             credit: formattedAmount,
             costCenterId: cashAccount.costCenterId,
+            businessUnitId,
+            tripId: transaction.tripId,
             description: `Pengeluaran Kas Kecil ${cashAccount.name} (${transaction.transactionNo})`,
           },
         ],

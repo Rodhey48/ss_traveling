@@ -1233,7 +1233,7 @@ export default function CoordinationFeesPage() {
 
           <div className="p-5 overflow-y-auto space-y-4 flex-1">
             {/* Ringkasan Header Batch */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3.5 bg-muted/20 border border-border/60 rounded-xl text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 p-3.5 bg-muted/20 border border-border/60 rounded-xl text-xs">
               <div>
                 <span className="text-muted-foreground block text-[11px]">Tanggal Transfer:</span>
                 <span className="font-mono font-semibold text-foreground">{selectedBatchDetail?.paymentDate}</span>
@@ -1245,6 +1245,12 @@ export default function CoordinationFeesPage() {
               <div>
                 <span className="text-muted-foreground block text-[11px]">Rekening Asal Bank:</span>
                 <span className="text-foreground">{selectedBatchDetail?.bankAccount?.name || 'Bank Kantor'}</span>
+              </div>
+              <div>
+                <span className="text-muted-foreground block text-[11px]">Ref Transfer Bank:</span>
+                <span className="font-mono font-bold text-foreground truncate block" title={selectedBatchDetail?.referenceNumber || '-'}>
+                  {selectedBatchDetail?.referenceNumber || '-'}
+                </span>
               </div>
               <div>
                 <span className="text-muted-foreground block text-[11px]">Total Ditransfer:</span>

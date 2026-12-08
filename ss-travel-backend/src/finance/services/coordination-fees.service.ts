@@ -125,7 +125,31 @@ export class CoordinationFeesService {
     for (const leg of spj.legs) {
       let rule = spj.routeId ? rules.find((r) => r.routeId === spj.routeId) : null;
       if (!rule) {
-        rule = rules.find((r) => r.origin === leg.origin && r.destination === leg.destination);
+        rule = rules.find((r) => r.origin.toUpperCase() === leg.origin.toUpperCase() && r.destination.toUpperCase() === leg.destination.toUpperCase());
+      }
+      // Fallback 1: Pencocokan parsial / koridor kota (misal 'KM 214 Tol Cipali' / 'Ciputat' -> JAKARTA, 'Terminal Giwangan' -> YOGYAKARTA)
+      if (!rule) {
+        const legOrig = (leg.origin || '').toUpperCase();
+        const legDest = (leg.destination || '').toUpperCase();
+        rule = rules.find((r) => {
+          const rOrig = r.origin.toUpperCase();
+          const rDest = r.destination.toUpperCase();
+          const origMatches =
+            legOrig.includes(rOrig) ||
+            rOrig.includes(legOrig) ||
+            (rOrig === 'JAKARTA' && (legOrig.includes('CIPALI') || legOrig.includes('CIPUTAT') || legOrig.includes('TANGERANG') || legOrig.includes('BEKASI')));
+          const destMatches =
+            legDest.includes(rDest) ||
+            rDest.includes(legDest) ||
+            (rDest === 'YOGYAKARTA' && (legDest.includes('GIWANGAN') || legDest.includes('JOGJA') || legDest.includes('MAGELANG')));
+          return origMatches && destMatches;
+        });
+      }
+      // Fallback 2: Pencocokan rute induk SPJ
+      if (!rule && spj.route) {
+        const rOrig = (spj.route.origin || '').toUpperCase();
+        const rDest = (spj.route.destination || '').toUpperCase();
+        rule = rules.find((r) => rOrig.includes(r.origin.toUpperCase()) && rDest.includes(r.destination.toUpperCase()));
       }
       if (!rule) {
         rule = ruleFallback;
@@ -140,6 +164,12 @@ export class CoordinationFeesService {
           spjLegId: leg.id,
         },
       });
+
+      // Update coordinator jika sebelumnya belum terisi
+      if (feeEntity && !feeEntity.coordinatorId && rule?.coordinatorId) {
+        feeEntity.coordinatorId = rule.coordinatorId;
+        feeEntity.coordinatorUserId = rule.coordinatorUserId;
+      }
 
       // Filter deklarasi tiket riil pada leg ini (atau leg keberangkatan awal jika belum terikat)
       const legTicketDeclarations = (spj.revenueDeclarations || []).filter((r) => {
@@ -794,5 +824,31 @@ export class CoordinationFeesService {
     }
 
     return this.ruleRepo.save(rule);
+  }
+
+  /**
+   * Memperbarui informasi nomor referensi transfer bank atau catatan pada batch pembayaran koordinasi
+   */
+  async updateBatch(
+    batchId: string,
+    dto: { referenceNumber?: string; receiptUrl?: string; notes?: string },
+  ): Promise<any> {
+    const batch = await this.batchRepo.findOne({ where: { id: batchId } });
+    if (!batch) {
+      throw new NotFoundException(`Batch ID '${batchId}' tidak ditemukan.`);
+    }
+
+    if (dto.referenceNumber !== undefined) {
+      batch.referenceNumber = dto.referenceNumber;
+    }
+    if (dto.receiptUrl !== undefined) {
+      batch.receiptUrl = dto.receiptUrl;
+    }
+    if (dto.notes !== undefined) {
+      batch.notes = dto.notes;
+    }
+
+    await this.batchRepo.save(batch);
+    return this.getBatchDetail(batchId);
   }
 }

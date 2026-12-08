@@ -13,7 +13,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions } from '../../@guards/permissions/permissions.decorator';
+import {
+  RequirePermissions,
+  RequireAnyPermissions,
+} from '../../@guards/permissions/permissions.decorator';
 import { ResponseInterface } from '../../@interfaces/response/response.interface';
 import { PartnersService } from '../services/partners.service';
 import {
@@ -40,7 +43,7 @@ export class PartnersController {
   // ==========================================
 
   @Get('restaurants')
-  @RequirePermissions('Partners:read')
+  @RequireAnyPermissions('Partners:read', 'Finance:read', 'SPJ:read')
   @ApiOperation({ summary: 'Mendapatkan seluruh daftar rumah makan mitra servis makan AKAP' })
   async findAllRestaurants(): Promise<ResponseInterface> {
     const data = await this.partnersService.findAllRestaurants();
@@ -127,7 +130,7 @@ export class PartnersController {
   // ==========================================
 
   @Get('coordinators')
-  @RequirePermissions('Partners:read')
+  @RequireAnyPermissions('Partners:read', 'Finance:read')
   @ApiOperation({ summary: 'Mendapatkan seluruh daftar master koordinator lapangan eksternal' })
   async findAllCoordinators(
     @Query() filter: CoordinatorFilterDto,
@@ -141,7 +144,7 @@ export class PartnersController {
   }
 
   @Get('coordinators/:id')
-  @RequirePermissions('Partners:read')
+  @RequireAnyPermissions('Partners:read', 'Finance:read')
   @ApiOperation({ summary: 'Mendapatkan detail profil master koordinator lapangan' })
   async findOneCoordinator(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.partnersService.findOneCoordinator(id);
@@ -197,7 +200,7 @@ export class PartnersController {
   // ==========================================
 
   @Get('coordinator-fees')
-  @RequirePermissions('Partners:read')
+  @RequireAnyPermissions('Partners:read', 'Finance:read')
   @ApiOperation({ summary: 'Mendapatkan daftar aturan tarif jasa koordinator lapangan' })
   async findAllCoordinatorFeeRules(): Promise<ResponseInterface> {
     const data = await this.partnersService.findAllCoordinatorFeeRules();
@@ -209,7 +212,7 @@ export class PartnersController {
   }
 
   @Get('coordinator-fees/by-route')
-  @RequirePermissions('Partners:read')
+  @RequireAnyPermissions('Partners:read', 'Finance:read', 'SPJ:read')
   @ApiOperation({
     summary: 'Kalkulasi fee koordinator lapangan sesuai arah leg perjalanan dan jumlah pax',
   })
@@ -229,7 +232,7 @@ export class PartnersController {
   }
 
   @Get('coordinator-fees/:id')
-  @RequirePermissions('Partners:read')
+  @RequireAnyPermissions('Partners:read', 'Finance:read')
   @ApiOperation({ summary: 'Mendapatkan detail aturan fee korlap' })
   async findOneCoordinatorFeeRule(
     @Param('id') id: string,

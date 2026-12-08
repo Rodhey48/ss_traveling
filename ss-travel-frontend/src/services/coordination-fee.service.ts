@@ -42,6 +42,17 @@ export const CoordinationFeeService = {
     return response.data.data;
   },
 
+  updateBatch: async (
+    batchId: string,
+    data: { referenceNumber?: string; receiptUrl?: string; notes?: string },
+  ): Promise<CoordinationFeeBatch> => {
+    const response = await api.put(
+      `api/v1/finance/coordination-fees/batches/${batchId}`,
+      data,
+    );
+    return response.data.data;
+  },
+
   getRules: async (): Promise<CoordinatorFeeRule[]> => {
     const response = await api.get('api/v1/finance/coordination-fees/rules');
     return response.data.data;

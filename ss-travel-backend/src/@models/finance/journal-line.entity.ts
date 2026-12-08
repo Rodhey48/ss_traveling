@@ -12,6 +12,7 @@ import { BusinessUnitEntity } from '../organization/business-unit.entity';
 import { CostCenterEntity } from '../organization/cost-center.entity';
 import { ProfitCenterEntity } from '../organization/profit-center.entity';
 import { VehicleEntity } from '../fleet/vehicle.entity';
+import { SpjEntity } from '../trips/spj.entity';
 
 @Entity('journal_lines')
 export class JournalLineEntity extends BaseEntity {
@@ -75,6 +76,10 @@ export class JournalLineEntity extends BaseEntity {
 
   @Column({ type: 'uuid', name: 'trip_id', nullable: true })
   tripId?: string;
+
+  @ManyToOne(() => SpjEntity, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'trip_id' })
+  trip?: SpjEntity;
 
   @Column({ type: 'uuid', name: 'trip_leg_id', nullable: true })
   tripLegId?: string;

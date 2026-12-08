@@ -9,15 +9,18 @@ import {
   Coffee,
   Car,
   Sparkles,
+  ShieldAlert,
 } from 'lucide-react';
 import type {
   CashAccount,
   Account,
   Vehicle,
+  Spj,
   PettyCashCategory,
   CreatePettyCashDisbursementFormData,
 } from '@/types';
 import { PettyCashService } from '@/services/petty-cash.service';
+import { SpjService } from '@/services/spj.service';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/use-auth';
 
@@ -51,6 +54,8 @@ export default function CreatePettyCashModal({
   const [category, setCategory] = useState<PettyCashCategory>('STANDBY_CREW');
   const [expenseAccountId, setExpenseAccountId] = useState('');
   const [vehicleId, setVehicleId] = useState('');
+  const [tripId, setTripId] = useState('');
+  const [spjs, setSpjs] = useState<Spj[]>([]);
   const [description, setDescription] = useState('');
   const [receiptNo, setReceiptNo] = useState('');
   const [autoVerify, setAutoVerify] = useState(true);
@@ -69,6 +74,7 @@ export default function CreatePettyCashModal({
       setRecipient('');
       setCategory('STANDBY_CREW');
       setVehicleId('');
+      setTripId('');
       setDescription('');
       setReceiptNo('');
       setAutoVerify(true);
@@ -77,6 +83,12 @@ export default function CreatePettyCashModal({
       const standbyAcc = expenseAccounts.find((a) => a.code === '53105');
       if (standbyAcc) setExpenseAccountId(standbyAcc.id);
       else if (expenseAccounts.length > 0) setExpenseAccountId(expenseAccounts[0].id);
+
+      SpjService.getSpjs({ limit: 50 })
+        .then((res: any) => {
+          setSpjs(res?.data || []);
+        })
+        .catch(() => {});
     }
   }, [isOpen, defaultCashAccountId, cashAccounts, expenseAccounts]);
 
@@ -103,8 +115,42 @@ export default function CreatePettyCashModal({
       setDescription('Konsumsi galon air minum & kopi piket staf kantor/pool');
     } else if (cat === 'OFFICE_TRAVEL') {
       setDescription('Uang transport dinas luar kota staf ke Dishub / Bank');
+    } else if (cat === 'WORKSHOP_EMERGENCY' && targetCode === '55101') {
+      setDescription('Biaya derek resmi tol KM 214 & evakuasi darurat armada');
     } else if (cat === 'WORKSHOP_EMERGENCY') {
       setDescription('Pembelian sparepart/baut darurat bengkel garasi');
+    }
+  };
+
+  const handleExpenseAccountChange = (accId: string) => {
+    setExpenseAccountId(accId);
+    const matched = expenseAccounts.find((a) => a.id === accId);
+    if (matched?.code === '55101' || matched?.code === '55102') {
+      setCategory('WORKSHOP_EMERGENCY');
+    } else if (matched?.code === '53105') {
+      setCategory('STANDBY_CREW');
+    } else if (matched?.code === '53106') {
+      setCategory('DEADHEAD_INSENTIF');
+    } else if (matched?.code === '52104') {
+      setCategory('FACILITY_SNACK');
+    } else if (matched?.code === '57102') {
+      setCategory('POOL_SUPPLIES');
+    } else if (matched?.code === '57107') {
+      setCategory('OVERTIME_MEKANIK');
+    } else if (matched?.code === '57108') {
+      setCategory('OFFICE_CONSUMPTION');
+    } else if (matched?.code === '57109') {
+      setCategory('OFFICE_TRAVEL');
+    }
+  };
+
+  const handleTripChange = (selectedTripId: string) => {
+    setTripId(selectedTripId);
+    if (selectedTripId) {
+      const matchedTrip = spjs.find((s) => s.id === selectedTripId);
+      if (matchedTrip?.vehicleId) {
+        setVehicleId(matchedTrip.vehicleId);
+      }
     }
   };
 
@@ -158,6 +204,7 @@ export default function CreatePettyCashModal({
         expenseAccountId,
         category,
         vehicleId: vehicleId || undefined,
+        tripId: tripId || undefined,
         description: description.trim(),
         receiptNo: receiptNo.trim() || undefined,
         autoVerify,
@@ -210,7 +257,7 @@ export default function CreatePettyCashModal({
             <label className="text-xs font-semibold text-slate-600">
               Pilih Kategori Cepat (SOP Akuntansi Bus)
             </label>
-            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
               <button
                 type="button"
                 onClick={() => handleSelectPreset('STANDBY_CREW', '53105')}
@@ -240,6 +287,23 @@ export default function CreatePettyCashModal({
                 <div>
                   <div className="truncate">Langsir Armada</div>
                   <div className="text-[10px] text-slate-400">Akun 53106</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectPreset('WORKSHOP_EMERGENCY', '55101')}
+                className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
+                  category === 'WORKSHOP_EMERGENCY' &&
+                  expenseAccountId === expenseAccounts.find((a) => a.code === '55101')?.id
+                    ? 'border-rose-500 bg-rose-50 font-bold text-rose-800 ring-2 ring-rose-500/20'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <ShieldAlert className="h-4 w-4 text-rose-600 shrink-0" />
+                <div>
+                  <div className="truncate">Derek Tol & Evakuasi</div>
+                  <div className="text-[10px] text-slate-400">Akun 55101</div>
                 </div>
               </button>
 
@@ -327,7 +391,8 @@ export default function CreatePettyCashModal({
                 type="button"
                 onClick={() => handleSelectPreset('WORKSHOP_EMERGENCY', '55102')}
                 className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
-                  category === 'WORKSHOP_EMERGENCY'
+                  category === 'WORKSHOP_EMERGENCY' &&
+                  expenseAccountId === expenseAccounts.find((a) => a.code === '55102')?.id
                     ? 'border-orange-500 bg-orange-50 font-bold text-orange-800 ring-2 ring-orange-500/20'
                     : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                 }`}
@@ -411,15 +476,15 @@ export default function CreatePettyCashModal({
             </div>
           </div>
 
-          {/* Baris 3: Akun Beban COA & Armada Bus */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {/* Baris 3: Akun Beban COA, Armada Bus, dan SPJ Terkait */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="text-xs font-semibold text-slate-700">
                 Akun Beban GL (COA) <span className="text-rose-500">*</span>
               </label>
               <select
                 value={expenseAccountId}
-                onChange={(e) => setExpenseAccountId(e.target.value)}
+                onChange={(e) => handleExpenseAccountChange(e.target.value)}
                 required
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               >
@@ -441,7 +506,7 @@ export default function CreatePettyCashModal({
                       </option>
                     ))}
                 </optgroup>
-                <optgroup label="Beban Bengkel & Sparepart (55)">
+                <optgroup label="Beban Derek & Bengkel Garasi (55)">
                   {expenseAccounts
                     .filter((a) => a.code.startsWith('55'))
                     .map((a) => (
@@ -485,7 +550,7 @@ export default function CreatePettyCashModal({
                 {(category === 'DEADHEAD_INSENTIF' ||
                   category === 'WORKSHOP_EMERGENCY') && (
                   <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
-                    ★ Dianjurkan Diisi
+                    ★ Dianjurkan
                   </span>
                 )}
               </div>
@@ -494,10 +559,28 @@ export default function CreatePettyCashModal({
                 onChange={(e) => setVehicleId(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               >
-                <option value="">-- Beban Umum Pool (Tidak Terikat Bus Tertentu) --</option>
+                <option value="">-- Beban Umum Pool --</option>
                 {vehicles.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.code} - {v.plateNumber} ({v.nickname || 'Armada'})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700">
+                SPJ Terkait (Dimensi Trip)
+              </label>
+              <select
+                value={tripId}
+                onChange={(e) => handleTripChange(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+              >
+                <option value="">-- Non-SPJ (Kas Murni Pool) --</option>
+                {spjs.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.spjNo} ({s.vehicle?.code || 'Bus'} - {s.serviceType})
                   </option>
                 ))}
               </select>

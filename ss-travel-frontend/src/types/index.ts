@@ -1866,6 +1866,8 @@ export interface SettlementSummary {
     totalDisbursed: number;
     totalSpent: number;
     totalReturned: number;
+    totalCashReturned?: number;
+    totalRolloverReturned?: number;
     balance: number;
     status: SettlementUjStatus;
     breakdownExpenses: Array<{
@@ -2606,7 +2608,7 @@ export interface TripBookkeepingLedger {
     totalGrossRevenue: string;
     items: Array<{
       source: string;
-      channel: 'CASHIER_DRAWER' | 'BANK_TRANSFER' | 'UJ_RETURN';
+      channel: 'CASHIER_DRAWER' | 'BANK_TRANSFER' | 'UJ_RETURN' | 'ROLLOVER';
       amount: string;
       reference?: string;
       isCashDrawer: boolean;
@@ -2614,8 +2616,12 @@ export interface TripBookkeepingLedger {
   };
   cashOutflow: {
     totalUjDisbursed: string;
+    totalCashDisbursedFromDrawer?: string;
+    totalRolloverDisbursed?: string;
     totalSpentOnRoad: string;
     totalUjReturned: string;
+    totalCashReturnedToDrawer?: string;
+    totalRolloverReturned?: string;
     items: Array<{
       category: string;
       amount: string;
@@ -2804,7 +2810,9 @@ export interface CreatePettyCashDisbursementFormData {
   expenseAccountId: string;
   category: PettyCashCategory;
   vehicleId?: string;
+  tripId?: string;
   costCenterId?: string;
+  businessUnitId?: string;
   description: string;
   receiptNo?: string;
   receiptImageUrl?: string;

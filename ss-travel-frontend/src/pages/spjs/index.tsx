@@ -245,7 +245,7 @@ export default function SpjsPage() {
   };
 
   // Badge Status Operasional (Warna Lembut & Kontras Nyaman)
-  const getOperationalStatusBadge = (status: string) => {
+  const getOperationalStatusBadge = (status: string, s?: Spj) => {
     switch (status) {
       case 'ISSUED':
         return (
@@ -260,6 +260,13 @@ export default function SpjsPage() {
           </Badge>
         );
       case 'COMPLETED':
+        if (s?.notes?.includes('Breakdown') || (s?.replacementSpjs && s.replacementSpjs.length > 0)) {
+          return (
+            <Badge className="bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 font-semibold text-[10px]">
+              DITUTUP (Breakdown di Tol)
+            </Badge>
+          );
+        }
         return (
           <Badge variant="secondary" className="font-semibold text-[10px] border border-border">
             COMPLETED (Tiba Pool)
@@ -667,7 +674,7 @@ export default function SpjsPage() {
                         {s.spjNo}
                         {s.parentSpj && (
                           <div className="text-[10px] text-amber-700 dark:text-amber-400 flex items-center gap-1 font-semibold mt-0.5">
-                            <Wrench className="w-3 h-3" /> Ganti {s.parentSpj.vehicle?.code}
+                            <Wrench className="w-3 h-3" /> Ganti {s.parentSpj.vehicle?.code || 'Bus Induk'}{s.parentSpj.vehicle?.plateNumber ? ` (${s.parentSpj.vehicle.plateNumber})` : ''}
                           </div>
                         )}
                       </TableCell>
@@ -711,7 +718,7 @@ export default function SpjsPage() {
                         </div>
                       </TableCell>
 
-                      <TableCell>{getOperationalStatusBadge(s.operationalStatus)}</TableCell>
+                      <TableCell>{getOperationalStatusBadge(s.operationalStatus, s)}</TableCell>
 
                       <TableCell>{getFinancialStatusBadge(s.financialStatus)}</TableCell>
 

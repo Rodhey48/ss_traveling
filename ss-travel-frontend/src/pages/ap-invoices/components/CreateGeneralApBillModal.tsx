@@ -28,9 +28,11 @@ import {
 import { ApService } from '@/services/ap.service';
 import { AccountService } from '@/services/account.service';
 import { VehicleService } from '@/services/vehicle.service';
+import { SpjService } from '@/services/spj.service';
 import type {
   Account,
   Vehicle,
+  Spj,
   ApVendorType,
   CreateApInvoiceFormData,
   CreateApInvoiceLineFormData,
@@ -206,6 +208,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
   const [liabilityAccounts, setLiabilityAccounts] = useState<Account[]>([]);
   const [expenseAccounts, setExpenseAccounts] = useState<Account[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [spjs, setSpjs] = useState<Spj[]>([]);
 
   // Lines
   const [lines, setLines] = useState<CreateApInvoiceLineFormData[]>([
@@ -215,6 +218,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
       qty: 1,
       unitPrice: 0,
       vehicleId: '',
+      tripId: '',
     },
   ]);
 
@@ -313,7 +317,8 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
       Promise.all([
         AccountService.findAll({ isPostable: true, tree: false }),
         VehicleService.findAll({ limit: 100 }),
-      ]).then(([resAcc, resVeh]) => {
+        SpjService.getSpjs({ limit: 50 }),
+      ]).then(([resAcc, resVeh, resSpj]) => {
         const accs = (resAcc.data || []) as Account[];
         const postable = accs.filter((a) => a.isPostable && a.isActive);
         const liabilities = postable.filter((a) => a.type === 'LIABILITY');
@@ -324,6 +329,9 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
 
         const vList = resVeh.data?.data || [];
         setVehicles(vList);
+
+        const sList = (resSpj as any)?.data || [];
+        setSpjs(sList);
 
         applyTemplate('BENGKEL', liabilities, expenses);
       });
@@ -348,6 +356,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
         qty: 1,
         unitPrice: 0,
         vehicleId: '',
+        tripId: '',
       },
     ]);
   };
@@ -360,6 +369,20 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
   const updateLine = (index: number, field: keyof CreateApInvoiceLineFormData, val: any) => {
     setLines((prev) =>
       prev.map((line, i) => (i === index ? { ...line, [field]: val } : line)),
+    );
+  };
+
+  const handleLineTripChange = (index: number, selectedTripId: string) => {
+    const matchedTrip = spjs.find((s) => s.id === selectedTripId);
+    setLines((prev) =>
+      prev.map((line, i) => {
+        if (i !== index) return line;
+        return {
+          ...line,
+          tripId: selectedTripId || undefined,
+          vehicleId: matchedTrip?.vehicleId || line.vehicleId,
+        };
+      }),
     );
   };
 
@@ -402,6 +425,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
           qty: l.qty,
           unitPrice: l.unitPrice,
           vehicleId: l.vehicleId || undefined,
+          tripId: l.tripId || undefined,
         })),
       };
 
@@ -624,9 +648,9 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                     key={idx}
                     className="p-4 bg-white border border-slate-200 rounded-xl space-y-3 shadow-xs hover:border-slate-300 transition-colors"
                   >
-                    {/* Baris Atas: Deskripsi Barang/Jasa & Armada */}
+                    {/* Baris Atas: Deskripsi Barang/Jasa, Armada, dan SPJ Terkait */}
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-                      <div className="md:col-span-8">
+                      <div className="md:col-span-6">
                         <Label className="text-xs font-semibold text-slate-700">
                           Deskripsi Barang / Jasa <span className="text-red-500">*</span>
                         </Label>
@@ -639,19 +663,37 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                         />
                       </div>
 
-                      <div className="md:col-span-4">
+                      <div className="md:col-span-3">
                         <Label className="text-xs font-semibold text-slate-700">
-                          Armada Bus Terkait {currentTemplate.requiresVehicle && <span className="text-amber-600 font-semibold">(Disarankan)</span>}
+                          Armada Bus {currentTemplate.requiresVehicle && <span className="text-amber-600 font-semibold">(Disarankan)</span>}
                         </Label>
                         <select
                           className="mt-1 w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                           value={line.vehicleId || ''}
                           onChange={(e) => updateLine(idx, 'vehicleId', e.target.value)}
                         >
-                          <option value="">- Tanpa Bus (Beban Umum Kantor/Pool) -</option>
+                          <option value="">- Tanpa Bus (Beban Umum) -</option>
                           {vehicles.map((v) => (
                             <option key={v.id} value={v.id}>
-                              {v.plateNumber} ({v.code}) — {v.nickname || v.vehicleType}
+                              {v.plateNumber} ({v.code})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="md:col-span-3">
+                        <Label className="text-xs font-semibold text-slate-700">
+                          SPJ Terkait (Opsional)
+                        </Label>
+                        <select
+                          className="mt-1 w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          value={line.tripId || ''}
+                          onChange={(e) => handleLineTripChange(idx, e.target.value)}
+                        >
+                          <option value="">- Non-SPJ (Operasional Rutin) -</option>
+                          {spjs.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.spjNo} ({s.vehicle?.code || 'Bus'})
                             </option>
                           ))}
                         </select>

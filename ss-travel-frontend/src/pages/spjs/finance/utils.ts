@@ -1,6 +1,13 @@
 export const formatNumberWithDots = (val: string | number) => {
   if (!val && val !== 0) return '';
-  const clean = String(val).replace(/\D/g, '');
+  let strVal = String(val);
+  // Tangani kasus format floating point/decimal dari database API (misal "2000000.00")
+  if (typeof val === 'number') {
+    strVal = String(Math.round(val));
+  } else if (/^\d+\.\d+$/.test(strVal)) {
+    strVal = String(Math.round(parseFloat(strVal)));
+  }
+  const clean = strVal.replace(/\D/g, '');
   if (!clean) return '';
   return new Intl.NumberFormat('id-ID').format(Number(clean));
 };

@@ -194,9 +194,9 @@ export default function AgentTicketModal({
 
     try {
       const res = await FareService.calculateFare({
-        routeId: spj?.routeId,
-        origin: targetLeg?.origin,
-        destination: targetLeg?.destination,
+        routeId: spj?.routeId || spj?.tripSchedule?.routeId || spj?.tripSchedule?.route?.id,
+        origin: spj?.tripSchedule?.route?.origin || targetLeg?.origin,
+        destination: spj?.tripSchedule?.route?.destination || targetLeg?.destination,
         seatClassId: activeSeatClassId,
         travelDate,
       });

@@ -1,4 +1,5 @@
 import {
+  IsArray,
   IsEnum,
   IsOptional,
   IsString,
@@ -164,4 +165,14 @@ export class TripProfitabilityFilterDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @ApiPropertyOptional({ description: 'Filter spesifik Journey Group ID' })
+  @IsOptional()
+  @IsUUID()
+  journeyGroupId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter daftar ID SPJ' })
+  @IsOptional()
+  @IsArray()
+  spjIds?: string[];
 }

@@ -137,6 +137,9 @@ export class SpjService {
       .leftJoinAndSelect('s.vehicle', 'vehicle')
       .leftJoinAndSelect('s.tripSchedule', 'schedule')
       .leftJoinAndSelect('s.parentSpj', 'parentSpj')
+      .leftJoinAndSelect('parentSpj.vehicle', 'parentVehicle')
+      .leftJoinAndSelect('s.replacementSpjs', 'replacementSpjs')
+      .leftJoinAndSelect('replacementSpjs.vehicle', 'replacementVehicle')
       .leftJoinAndSelect('s.legs', 'legs')
       .leftJoinAndSelect('s.crewAssignments', 'crewAssignments')
       .leftJoinAndSelect('crewAssignments.crew', 'crew')
@@ -201,7 +204,9 @@ export class SpjService {
         'tripSchedule',
         'tripSchedule.customer',
         'parentSpj',
+        'parentSpj.vehicle',
         'replacementSpjs',
+        'replacementSpjs.vehicle',
         'legs',
         'crewAssignments',
         'crewAssignments.crew',
@@ -826,6 +831,21 @@ export class SpjService {
       : `[Breakdown di ${dto.incidentLocation}: ${dto.incidentNotes}. Digantikan oleh ${newVehicle.code}]`;
     await this.spjRepo.save(oldSpj);
 
+    // 1b. Update status segmen leg SPJ lama: Leg 1 terhenti di lokasi insiden, Leg lanjutan dibatalkan
+    if (oldSpj.legs && oldSpj.legs.length > 0) {
+      for (const leg of oldSpj.legs) {
+        if (leg.sequenceNo === 1) {
+          leg.status = SpjLegStatus.COMPLETED;
+          leg.arrivalAt = new Date();
+          leg.passengerCount = dto.transferPassengerCount || leg.passengerCount || 24;
+          await this.legRepo.save(leg);
+        } else {
+          leg.status = SpjLegStatus.CANCELLED;
+          await this.legRepo.save(leg);
+        }
+      }
+    }
+
     // 2. Terbitkan SPJ Pengganti yang ditautkan ke parent_spj_id
     const periodKey = this.getPeriodKey(new Date());
     let typePrefix = 'AKP';
@@ -868,7 +888,23 @@ export class SpjService {
     });
     await this.legRepo.save(continuationLeg);
 
-    // 4. Salin kru ke SPJ baru jika kru utama melanjutkan perjalanan
+    // 3b. Buat leg kepulangan (Leg 2) jika SPJ lama berjenis PP (Round Trip)
+    if (oldSpj.legs && oldSpj.legs.length > 1) {
+      const oldReturnLeg = oldSpj.legs.find((l) => l.sequenceNo === 2) || oldSpj.legs[1];
+      const returnLeg = this.legRepo.create({
+        spjId: savedNewSpj.id,
+        sequenceNo: 2,
+        direction: SpjLegDirection.RETURN,
+        origin: oldReturnLeg?.origin || 'Terminal Giwangan Yogyakarta',
+        destination: oldReturnLeg?.destination || (oldSpj.route?.origin || 'Pool Ciputat'),
+        departureAt: oldReturnLeg?.departureAt || new Date(),
+        status: SpjLegStatus.SCHEDULED,
+        passengerCount: 0,
+      });
+      await this.legRepo.save(returnLeg);
+    }
+
+    // 4. Salin kru ke SPJ baru jika kru utama melanjutkan perjalanan & alihkan hak kompensasi dari SPJ lama (Anti-Double Counting)
     if (dto.continueWithExistingCrew && oldSpj.crewAssignments) {
       for (const crew of oldSpj.crewAssignments) {
         if (crew.status === CrewAssignmentStatus.ACTIVE || crew.status === CrewAssignmentStatus.ASSIGNED) {
@@ -884,8 +920,26 @@ export class SpjService {
             fullSeatBonusSnapshot: crew.fullSeatBonusSnapshot,
           });
           await this.crewRepo.save(newCrewAssignment);
+
+          // Zero-out snapshot pada SPJ lama agar premi tidak terhitung ganda
+          crew.notes = `Hak kompensasi dialihkan ke SPJ Pengganti ${savedNewSpj.spjNo}`;
+          crew.mealAllowanceSnapshot = '0.00';
+          crew.incentiveSnapshot = '0.00';
+          crew.fullSeatBonusSnapshot = '0.00';
+          await this.crewRepo.save(crew);
         }
       }
+
+      // Hapus/batalkan baris pending crew_meal_payments pada SPJ lama yang sudah dialihkan
+      await this.spjRepo.manager
+        .createQueryBuilder()
+        .delete()
+        .from('crew_meal_payments')
+        .where('spj_id = :oldSpjId AND status = :pendingStatus', {
+          oldSpjId: oldSpj.id,
+          pendingStatus: 'PENDING',
+        })
+        .execute();
     }
 
     return {

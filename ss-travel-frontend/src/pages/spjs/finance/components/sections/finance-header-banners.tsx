@@ -9,6 +9,7 @@ import {
   Play,
   RefreshCw,
   Wallet,
+  Wrench,
 } from 'lucide-react';
 
 interface FinanceHeaderBannersProps {
@@ -226,20 +227,37 @@ export default function FinanceHeaderBanners({
           </div>
         </div>
       ) : isTripCompleted ? (
-        <div className="p-3.5 rounded-xl border border-blue-200/80 bg-blue-50/60 dark:border-blue-900/40 dark:bg-blue-950/20 text-xs text-blue-950 dark:text-blue-200 flex items-start gap-3 shadow-2xs">
-          <CheckCircle2 className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-xs">Status Operasional: COMPLETED (Perjalanan Selesai)</span>
-              <Badge variant="outline" className="text-[10px] h-4 bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 border-blue-300">
-                Siap Rekonsiliasi Kasir
-              </Badge>
+        spj.notes?.includes('Breakdown') || (spj.replacementSpjs && spj.replacementSpjs.length > 0) ? (
+          <div className="p-3.5 rounded-xl border border-amber-200/80 bg-amber-50/60 dark:border-amber-900/40 dark:bg-amber-950/20 text-xs text-amber-950 dark:text-amber-200 flex items-start gap-3 shadow-2xs">
+            <Wrench className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-xs">Status Operasional: DITUTUP (Breakdown di Tol)</span>
+                <Badge variant="outline" className="text-[10px] h-4 bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 border-amber-300">
+                  Dialihkan ke Armada Pengganti
+                </Badge>
+              </div>
+              <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                Operasional bus {spj.vehicle?.code} ditutup di lokasi insiden kerusakan teknis dan seluruh muatan penumpang telah dialihkan ke armada pengganti. Sisa modal UJ fisik di tangan supir (Rp 2.000.000) dapat diestafetkan ke SPJ pengganti menggunakan tombol <strong>[⇄ Estafet Rollover]</strong> di Bagian 1 Amplop Uang Jalan di bawah.
+              </p>
             </div>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Armada bus telah tiba kembali di pool. Silakan supir melakukan <strong>pengembalian fisik sisa UJ</strong> ke kasir pool, dan kasir dapat memproses rekonsiliasi kasir pool di menu <em>Meja Kasir Pool</em>.
-            </p>
           </div>
-        </div>
+        ) : (
+          <div className="p-3.5 rounded-xl border border-blue-200/80 bg-blue-50/60 dark:border-blue-900/40 dark:bg-blue-950/20 text-xs text-blue-950 dark:text-blue-200 flex items-start gap-3 shadow-2xs">
+            <CheckCircle2 className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-xs">Status Operasional: COMPLETED (Perjalanan Selesai)</span>
+                <Badge variant="outline" className="text-[10px] h-4 bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 border-blue-300">
+                  Siap Rekonsiliasi Kasir
+                </Badge>
+              </div>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Armada bus telah tiba kembali di pool. Silakan supir melakukan <strong>pengembalian fisik sisa UJ</strong> ke kasir pool, dan kasir dapat memproses rekonsiliasi kasir pool di menu <em>Meja Kasir Pool</em>.
+              </p>
+            </div>
+          </div>
+        )
       ) : null}
 
       {/* Banner Mode Pemantauan Operasional (Separation of Duties / SoD) */}

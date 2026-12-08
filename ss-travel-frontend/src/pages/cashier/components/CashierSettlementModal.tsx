@@ -350,10 +350,26 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                     - {formatRupiah(summary.kantong1Uj.totalSpent)}
                   </span>
                 </div>
+                {/* JIKA ADA ROLLOVER SISA UJ KE BUS PENGGANTI (SKENARIO 3) */}
+                {Number(summary.kantong1Uj.totalRolloverReturned || 0) > 0 && (
+                  <div className="flex justify-between items-center py-1.5 border-b border-slate-100 text-indigo-700 bg-indigo-50/60 px-2 rounded-md">
+                    <span className="flex items-center gap-1 font-medium">
+                      <span>⇄</span> Estafet Rollover ke Bus Pengganti:
+                    </span>
+                    <span className="font-mono font-bold">
+                      - {formatRupiah(summary.kantong1Uj.totalRolloverReturned)}
+                    </span>
+                  </div>
+                )}
+                {/* SISA FISIK UJ YANG DIKEMBALIKAN KE LACI KASIR POOL */}
                 <div className="flex justify-between items-center py-1 border-b border-slate-100">
-                  <span className="text-slate-500">Sisa Fisik UJ Diserahkan Supir:</span>
+                  <span className="text-slate-500">
+                    {Number(summary.kantong1Uj.totalRolloverReturned || 0) > 0
+                      ? 'Sisa Fisik UJ Masuk Laci Kasir:'
+                      : 'Sisa Fisik UJ Diserahkan Supir:'}
+                  </span>
                   <span className="font-mono font-bold text-blue-700">
-                    - {formatRupiah(summary.kantong1Uj.totalReturned + ujReturnAmount)}
+                    - {formatRupiah((summary.kantong1Uj.totalCashReturned || 0) + ujReturnAmount)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center pt-2 font-bold text-sm">
@@ -561,7 +577,14 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                 <span className="font-mono font-bold text-emerald-700 text-base">
                   {formatRupiah(liveTotalCashReceived)}
                 </span>
-                <span className="text-[10px] text-slate-400 block mt-0.5">Sisa UJ ({formatRupiah(summary.kantong1Uj.totalReturned + ujReturnAmount)}) + Setoran Kas ({formatRupiah(summary.kantong2Revenue.totalRemitted + remittanceAmount)})</span>
+                <span className="text-[10px] text-slate-500 block mt-0.5 leading-snug">
+                  Sisa UJ Fisik ({formatRupiah((summary.kantong1Uj.totalCashReturned || 0) + ujReturnAmount)}) + Setoran Kas ({formatRupiah(summary.kantong2Revenue.totalRemitted + remittanceAmount)})
+                  {Number(summary.kantong1Uj.totalRolloverReturned || 0) > 0 && (
+                    <span className="block text-indigo-600 font-medium mt-0.5">
+                      ⇄ Rollover ke Bus Pengganti: {formatRupiah(summary.kantong1Uj.totalRolloverReturned)} (Dialihkan Non-Kas)
+                    </span>
+                  )}
+                </span>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <span className="text-slate-500 block text-[11px]">Hak Kru Dibayar Tunai (BKK):</span>
@@ -740,7 +763,15 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                     BALANCED ✅
                   </span>
                   <span className="text-[10px] text-slate-500 block mt-0.5">
-                    Sisa UJ Kembali: {formatRupiah(summary.kantong1Uj.totalReturned + ujReturnAmount)}
+                    {Number(summary.kantong1Uj.totalRolloverReturned || 0) > 0 ? (
+                      <>
+                        Rollover ke Bus Pengganti: {formatRupiah(summary.kantong1Uj.totalRolloverReturned)}
+                        {((summary.kantong1Uj.totalCashReturned || 0) + ujReturnAmount) > 0 &&
+                          ` • Fisik Kasir: ${formatRupiah((summary.kantong1Uj.totalCashReturned || 0) + ujReturnAmount)}`}
+                      </>
+                    ) : (
+                      `Sisa UJ Fisik: ${formatRupiah(summary.kantong1Uj.totalReturned + ujReturnAmount)}`
+                    )}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/60">
@@ -757,7 +788,14 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
               <div className="p-3 rounded-xl bg-slate-100/80 border border-slate-200 space-y-1.5 font-mono text-[11px]">
                 <div className="flex justify-between text-slate-700">
                   <span>Total Fisik Masuk (BKM):</span>
-                  <span className="font-bold text-emerald-700">{formatRupiah(liveTotalCashReceived)}</span>
+                  <span className="font-bold text-emerald-700">
+                    {formatRupiah(liveTotalCashReceived)}
+                    {liveTotalCashReceived === 0 && (
+                      <span className="text-[10px] text-slate-500 font-sans font-normal ml-1">
+                        (Nihil - Sisa UJ Dialihkan via Rollover)
+                      </span>
+                    )}
+                  </span>
                 </div>
                 <div className="flex justify-between text-slate-700">
                   <span>Hak Kru Dibayar Tunai (BKK):</span>

@@ -835,7 +835,12 @@ export default function JournalsPage() {
                 const lineBuCodes = Array.from(
                   new Set(
                     journal.lines
-                      ?.map((l) => l.businessUnit?.code)
+                      ?.map((l) => {
+                        if (l.businessUnit?.code) return l.businessUnit.code;
+                        if (l.costCenter?.code?.includes('AKAP')) return 'AKAP';
+                        if (l.costCenter?.code?.includes('WISATA')) return 'WISATA';
+                        return undefined;
+                      })
                       .filter(Boolean),
                   ),
                 );

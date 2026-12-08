@@ -53,6 +53,8 @@ export interface SettlementSummaryResult {
     totalDisbursed: number;
     totalSpent: number;
     totalReturned: number;
+    totalCashReturned?: number;
+    totalRolloverReturned?: number;
     balance: number;
     status: SettlementUjStatus;
     breakdownExpenses: Array<{
@@ -256,6 +258,8 @@ export class CashierSettlementService {
     // 1. KANTONG 1: Uang Jalan (Plafon vs Nota vs Sisa Fisik Kembali)
     let totalUjDisbursed = 0;
     let totalUjReturned = 0;
+    let totalUjCashReturned = 0;
+    let totalUjRolloverReturned = 0;
 
     if (spj.ujs && spj.ujs.length > 0) {
       for (const uj of spj.ujs) {
@@ -271,6 +275,15 @@ export class CashierSettlementService {
             totalUjReturned = Number(
               MoneyHelper.add(totalUjReturned, r.amount),
             );
+            if (r.paymentMethod === SpjPaymentMethod.ROLLOVER) {
+              totalUjRolloverReturned = Number(
+                MoneyHelper.add(totalUjRolloverReturned, r.amount),
+              );
+            } else {
+              totalUjCashReturned = Number(
+                MoneyHelper.add(totalUjCashReturned, r.amount),
+              );
+            }
           }
         }
       }
@@ -402,9 +415,9 @@ export class CashierSettlementService {
       revenueStatus = SettlementRevenueStatus.DISCREPANCY_RECORDED;
     }
 
-    // 3. Posisi Kas Kasir Pool (Uang Masuk vs Pembayaran Tunai Kru)
+    // 3. Posisi Kas Kasir Pool (Uang Masuk Fisik Kasir vs Pembayaran Tunai Kru)
     const totalCashReceived = Number(
-      MoneyHelper.add(totalUjReturned, totalRevenueRemitted),
+      MoneyHelper.add(totalUjCashReturned, totalRevenueRemitted),
     );
 
     // Hak kompensasi kru yang berstatus PENDING
@@ -433,6 +446,8 @@ export class CashierSettlementService {
         totalDisbursed: totalUjDisbursed,
         totalSpent: totalUjSpent,
         totalReturned: totalUjReturned,
+        totalCashReturned: totalUjCashReturned,
+        totalRolloverReturned: totalUjRolloverReturned,
         balance: ujBalance,
         status: ujStatus,
         breakdownExpenses,
@@ -887,6 +902,22 @@ export class CashierSettlementService {
           costCenterId,
         });
       }
+    }
+
+    // Alokasi transfer saldo UJ ke SPJ Pengganti saat breakdown armada
+    const totalRolloverReturned = summary.kantong1Uj.totalRolloverReturned || 0;
+    if (ujAcc && MoneyHelper.isGreaterThan(totalRolloverReturned, 0)) {
+      lines.push({
+        accountId: ujAcc.id,
+        debit: totalRolloverReturned,
+        credit: 0,
+        description: `Alokasi estafet rollover sisa UJ SPJ ${spj.spjNo} ke SPJ pengganti`,
+        tripId: spj.id,
+        vehicleId: spj.vehicleId,
+        businessUnitId,
+        profitCenterId,
+        costCenterId,
+      });
     }
 
     // Tambahkan Beban Kompensasi Kru yang dibayarkan tunai oleh kasir meja garasi

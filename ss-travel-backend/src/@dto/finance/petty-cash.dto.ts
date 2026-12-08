@@ -55,10 +55,20 @@ export class CreatePettyCashDisbursementDto {
   @IsOptional()
   vehicleId?: string;
 
+  @ApiPropertyOptional({ description: 'ID SPJ Perjalanan Terkait (Opsional, untuk biaya derek/insiden di jalan)' })
+  @IsUUID()
+  @IsOptional()
+  tripId?: string;
+
   @ApiPropertyOptional({ description: 'ID Cost Center (Pool / Bengkel)' })
   @IsUUID()
   @IsOptional()
   costCenterId?: string;
+
+  @ApiPropertyOptional({ description: 'ID Unit Bisnis (AKAP / Wisata)' })
+  @IsUUID()
+  @IsOptional()
+  businessUnitId?: string;
 
   @ApiProperty({ description: 'Keterangan Rinci Pengeluaran' })
   @IsString()

@@ -528,6 +528,48 @@ export class SpjUjService {
       status: SpjUjStatus.DISBURSED,
     });
 
+    // 3. Jurnal Akuntansi #2 (Handover Sisa UJ Antar-SPJ - Blueprint Skenario 3):
+    // (D) 13101 Uang Jalan Kru (SPJ Pengganti) vs (K) 13101 Uang Jalan Kru (SPJ Asal)
+    try {
+      const ujAccount = await this.accountRepo.findOne({
+        where: { code: '13101' },
+      });
+
+      if (ujAccount && this.accountingPostingService) {
+        const numAmount = parseFloat(amount);
+        if (numAmount > 0) {
+          await this.accountingPostingService.postJournal({
+            journalDate: new Date().toISOString().split('T')[0],
+            sourceType: JournalSourceType.SPJ,
+            sourceId: returnRecord.id,
+            description: `Handover Sisa UJ Antar-SPJ: ${sourceSpj.spjNo} (${sourceSpj.vehicle?.code || 'Bus Mogok'}) ➔ ${targetSpj.spjNo} (${targetSpj.vehicle?.code || 'Bus Pengganti'})`,
+            lines: [
+              {
+                accountId: ujAccount.id,
+                debit: numAmount,
+                credit: 0,
+                description: `Penerimaan Estafet UJ dari ${sourceSpj.spjNo}`,
+                tripId: targetSpj.id,
+                vehicleId: targetSpj.vehicleId,
+                costCenterId: targetSpj.costCenterId,
+              },
+              {
+                accountId: ujAccount.id,
+                debit: 0,
+                credit: numAmount,
+                description: `Penyerahan Estafet UJ ke ${targetSpj.spjNo}`,
+                tripId: sourceSpj.id,
+                vehicleId: sourceSpj.vehicleId,
+                costCenterId: sourceSpj.costCenterId,
+              },
+            ],
+          });
+        }
+      }
+    } catch (jErr) {
+      console.error('Error posting handover UJ rollover journal:', jErr);
+    }
+
     return {
       sourceUj: await this.getOrCreateUj(sourceSpjId),
       targetUj: await this.getOrCreateUj(dto.targetSpjId),

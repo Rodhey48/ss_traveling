@@ -265,7 +265,82 @@ export default function PettyCashPage() {
   const startItem = total === 0 ? 0 : (page - 1) * limit + 1;
   const endItem = Math.min(page * limit, total);
 
-  const getCategoryLabel = (cat: PettyCashCategory): { label: string; bg: string; text: string } => {
+  const getCategoryLabel = (
+    cat: PettyCashCategory,
+    expenseAccount?: Account,
+  ): { label: string; bg: string; text: string } => {
+    // Jika ada akun beban spesifik, prioritaskan informasi akun COA GL resmi
+    if (expenseAccount?.code === '55101') {
+      return {
+        label: 'Derek & Perbaikan (55101)',
+        bg: 'bg-rose-500/10 border-rose-500/20',
+        text: 'text-rose-800 dark:text-rose-300',
+      };
+    }
+    if (expenseAccount?.code === '55102') {
+      return {
+        label: 'Sparepart Darurat (55102)',
+        bg: 'bg-orange-500/10 border-orange-500/20',
+        text: 'text-orange-800 dark:text-orange-300',
+      };
+    }
+    if (expenseAccount?.code === '53105') {
+      return {
+        label: 'Standby Driver (53105)',
+        bg: 'bg-amber-500/10 border-amber-500/20',
+        text: 'text-amber-800 dark:text-amber-300',
+      };
+    }
+    if (expenseAccount?.code === '53106') {
+      return {
+        label: 'Insentif Langsir (53106)',
+        bg: 'bg-indigo-500/10 border-indigo-500/20',
+        text: 'text-indigo-800 dark:text-indigo-300',
+      };
+    }
+    if (expenseAccount?.code === '52104') {
+      return {
+        label: 'Snack & Amenity (52104)',
+        bg: 'bg-emerald-500/10 border-emerald-500/20',
+        text: 'text-emerald-800 dark:text-emerald-300',
+      };
+    }
+    if (expenseAccount?.code === '57102') {
+      return {
+        label: 'Cuci Bus & ATK (57102)',
+        bg: 'bg-blue-500/10 border-blue-500/20',
+        text: 'text-blue-800 dark:text-blue-300',
+      };
+    }
+    if (expenseAccount?.code === '57107') {
+      return {
+        label: 'Lembur Mekanik (57107)',
+        bg: 'bg-purple-500/10 border-purple-500/20',
+        text: 'text-purple-800 dark:text-purple-300',
+      };
+    }
+    if (expenseAccount?.code === '57108') {
+      return {
+        label: 'Kopi & Piket (57108)',
+        bg: 'bg-rose-500/10 border-rose-500/20',
+        text: 'text-rose-800 dark:text-rose-300',
+      };
+    }
+    if (expenseAccount?.code === '57109') {
+      return {
+        label: 'Transport Dinas (57109)',
+        bg: 'bg-cyan-500/10 border-cyan-200/20',
+        text: 'text-cyan-800 dark:text-cyan-300',
+      };
+    }
+    if (expenseAccount) {
+      return {
+        label: `${expenseAccount.name} (${expenseAccount.code})`,
+        bg: 'bg-slate-500/10 border-slate-500/20',
+        text: 'text-slate-800 dark:text-slate-300',
+      };
+    }
+
     switch (cat) {
       case 'STANDBY_CREW':
         return { label: 'Standby Driver (53105)', bg: 'bg-amber-500/10 border-amber-500/20', text: 'text-amber-800 dark:text-amber-300' };

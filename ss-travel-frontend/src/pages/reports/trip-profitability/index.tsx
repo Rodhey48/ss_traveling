@@ -457,9 +457,11 @@ export default function TripProfitabilityPage() {
                         <div className="font-medium text-foreground">
                           {item.origin} <ArrowRight className="inline h-3 w-3 text-muted-foreground mx-0.5" /> {item.destination}
                         </div>
-                        <div className="text-[11px] text-muted-foreground">
+                        <div className="text-[11px] text-muted-foreground" title={item.paxBreakdownText}>
                           {item.serviceType === 'WISATA'
                             ? (item.paxCount > 0 ? `${item.paxCount} Pax (Rombongan Charter)` : 'Sewa Wisata (Tanpa Manifes Tiket)')
+                            : item.hasReplacement
+                            ? `${item.paxCount} Pax (Estafet Oper Armada)`
                             : `${item.paxCount} Penumpang (Total PP)`}
                         </div>
                       </td>
@@ -483,7 +485,11 @@ export default function TripProfitabilityPage() {
                         <div className="text-[10px] text-muted-foreground font-mono">
                           {item.serviceType === 'WISATA'
                             ? `Charter: Rp ${Number(item.charterRevenue || item.grossRevenue).toLocaleString('id-ID')}`
-                            : `Tiket: Rp ${Number(item.ticketRevenue).toLocaleString('id-ID')}`}
+                            : `Tiket: Rp ${Number(item.ticketRevenue).toLocaleString('id-ID')}${
+                                Number(item.cargoRevenue) > 0
+                                  ? ` • Kargo: Rp ${Number(item.cargoRevenue).toLocaleString('id-ID')}`
+                                  : ''
+                              }`}
                         </div>
                       </td>
 
@@ -491,8 +497,24 @@ export default function TripProfitabilityPage() {
                         <div className="font-bold font-mono text-rose-800 dark:text-rose-400">
                           Rp {Number(item.totalDirectCost).toLocaleString('id-ID')}
                         </div>
-                        <div className="text-[10px] text-muted-foreground font-mono">
-                          BBM: Rp {Number(item.fuelCost).toLocaleString('id-ID')} • Kru: Rp {Number(item.crewCost).toLocaleString('id-ID')}
+                        <div className="flex flex-col gap-0.5 mt-0.5 text-[10px] font-mono text-muted-foreground">
+                          <div>
+                            BBM: Rp {Number(item.fuelCost).toLocaleString('id-ID')} • Kru: Rp {Number(item.crewCost).toLocaleString('id-ID')}
+                            {Number(item.tollAndParkingCost) > 0 && ` • Tol: Rp ${Number(item.tollAndParkingCost).toLocaleString('id-ID')}`}
+                          </div>
+                          {(Number(item.incidentalRepairCost) > 0 ||
+                            Number(item.agentAndPartnerCost) > 0 ||
+                            Number(item.mealCouponCost) > 0) && (
+                            <div className="text-slate-500 dark:text-zinc-400">
+                              {Number(item.mealCouponCost) > 0 && `RM: Rp ${Number(item.mealCouponCost).toLocaleString('id-ID')} • `}
+                              {Number(item.agentAndPartnerCost) > 0 && `Komisi/Korlap: Rp ${Number(item.agentAndPartnerCost).toLocaleString('id-ID')} • `}
+                              {Number(item.incidentalRepairCost) > 0 && (
+                                <span className="font-bold text-rose-600 dark:text-rose-400">
+                                  Derek/Bengkel: Rp {Number(item.incidentalRepairCost).toLocaleString('id-ID')}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </td>
 

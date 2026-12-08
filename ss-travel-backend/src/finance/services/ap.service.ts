@@ -20,6 +20,8 @@ import {
   BankAccountEntity,
   CashAccountEntity,
   RestaurantEntity,
+  CostCenterEntity,
+  BusinessUnitEntity,
   SpjEntity,
   SpjLegEntity,
   SpjMealRecordEntity,
@@ -450,26 +452,56 @@ export class ApService {
 
       // Baris-baris Debit (Beban)
       for (const line of invoice.lines || []) {
+        let lineCostCenterId = line.costCenterId;
+        let lineBusinessUnitId = line.businessUnitId;
+        const lineTripId = line.tripId;
+
+        if (lineTripId) {
+          const trip = await manager.findOne(SpjEntity, { where: { id: lineTripId } });
+          if (trip) {
+            if (!lineCostCenterId) lineCostCenterId = trip.costCenterId;
+            if (!lineBusinessUnitId) lineBusinessUnitId = trip.businessUnitId;
+          }
+        } else if (line.vehicleId && !lineCostCenterId) {
+          const defaultCc = await manager.findOne(CostCenterEntity, { where: { code: 'CC-OPS-AKAP' } });
+          if (defaultCc) lineCostCenterId = defaultCc.id;
+        }
+
+        if (!lineBusinessUnitId && lineCostCenterId) {
+          const cc = await manager.findOne(CostCenterEntity, { where: { id: lineCostCenterId } });
+          if (cc?.code?.includes('AKAP')) {
+            const bu = await manager.findOne(BusinessUnitEntity, { where: { code: 'AKAP' } });
+            if (bu) lineBusinessUnitId = bu.id;
+          } else if (cc?.code?.includes('WISATA')) {
+            const bu = await manager.findOne(BusinessUnitEntity, { where: { code: 'WISATA' } });
+            if (bu) lineBusinessUnitId = bu.id;
+          }
+        }
+
         journalLines.push({
           lineNo: lineNo++,
           accountId: line.accountId,
           debit: line.amount,
           credit: 0,
           description: line.description,
-          tripId: line.tripId,
+          tripId: lineTripId,
           tripLegId: line.tripLegId,
           vehicleId: line.vehicleId,
-          costCenterId: line.costCenterId,
-          businessUnitId: line.businessUnitId,
+          costCenterId: lineCostCenterId,
+          businessUnitId: lineBusinessUnitId,
         });
       }
 
       // Baris Kredit (Utang Usaha Vendor)
+      const firstLineWithBu = journalLines.find((l) => l.businessUnitId);
+      const firstLineWithCc = journalLines.find((l) => l.costCenterId);
       journalLines.push({
         lineNo: lineNo++,
         accountId: invoice.apAccountId,
         debit: 0,
         credit: invoice.totalAmount,
+        costCenterId: firstLineWithCc?.costCenterId,
+        businessUnitId: firstLineWithBu?.businessUnitId,
         description: `Utang ${invoice.vendorName} (${invoice.vendorInvoiceNo || invoice.billNo})`,
       });
 
@@ -783,11 +815,18 @@ export class ApService {
         'lines.account',
         'lines.trip',
         'lines.vehicle',
+        'lines.costCenter',
+        'lines.businessUnit',
         'apAccount',
         'allocations',
         'allocations.payment',
         'journalEntry',
         'journalEntry.lines',
+        'journalEntry.lines.account',
+        'journalEntry.lines.costCenter',
+        'journalEntry.lines.businessUnit',
+        'journalEntry.lines.vehicle',
+        'journalEntry.lines.trip',
       ],
     });
 

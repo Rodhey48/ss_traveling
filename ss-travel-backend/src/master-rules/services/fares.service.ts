@@ -424,6 +424,31 @@ export class FaresService {
         }
       }
 
+      // Fallback jika titik awal/akhir adalah waypoint perantara / titik insiden (misal KM 214 Tol Cipali),
+      // gunakan kota terminal master rute agar tarif tetap dapat dihitung secara valid
+      if (!regulerMatch && matchedRoute) {
+        const normRouteOrigin = normalizeCity(matchedRoute.origin);
+        const normRouteDest = normalizeCity(matchedRoute.destination);
+        regulerMatch = await this.matrixRepo.findOne({
+          where: [
+            {
+              fareSeasonId: regulerSeason.id,
+              origin: normRouteOrigin,
+              destination: normRouteDest,
+              seatClassId: dto.seatClassId,
+              isActive: true,
+            },
+            {
+              fareSeasonId: regulerSeason.id,
+              routeId: matchedRoute.id,
+              seatClassId: dto.seatClassId,
+              isActive: true,
+            },
+          ],
+          relations: ['seatClass', 'route'],
+        });
+      }
+
       if (regulerMatch) {
         return {
           amount: Number(regulerMatch.amount),

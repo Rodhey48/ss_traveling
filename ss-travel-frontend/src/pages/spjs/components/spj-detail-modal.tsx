@@ -196,6 +196,13 @@ export default function SpjDetailModal({
           </Badge>
         );
       case 'COMPLETED':
+        if (spj.notes?.includes('Breakdown') || (spj.replacementSpjs && spj.replacementSpjs.length > 0)) {
+          return (
+            <Badge className="bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 font-semibold text-[10px]">
+              DITUTUP (Breakdown di Tol)
+            </Badge>
+          );
+        }
         return (
           <Badge variant="secondary" className="font-semibold text-[10px] border border-border">
             COMPLETED (Tiba Pool)
@@ -302,7 +309,7 @@ export default function SpjDetailModal({
                 <p className="font-bold text-xs">Dokumen SPJ Pengganti Armada Breakdown (Skenario 3)</p>
                 <p className="text-muted-foreground mt-0.5 leading-relaxed">
                   Perjalanan ini merupakan estafet darurat lanjutan dari SPJ Induk{' '}
-                  <strong className="text-foreground">{spj.parentSpj.spjNo}</strong> ({spj.parentSpj.vehicle?.code}). Omzet muatan tiket diakui terpusat tanpa duplikasi.
+                  <strong className="text-foreground">{spj.parentSpj.spjNo}</strong> (Bus {spj.parentSpj.vehicle?.code || 'Induk'}{spj.parentSpj.vehicle?.plateNumber ? ` - ${spj.parentSpj.vehicle.plateNumber}` : ''}). Omzet muatan tiket diakui terpusat tanpa duplikasi.
                 </p>
               </div>
             </div>

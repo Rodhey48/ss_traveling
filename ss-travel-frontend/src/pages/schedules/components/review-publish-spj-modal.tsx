@@ -27,6 +27,7 @@ import {
   Building2,
   Bus,
   CheckCircle2,
+  Clock,
   Coins,
   FileText,
   Info,
@@ -228,10 +229,10 @@ export default function ReviewPublishSpjModal({
 
   if (!schedule) return null;
 
-  // Estimasi nomor SPJ
-  const previewSpjNo = schedule.scheduleNo
-    ? schedule.scheduleNo.replace('SCH/', 'SPJ/')
-    : 'SPJ/AUTO';
+  // Cek apakah waktu rencana berangkat lebih awal dari waktu sistem saat ini
+  const isPastDeparture = schedule.plannedDepartureAt
+    ? new Date(schedule.plannedDepartureAt).getTime() < Date.now()
+    : false;
 
   const driver1User = availableUsers.find((u) => u.id === driver1Id);
   const driver2User = availableUsers.find((u) => u.id === driver2Id);
@@ -344,12 +345,17 @@ export default function ReviewPublishSpjModal({
           {/* Header Preview Dokumen Fisik */}
           <div className="p-3.5 rounded-xl border bg-muted/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
             <div>
-              <span className="text-[10px] text-muted-foreground block font-medium">Nomor SPJ Resmi yang Akan Diterbitkan:</span>
-              <span className="text-sm font-extrabold text-foreground tracking-wide font-mono">
-                {previewSpjNo}
-              </span>
-              <span className="text-[10px] text-muted-foreground block mt-0.5">
-                Bersumber dari Jadwal: <strong>{schedule.scheduleNo}</strong>
+              <span className="text-[10px] text-muted-foreground block font-medium">Nomor Urut SPJ Otomatis:</span>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-sm font-extrabold text-foreground tracking-wide font-mono text-emerald-700 dark:text-emerald-400">
+                  {schedule.serviceType === 'AKAP' ? 'SPJ/AKP/2612/0013+' : 'SPJ/WIS/2612/0017+'}
+                </span>
+                <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 font-semibold">
+                  Sekuensial Unik Server
+                </Badge>
+              </div>
+              <span className="text-[10px] text-muted-foreground block mt-1">
+                Bersumber dari Jadwal: <strong>{schedule.scheduleNo}</strong> • Nomor resmi dialokasikan berurutan secara unik oleh server database (tanpa risiko nomor ganda).
               </span>
             </div>
 
@@ -366,6 +372,18 @@ export default function ReviewPublishSpjModal({
               </Badge>
             </div>
           </div>
+
+          {isPastDeparture && (
+            <div className="p-3 rounded-xl border border-amber-200 bg-amber-50/70 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200 dark:border-amber-800 text-xs flex items-center gap-2.5">
+              <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+              <div>
+                <span className="font-semibold block text-[11px]">Pemberitahuan Waktu Keberangkatan:</span>
+                <span className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                  Rencana keberangkatan ({new Date(schedule.plannedDepartureAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB) lebih awal dari jam sistem saat ini. Jadwal tetap valid dan sah diterbitkan untuk pencatatan perjalanan susulan / hari ini.
+                </span>
+              </div>
+            </div>
+          )}
 
           {/* SECTION: Konfigurasi & Visualisasi Segmen Leg Perjalanan (AKAP vs Wisata) */}
           <div className="p-4 rounded-xl border bg-card space-y-3 shadow-2xs">

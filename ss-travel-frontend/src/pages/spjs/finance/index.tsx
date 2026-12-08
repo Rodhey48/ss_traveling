@@ -147,17 +147,27 @@ export default function SpjFinancePage() {
     if (!id) return;
     setLoading(true);
     try {
-      const spjRes = await SpjService.getSpj(id);
+      const [spjRes, ujData] = await Promise.all([
+        SpjService.getSpj(id),
+        SpjFinanceService.getUj(id).catch(() => null),
+      ]);
       setSpj(spjRes);
+      if (ujData) setUj(ujData);
 
-      await Promise.all([
+      // Segera buka tampilan (non-blocking) agar halaman langsung responsif
+      setLoading(false);
+
+      // Muat rincian lanjutan secara asinkron di latar belakang
+      Promise.all([
         loadFinanceData(id),
         loadAccounts(id),
         loadAgentsAndSeatClasses(spjRes),
-      ]);
-    } catch {
+      ]).catch((bgErr) => {
+        console.warn('Latar belakang pembukuan selesai dimuat dengan peringatan:', bgErr);
+      });
+    } catch (err) {
+      console.error('Error memuat data dasar SPJ:', err);
       toast.error('Gagal memuat rincian SPJ.');
-    } finally {
       setLoading(false);
     }
   };
@@ -577,6 +587,7 @@ export default function SpjFinancePage() {
           <SectionUj
             uj={uj}
             canDisburseUj={canDisburseUj}
+            canManageSpj={canManageSpj}
             isDraft={isDraft}
             isTripInProgress={isTripInProgress}
             isTripCompleted={isTripCompleted}
@@ -603,8 +614,12 @@ export default function SpjFinancePage() {
               setAdditionalReqOpen(true);
             }}
             onOpenRollover={() => {
-              if (!isTripInProgress) {
-                toast.info('Estafet rollover saldo UJ hanya aktif saat armada bus sedang dalam perjalanan (status: IN_PROGRESS).');
+              if (spj?.financialStatus === 'SETTLED') {
+                toast.info('Estafet rollover saldo UJ tidak dapat dilakukan karena SPJ sudah berstatus SETTLED.');
+                return;
+              }
+              if (Number(uj?.balance || 0) <= 0) {
+                toast.info('Tidak ada sisa saldo UJ yang dapat diestafetkan.');
                 return;
               }
               setRolloverOpen(true);
@@ -853,6 +868,7 @@ export default function SpjFinancePage() {
         open={rolloverOpen}
         onOpenChange={setRolloverOpen}
         spjId={id}
+        currentSpj={spj}
         defaultAmount={uj?.balance ? String(uj.balance) : '0'}
         availableSpjs={availableSpjs}
         onSuccess={() => {

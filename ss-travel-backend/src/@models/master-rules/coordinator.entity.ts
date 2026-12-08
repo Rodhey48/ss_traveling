@@ -65,6 +65,9 @@ export class CoordinatorEntity extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   notes?: string;
 
+  @Column({ type: 'timestamptz', nullable: true, name: 'deletedAt' })
+  deletedAt?: Date;
+
   @OneToMany('CoordinatorFeeRuleEntity', (rule: CoordinatorFeeRuleEntity) => rule.coordinator)
   feeRules?: CoordinatorFeeRuleEntity[];
 }

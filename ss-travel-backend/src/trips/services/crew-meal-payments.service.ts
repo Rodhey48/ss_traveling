@@ -429,7 +429,14 @@ export class CrewMealPaymentsService {
   ): Promise<CrewMealPaymentEntity[]> {
     const spj = await this.spjRepo.findOne({
       where: { id: spjId },
-      relations: ['crewAssignments', 'vehicle', 'legs', 'revenueDeclarations'],
+      relations: [
+        'crewAssignments',
+        'vehicle',
+        'legs',
+        'revenueDeclarations',
+        'parentSpj',
+        'parentSpj.vehicle',
+      ],
     });
 
     if (!spj) {
@@ -446,7 +453,7 @@ export class CrewMealPaymentsService {
       );
     }
 
-    const capacity = spj.vehicle?.capacity || 24;
+    const capacity = spj.parentSpj?.vehicle?.capacity || spj.vehicle?.capacity || 24;
     const maxLegPax = spj.legs?.reduce((max, l) => Math.max(max, l.passengerCount || 0), 0) || 0;
     const totalTickets = spj.revenueDeclarations?.reduce((sum, r) => sum + (r.ticketCount || 0), 0) || 0;
     const currentMaxPax = Math.max(maxLegPax, totalTickets);

@@ -89,6 +89,21 @@ export class CoordinationFeesController {
     };
   }
 
+  @Put('batches/:id')
+  @RequirePermissions('Finance:update')
+  @ApiOperation({ summary: 'Perbarui nomor referensi transfer bank atau catatan batch koordinasi' })
+  async updateBatch(
+    @Param('id') id: string,
+    @Body() dto: { referenceNumber?: string; receiptUrl?: string; notes?: string },
+  ) {
+    const data = await this.coordinationFeesService.updateBatch(id, dto);
+    return {
+      status: true,
+      message: 'Data batch koordinasi berhasil diperbarui',
+      data,
+    };
+  }
+
   @Get('rules')
   @RequirePermissions('Finance:read')
   @ApiOperation({ summary: 'Daftar aturan tarif koordinasi per zona' })

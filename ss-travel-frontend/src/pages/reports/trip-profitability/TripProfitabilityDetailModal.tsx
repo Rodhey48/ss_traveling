@@ -278,11 +278,15 @@ export function TripProfitabilityDetailModal({
                   ) : (
                     <div>
                       <span className="font-semibold text-foreground block">
-                        {detail.info.paxCount} Pax (Total Kumulatif PP)
+                        {detail.info.hasReplacement
+                          ? `${detail.info.paxCount} Pax Unik (Estafet Oper Penumpang)`
+                          : `${detail.info.paxCount} Pax (Total Kumulatif PP)`}
                       </span>
                       <span className="text-[10px] text-muted-foreground block font-mono">
-                        {detail.info.paxBreakdownText ||
-                          `Kapasitas Bus: ${detail.info.vehicleCapacity || 24} Kursi/Leg`}
+                        {detail.info.hasReplacement
+                          ? `Deduplikasi Estafet Armada (${detail.info.vehicleCode || 'SS-08 ➔ SS-10'})`
+                          : detail.info.paxBreakdownText ||
+                            `Kapasitas Bus: ${detail.info.vehicleCapacity || 24} Kursi/Leg`}
                       </span>
                     </div>
                   )}
@@ -392,7 +396,9 @@ export function TripProfitabilityDetailModal({
                                 <Badge
                                   variant="outline"
                                   className={`text-[9px] px-1.5 py-0 ${
-                                    item.channel === 'CASHIER_DRAWER' || item.channel === 'UJ_RETURN'
+                                    item.channel === 'ROLLOVER'
+                                      ? 'border-indigo-300 text-indigo-700 bg-indigo-50 dark:bg-indigo-950/40'
+                                      : item.channel === 'CASHIER_DRAWER' || item.channel === 'UJ_RETURN'
                                       ? 'border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40'
                                       : 'border-blue-300 text-blue-700 bg-blue-50 dark:bg-blue-950/40'
                                   }`}
@@ -400,7 +406,9 @@ export function TripProfitabilityDetailModal({
                                   {item.channel === 'CASHIER_DRAWER'
                                     ? '💵 Masuk Laci Kasir'
                                     : item.channel === 'UJ_RETURN'
-                                    ? '↩️ Pengembalian Sisa UJ'
+                                    ? '↩️ Pengembalian Fisik Sisa UJ'
+                                    : item.channel === 'ROLLOVER'
+                                    ? '⇄ Estafet Rollover (Bus Pengganti)'
                                     : '🏦 Transfer Bank Kantor'}
                                 </Badge>
                                 {item.reference && (
@@ -469,7 +477,7 @@ export function TripProfitabilityDetailModal({
                           </h4>
                         </div>
                         <Badge variant="secondary" className="bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200 text-[10px] font-mono">
-                          Modal UJ: Rp {Number(bookkeeping?.cashOutflow?.totalUjDisbursed || 0).toLocaleString('id-ID')}
+                          Modal Kasir: Rp {Number(bookkeeping?.cashOutflow?.totalCashDisbursedFromDrawer || bookkeeping?.cashOutflow?.totalUjDisbursed || 0).toLocaleString('id-ID')}
                         </Badge>
                       </div>
 
@@ -492,38 +500,27 @@ export function TripProfitabilityDetailModal({
                           </div>
                         ))}
 
-                        <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-zinc-800 text-xs">
-                          <span className="font-medium text-foreground flex items-center gap-1">
-                            <Wallet className="w-3.5 h-3.5 text-blue-500" />
-                            Sisa Fisik UJ Disetor ke Laci Kasir:
-                          </span>
-                          {(() => {
-                            const ret = Number(bookkeeping?.cashOutflow?.totalUjReturned || 0);
-                            const disb = Number(bookkeeping?.cashOutflow?.totalUjDisbursed || 0);
-                            const spent = Number(bookkeeping?.cashOutflow?.totalSpentOnRoad || 0);
-                            const unreturned = disb - spent - ret;
-                            const isSettled = detail.info.status === 'SETTLED';
+                        <div className="space-y-1.5 pt-1 border-t border-slate-100 dark:border-zinc-800 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium text-foreground flex items-center gap-1">
+                              <Wallet className="w-3.5 h-3.5 text-blue-500" />
+                              Sisa Fisik UJ Disetor ke Laci Kasir:
+                            </span>
+                            <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                              Rp {Number(bookkeeping?.cashOutflow?.totalCashReturnedToDrawer || 0).toLocaleString('id-ID')}
+                            </span>
+                          </div>
 
-                            if (ret > 0) {
-                              return (
-                                <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
-                                  Rp {ret.toLocaleString('id-ID')}
-                                </span>
-                              );
-                            }
-                            if (!isSettled && unreturned > 0) {
-                              return (
-                                <span className="font-mono text-muted-foreground text-[11px]">
-                                  Rp 0 (Belum Disetor Kru - Sisa Rp {unreturned.toLocaleString('id-ID')})
-                                </span>
-                              );
-                            }
-                            return (
-                              <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
-                                Rp 0
+                          {Number(bookkeeping?.cashOutflow?.totalRolloverReturned || 0) > 0 && (
+                            <div className="flex items-center justify-between text-indigo-700 dark:text-indigo-400">
+                              <span className="font-medium flex items-center gap-1">
+                                <span>⇄</span> Estafet Sisa UJ ke Bus Pengganti:
                               </span>
-                            );
-                          })()}
+                              <span className="font-mono font-bold">
+                                Rp {Number(bookkeeping?.cashOutflow?.totalRolloverReturned || 0).toLocaleString('id-ID')}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -773,7 +770,22 @@ export function TripProfitabilityDetailModal({
                         Rp {Number(bookkeeping?.summary?.netCashierDeskCash || 0).toLocaleString('id-ID')}
                       </span>
                       <span className="text-[10px] text-muted-foreground">
-                        Masuk Rp {Number(bookkeeping?.cashInflow?.totalCashDesk || 0).toLocaleString('id-ID')} - Modal UJ Rp {Number(bookkeeping?.cashOutflow?.totalUjDisbursed || 0).toLocaleString('id-ID')}
+                        {(() => {
+                          const cashDesk = Number(bookkeeping?.cashInflow?.totalCashDesk || 0);
+                          const cashDisb = Number(
+                            bookkeeping?.cashOutflow?.totalCashDisbursedFromDrawer ??
+                              bookkeeping?.cashOutflow?.totalUjDisbursed ??
+                              0,
+                          );
+                          const rolloverDisb = Number(bookkeeping?.cashOutflow?.totalRolloverDisbursed || 0);
+
+                          return (
+                            <>
+                              Masuk Rp {cashDesk.toLocaleString('id-ID')} - Modal Kasir Rp {cashDisb.toLocaleString('id-ID')}
+                              {rolloverDisb > 0 && ` (Rollover UJ: Rp ${rolloverDisb.toLocaleString('id-ID')})`}
+                            </>
+                          );
+                        })()}
                       </span>
                     </div>
 
@@ -845,7 +857,11 @@ export function TripProfitabilityDetailModal({
 
                     <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-800 border border-slate-100 dark:border-zinc-700">
                       <span className="text-[11px] text-muted-foreground block">
-                        {detail.info.status !== 'SETTLED' ? 'Estimasi Margin Bersih' : 'Margin Setelah Hak Kru'}
+                        {Number(detail.info.crewCost) > 0
+                          ? 'Margin Bersih (Biaya Kru Sudah Termasuk)'
+                          : detail.info.status !== 'SETTLED'
+                          ? 'Estimasi Margin Bersih'
+                          : 'Margin Setelah Hak Kru'}
                       </span>
                       <span
                         className={`text-sm font-bold font-mono block mt-0.5 ${
@@ -857,7 +873,9 @@ export function TripProfitabilityDetailModal({
                         Rp {Number(bookkeeping?.summary?.netMarginAfterCrew || margin).toLocaleString('id-ID')}
                       </span>
                       <span className="text-[10px] text-muted-foreground">
-                        {detail.info.status !== 'SETTLED'
+                        {Number(detail.info.crewCost) > 0
+                          ? 'Hak kru telah dibukukan di pos beban operasional'
+                          : detail.info.status !== 'SETTLED'
                           ? 'Estimasi laba bersih setelah hak kru'
                           : 'Margin bersih komprehensif trip'}
                       </span>
@@ -1262,6 +1280,23 @@ export function TripProfitabilityDetailModal({
                       </tbody>
                     </table>
                   </div>
+
+                  {/* Catatan Status Akrual Biaya Koordinasi Lapangan */}
+                  {bookkeeping?.outstandingLiabilities?.items?.some((i) =>
+                    i.category.toLowerCase().includes('koordinasi'),
+                  ) && (
+                    <div className="p-3 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 rounded-xl flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                      <Coins className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <span className="font-semibold block">
+                          Status Jasa Koordinasi Lapangan (Rp 240.000):
+                        </span>
+                        <span className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed block">
+                          Kewajiban koordinasi telah tercatat operasional di sistem (lihat tab <strong>Buku Pembukuan ➔ Kewajiban</strong>). Sesuai aturan akuntansi <em>Titik Beku (Freeze Point)</em>, jurnal akrual GL (Debit 52105 Beban Koordinasi, Kredit 22102 Utang Koordinasi) baru diposting otomatis ke Buku Besar saat status SPJ armada menjadi <strong>COMPLETED</strong> atau <strong>SETTLED</strong> untuk mencegah multi-reversal selama perjalanan berlangsung.
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* BOTTOM WATERFALL EQUATION */}
