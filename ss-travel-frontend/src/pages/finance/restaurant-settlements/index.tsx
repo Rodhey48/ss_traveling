@@ -92,6 +92,9 @@ export default function RestaurantSettlementsPage() {
   // Filter states
   const [restaurantFilter, setRestaurantFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [sortDirection, setSortDirection] = useState<'ASC' | 'DESC'>('DESC');
 
   // Selection states
   const [selectedRecordIds, setSelectedRecordIds] = useState<string[]>([]);
@@ -126,8 +129,15 @@ export default function RestaurantSettlementsPage() {
         RestaurantSettlementService.getPendingRecords({
           restaurantId: restaurantFilter === 'ALL' ? undefined : restaurantFilter,
           search: searchQuery || undefined,
+          dateFrom: dateFrom || undefined,
+          dateTo: dateTo || undefined,
+          sortDirection,
         }),
-        RestaurantSettlementService.getBatches(),
+        RestaurantSettlementService.getBatches({
+          dateFrom: dateFrom || undefined,
+          dateTo: dateTo || undefined,
+          sortDirection,
+        }),
         RestaurantSettlementService.getRestaurants(),
         CashBankService.findAllBankAccounts(),
         CashBankService.findAllCashAccounts({ includeInactive: false }),
@@ -161,7 +171,15 @@ export default function RestaurantSettlementsPage() {
 
   useEffect(() => {
     loadData();
-  }, [restaurantFilter, searchQuery]);
+  }, [restaurantFilter, searchQuery, dateFrom, dateTo, sortDirection]);
+
+  const isFilterActive = restaurantFilter !== 'ALL' || searchQuery.trim() !== '' || dateFrom !== '' || dateTo !== '' || sortDirection !== 'DESC';
+
+  const resetDateFilters = () => {
+    setDateFrom('');
+    setDateTo('');
+    setSortDirection('DESC');
+  };
 
   const toggleSelectRecord = (id: string) => {
     const record = pendingRecords.find((r) => r.id === id);
@@ -294,8 +312,6 @@ export default function RestaurantSettlementsPage() {
     setTimeout(() => setCopiedWA(false), 3000);
   };
 
-  const isFilterActive = restaurantFilter !== 'ALL' || searchQuery.trim() !== '';
-
   return (
     <div className="p-6 space-y-6 max-w-full">
       {/* Header Halaman */}
@@ -386,6 +402,28 @@ export default function RestaurantSettlementsPage() {
                   />
                 </div>
 
+                <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span className="whitespace-nowrap">Terbit SPJ dari</span>
+                    <Input type="date" aria-label="Tanggal terbit SPJ mulai" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} className="h-8.5 w-36 text-xs" />
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span className="whitespace-nowrap">sampai</span>
+                    <Input type="date" aria-label="Tanggal terbit SPJ sampai" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} className="h-8.5 w-36 text-xs" />
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-muted-foreground whitespace-nowrap">Urutkan</span>
+                  <Select value={sortDirection} onValueChange={(v: 'ASC' | 'DESC') => setSortDirection(v)}>
+                    <SelectTrigger className="h-8.5 w-36 text-xs" aria-label="Urutan tanggal terbit SPJ"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="DESC" className="text-xs">Terbaru dahulu</SelectItem>
+                      <SelectItem value="ASC" className="text-xs">Terlama dahulu</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 {isFilterActive && (
                   <Button
                     variant="ghost"
@@ -393,6 +431,7 @@ export default function RestaurantSettlementsPage() {
                     onClick={() => {
                       setRestaurantFilter('ALL');
                       setSearchQuery('');
+                      resetDateFilters();
                     }}
                     className="h-8.5 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1"
                   >
@@ -437,6 +476,7 @@ export default function RestaurantSettlementsPage() {
                   <TableRow>
                     <TableHead className="w-10 text-center sticky left-0 z-20 bg-slate-50 dark:bg-zinc-900">Pilih</TableHead>
                     <TableHead className="text-xs font-semibold sticky left-10 z-20 bg-slate-50 dark:bg-zinc-900 min-w-44 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">No. SPJ &amp; Bus</TableHead>
+                    <TableHead className="text-xs font-semibold min-w-32">Tanggal Terbit SPJ</TableHead>
                     <TableHead className="text-xs font-semibold">Rute Perjalanan</TableHead>
                     <TableHead className="text-xs font-semibold">Restoran Mitra Singgah</TableHead>
                     <TableHead className="text-xs font-semibold text-center">Manifes Pax</TableHead>
@@ -450,14 +490,14 @@ export default function RestaurantSettlementsPage() {
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="text-center py-10 text-xs text-muted-foreground">
+                      <TableCell colSpan={11} className="text-center py-10 text-xs text-muted-foreground">
                         <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-primary" />
                         Memuat daftar tagihan restoran mitra...
                       </TableCell>
                     </TableRow>
                   ) : pendingRecords.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="text-center py-12 text-xs text-muted-foreground">
+                      <TableCell colSpan={11} className="text-center py-12 text-xs text-muted-foreground">
                         🎉 Tidak ada tagihan kupon makan yang tertunda. Seluruh kupon SPJ telah lunas ditransfer gelondongan.
                       </TableCell>
                     </TableRow>
@@ -524,6 +564,11 @@ export default function RestaurantSettlementsPage() {
                                 <span>📖</span> Akrual GL
                               </Badge>
                             )}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                            {record.spj?.issuedAt
+                              ? new Date(record.spj.issuedAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })
+                              : '-'}
                           </TableCell>
                           <TableCell className="text-xs font-medium">
                             {record.spjLeg ? (
@@ -614,6 +659,34 @@ export default function RestaurantSettlementsPage() {
         {/* TAB 2: RIWAYAT PEMBAYARAN GELONDONGAN (BATCHES)           */}
         {/* ========================================================= */}
         <TabsContent value="batches" className="space-y-4">
+          <Card className="border border-slate-200/80 dark:border-white/10 shadow-2xs">
+            <CardContent className="p-4 flex flex-col sm:flex-row sm:items-end gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="restaurant-batch-date-from" className="text-[11px] text-muted-foreground">Tanggal transfer dari</Label>
+                <Input id="restaurant-batch-date-from" type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} className="h-8.5 w-44 text-xs" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="restaurant-batch-date-to" className="text-[11px] text-muted-foreground">sampai</Label>
+                <Input id="restaurant-batch-date-to" type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} className="h-8.5 w-44 text-xs" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] text-muted-foreground">Urutan tanggal transfer</Label>
+                <Select value={sortDirection} onValueChange={(v: 'ASC' | 'DESC') => setSortDirection(v)}>
+                  <SelectTrigger className="h-8.5 w-44 text-xs" aria-label="Urutan tanggal transfer"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="DESC" className="text-xs">Terbaru dahulu</SelectItem>
+                    <SelectItem value="ASC" className="text-xs">Terlama dahulu</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {(dateFrom || dateTo || sortDirection !== 'DESC') && (
+                <Button variant="ghost" size="sm" onClick={resetDateFilters} className="h-8.5 text-xs gap-1">
+                  <RotateCcw className="w-3.5 h-3.5" /> Reset tanggal
+                </Button>
+              )}
+              <div className="sm:ml-auto text-xs text-muted-foreground sm:pb-2">{batches.length} batch</div>
+            </CardContent>
+          </Card>
           <Card className="border border-slate-200/80 dark:border-white/10 shadow-2xs overflow-hidden">
             <CardHeader className="p-4 pb-2 border-b border-border/50 bg-slate-50/50 dark:bg-zinc-900/30">
               <CardTitle className="text-sm font-bold flex items-center gap-2">

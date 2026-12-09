@@ -201,8 +201,8 @@ export class PettyCashService {
       .leftJoinAndSelect('t.verifiedByUser', 'verifier')
       .leftJoinAndSelect('t.journalEntry', 'journal')
       .where('t.isActive = true')
-      .orderBy('t.transactionDate', 'DESC')
-      .addOrderBy('t.createdAt', 'DESC');
+      .orderBy('t.transactionDate', filter.sortDirection || 'DESC')
+      .addOrderBy('t.createdAt', filter.sortDirection || 'DESC');
 
     if (filter.startDate) {
       qb.andWhere('t.transactionDate >= :startDate', { startDate: filter.startDate });

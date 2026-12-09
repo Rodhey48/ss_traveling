@@ -62,8 +62,8 @@ export class CrewSettlementsController {
   @Get('batches')
   @RequirePermissions('Finance:read')
   @ApiOperation({ summary: 'Riwayat batch transfer pembayaran kompensasi kru' })
-  async getBatches() {
-    const data = await this.crewSettlementsService.getBatches();
+  async getBatches(@Query() query: CrewSettlementFilterDto) {
+    const data = await this.crewSettlementsService.getBatches(query);
     return {
       status: true,
       message: 'Riwayat batch pembayaran kompensasi kru berhasil diambil',

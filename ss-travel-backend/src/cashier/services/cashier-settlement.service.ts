@@ -45,6 +45,14 @@ import { CoordinationFeesService } from '../../finance/services/coordination-fee
 import { MoneyHelper } from '../../@common/helpers/money.helper';
 import { CreateSettlementDto, CashierFilterQueryDto } from '../../@dto/cashier';
 
+const dateAfterInclusiveEnd = (date: string): string => {
+  const end = new Date(`${date}T00:00:00.000Z`);
+  end.setUTCDate(end.getUTCDate() + 1);
+  return `${end.toISOString().slice(0, 10)}T00:00:00+07:00`;
+};
+
+const dateAtJakartaStart = (date: string): string => `${date}T00:00:00+07:00`;
+
 export interface SettlementSummaryResult {
   spj: SpjEntity;
   existingSettlement: CrewCashSettlementEntity | null;
@@ -146,7 +154,20 @@ export class CashierSettlementService {
       qb.andWhere('settlements.status = :settleStatus', { settleStatus: query.status });
     }
 
-    qb.orderBy('spj.createdAt', 'DESC');
+    const dateExpression = 'COALESCE(spj.operationallyCompletedAt, spj.issuedAt, spj.createdAt)';
+    if (query.startDate) {
+      qb.andWhere(`${dateExpression} >= :startDate`, { startDate: dateAtJakartaStart(query.startDate) });
+    }
+    if (query.endDate) {
+      qb.andWhere(`${dateExpression} < :endDateExclusive`, {
+        endDateExclusive: dateAfterInclusiveEnd(query.endDate),
+      });
+    }
+
+    const direction = query.sortDirection || 'DESC';
+    qb.orderBy('spj.operationallyCompletedAt', direction, 'NULLS LAST')
+      .addOrderBy('spj.issuedAt', direction, 'NULLS LAST')
+      .addOrderBy('spj.createdAt', direction);
 
     const page = query.page || 1;
     const limit = query.limit || 10;
@@ -180,7 +201,19 @@ export class CashierSettlementService {
       });
     }
 
-    qb.orderBy('s.createdAt', 'DESC');
+    const dateExpression = 'COALESCE(s.submittedAt, s.createdAt)';
+    if (query.startDate) {
+      qb.andWhere(`${dateExpression} >= :startDate`, { startDate: dateAtJakartaStart(query.startDate) });
+    }
+    if (query.endDate) {
+      qb.andWhere(`${dateExpression} < :endDateExclusive`, {
+        endDateExclusive: dateAfterInclusiveEnd(query.endDate),
+      });
+    }
+
+    const direction = query.sortDirection || 'DESC';
+    qb.orderBy('s.submittedAt', direction, 'NULLS LAST')
+      .addOrderBy('s.createdAt', direction);
 
     const page = query.page || 1;
     const limit = query.limit || 10;

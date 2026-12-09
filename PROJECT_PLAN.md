@@ -32,8 +32,8 @@ Transformasi operasional manual (Excel/kertas) menjadi sistem ERP berbasis web y
 ---
 
 ## 5. Status Verifikasi Kualitas
-*   **Backend Unit Tests:** 36 Test Suites, 282 Tests Passing 100%.
-*   **Backend E2E Tests:** 6 Test Suites, 43 Tests Passing 100%.
+*   **Backend Unit Tests:** 36 Test Suites, 295 Tests Passing 100%.
+*   **Backend E2E Tests:** 6 Test Suites, 44 Tests Passing 100%.
 *   **Backend Build:** `yarn build` NestJS sukses 100%.
 *   **Frontend Build:** `yarn build` Vite React sukses 100% (0 errors, 0 warnings).
 

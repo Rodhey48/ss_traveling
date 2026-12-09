@@ -8,6 +8,7 @@ import {
   ValidateNested,
   IsDateString,
   Min,
+  IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -108,6 +109,11 @@ export class ApPaymentQueryDto {
   @IsDateString()
   @IsOptional()
   endDate?: string;
+
+  @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC', description: 'Urutan tanggal pembayaran' })
+  @IsOptional()
+  @IsIn(['ASC', 'DESC'])
+  sortDirection?: 'ASC' | 'DESC' = 'DESC';
 
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()

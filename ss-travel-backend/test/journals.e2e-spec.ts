@@ -13,6 +13,7 @@ describe('Accounting Core & Journals E2E Verification', () => {
   let cashAccountId: string;
   let expenseAccountId: string;
   let createdJournalId: string;
+  let createdJournalNo: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -146,11 +147,12 @@ describe('Accounting Core & Journals E2E Verification', () => {
     expect(res.body.data.lines.length).toBe(2);
 
     createdJournalId = res.body.data.id;
+    createdJournalNo = res.body.data.journalNo;
   });
 
   it('should retrieve the list of journals including the newly created journal', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/v1/journals')
+      .get(`/api/v1/journals?search=${encodeURIComponent(createdJournalNo)}`)
       .set('x-device-id', deviceId)
       .set('User-Agent', userAgent)
       .set('Authorization', `Bearer ${accountantToken}`)

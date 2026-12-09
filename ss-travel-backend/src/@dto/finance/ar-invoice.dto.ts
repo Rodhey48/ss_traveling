@@ -9,6 +9,7 @@ import {
   IsDateString,
   IsBoolean,
   Min,
+  IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -194,6 +195,11 @@ export class ArInvoiceQueryDto {
   @IsDateString()
   @IsOptional()
   endDate?: string;
+
+  @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC', description: 'Urutan tanggal faktur' })
+  @IsOptional()
+  @IsIn(['ASC', 'DESC'])
+  sortDirection?: 'ASC' | 'DESC' = 'DESC';
 
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()

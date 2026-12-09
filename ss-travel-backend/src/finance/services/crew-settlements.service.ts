@@ -74,6 +74,7 @@ export class CrewSettlementsService {
    * Mengambil daftar kompensasi kru yang belum dicairkan (Status: PENDING)
    */
   async getPendingPayments(filter?: CrewSettlementFilterDto) {
+    const sortDirection = filter?.sortDirection === 'ASC' ? 'ASC' : 'DESC';
     const qb = this.paymentRepo
       .createQueryBuilder('pay')
       .leftJoinAndSelect('pay.crew', 'crew')
@@ -103,7 +104,22 @@ export class CrewSettlementsService {
       );
     }
 
-    qb.orderBy('pay.createdAt', 'ASC').addOrderBy('crew.name', 'ASC');
+    if (filter?.dateFrom) {
+      qb.andWhere('spj.issuedAt >= :dateFrom', {
+        dateFrom: `${filter.dateFrom}T00:00:00+07:00`,
+      });
+    }
+    if (filter?.dateTo) {
+      const end = new Date(`${filter.dateTo}T00:00:00.000Z`);
+      end.setUTCDate(end.getUTCDate() + 1);
+      qb.andWhere('spj.issuedAt < :dateToExclusive', {
+        dateToExclusive: `${end.toISOString().slice(0, 10)}T00:00:00+07:00`,
+      });
+    }
+
+    qb.orderBy('spj.issuedAt', sortDirection)
+      .addOrderBy('pay.createdAt', sortDirection)
+      .addOrderBy('crew.name', sortDirection);
 
     const payments = await qb.getMany();
 
@@ -428,8 +444,9 @@ export class CrewSettlementsService {
   /**
    * Mengambil riwayat batch pembayaran hak kru
    */
-  async getBatches() {
-    const rawBatches = await this.paymentRepo
+  async getBatches(filter?: CrewSettlementFilterDto) {
+    const sortDirection = filter?.sortDirection === 'ASC' ? 'ASC' : 'DESC';
+    const qb = this.paymentRepo
       .createQueryBuilder('p')
       .select('p.receipt_ref', 'batchNo')
       .addSelect('MAX(p.paid_at)', 'paidAt')
@@ -439,9 +456,24 @@ export class CrewSettlementsService {
       .leftJoin('p.bankAccount', 'bank')
       .addSelect('MAX(bank.bankName)', 'bankName')
       .addSelect('MAX(bank.accountNumber)', 'accountNumber')
-      .where("p.receipt_ref LIKE 'BATCH-KRU-%'")
+      .where("p.receipt_ref LIKE 'BATCH-KRU-%'");
+
+    if (filter?.dateFrom) {
+      qb.andWhere('p.paid_at >= :dateFrom', {
+        dateFrom: `${filter.dateFrom}T00:00:00+07:00`,
+      });
+    }
+    if (filter?.dateTo) {
+      const end = new Date(`${filter.dateTo}T00:00:00.000Z`);
+      end.setUTCDate(end.getUTCDate() + 1);
+      qb.andWhere('p.paid_at < :dateToExclusive', {
+        dateToExclusive: `${end.toISOString().slice(0, 10)}T00:00:00+07:00`,
+      });
+    }
+
+    const rawBatches = await qb
       .groupBy('p.receipt_ref')
-      .orderBy('MAX(p.paid_at)', 'DESC')
+      .orderBy('MAX(p.paid_at)', sortDirection)
       .getRawMany();
 
     const batchKeys = rawBatches.map((b) => `CREW-BATCH-${b.batchNo}`);

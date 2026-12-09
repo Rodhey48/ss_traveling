@@ -1951,6 +1951,7 @@ export interface CashierFilterParams {
   search?: string;
   startDate?: string;
   endDate?: string;
+  sortDirection?: 'ASC' | 'DESC';
   page?: number;
   limit?: number;
 }
@@ -1958,6 +1959,9 @@ export interface CashierFilterParams {
 export interface DiscrepancyFilterParams {
   resolutionStatus?: DiscrepancyResolutionStatus;
   search?: string;
+  startDate?: string;
+  endDate?: string;
+  sortDirection?: 'ASC' | 'DESC';
   page?: number;
   limit?: number;
 }
@@ -2127,6 +2131,7 @@ export interface ApInvoiceFilterParams {
   search?: string;
   startDate?: string;
   endDate?: string;
+  sortDirection?: 'ASC' | 'DESC';
   page?: number;
   limit?: number;
 }
@@ -2136,6 +2141,7 @@ export interface ApPaymentFilterParams {
   paymentMethod?: FinancePaymentMethod;
   startDate?: string;
   endDate?: string;
+  sortDirection?: 'ASC' | 'DESC';
   page?: number;
   limit?: number;
 }
@@ -2344,6 +2350,7 @@ export interface ArInvoiceFilterParams {
   search?: string;
   startDate?: string;
   endDate?: string;
+  sortDirection?: 'ASC' | 'DESC';
   page?: number;
   limit?: number;
 }
@@ -2353,6 +2360,7 @@ export interface ArReceiptFilterParams {
   isDownPayment?: boolean;
   startDate?: string;
   endDate?: string;
+  sortDirection?: 'ASC' | 'DESC';
   page?: number;
   limit?: number;
 }
@@ -2842,6 +2850,7 @@ export interface RejectPettyCashFormData {
 export interface PettyCashFilterParams {
   startDate?: string;
   endDate?: string;
+  sortDirection?: 'ASC' | 'DESC';
   type?: CashTransactionType;
   status?: CashTransactionStatus;
   cashAccountId?: string;

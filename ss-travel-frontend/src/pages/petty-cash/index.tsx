@@ -81,8 +81,9 @@ export default function PettyCashPage() {
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [searchInput, setSearchInput] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
-  const [startDate] = useState<string>('');
-  const [endDate] = useState<string>('');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
+  const [sortDirection, setSortDirection] = useState<'ASC' | 'DESC'>('DESC');
 
   // Pagination states
   const [page, setPage] = useState(1);
@@ -170,6 +171,7 @@ export default function PettyCashPage() {
           search: debouncedSearch || undefined,
           startDate: startDate || undefined,
           endDate: endDate || undefined,
+          sortDirection,
         }),
       ]);
 
@@ -180,7 +182,7 @@ export default function PettyCashPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [selectedCashAccountId, statusFilter, categoryFilter, debouncedSearch, startDate, endDate]);
+  }, [selectedCashAccountId, statusFilter, categoryFilter, debouncedSearch, startDate, endDate, sortDirection]);
 
   useEffect(() => {
     fetchData();
@@ -239,6 +241,9 @@ export default function PettyCashPage() {
     setDebouncedSearch('');
     setStatusFilter('ALL');
     setCategoryFilter('ALL');
+    setStartDate('');
+    setEndDate('');
+    setSortDirection('DESC');
     if (defaultCashId) {
       setSelectedCashAccountId(defaultCashId);
     }
@@ -250,9 +255,12 @@ export default function PettyCashPage() {
       debouncedSearch !== '' ||
       statusFilter !== 'ALL' ||
       categoryFilter !== 'ALL' ||
+      startDate !== '' ||
+      endDate !== '' ||
+      sortDirection !== 'DESC' ||
       (selectedCashAccountId !== '' && selectedCashAccountId !== defaultCashId)
     );
-  }, [debouncedSearch, statusFilter, categoryFilter, selectedCashAccountId, defaultCashId]);
+  }, [debouncedSearch, statusFilter, categoryFilter, startDate, endDate, sortDirection, selectedCashAccountId, defaultCashId]);
 
   // Client-side pagination on fetched transactions
   const total = transactions.length;
@@ -479,23 +487,23 @@ export default function PettyCashPage() {
       )}
 
       {/* Banner SOP Kas Kecil Pool Garasi (Blueprint Addendum v1.14 &amp; v1.15) */}
-      <div className="p-4 rounded-xl border border-indigo-200/70 bg-indigo-50/50 dark:border-indigo-900/40 dark:bg-indigo-950/20 text-xs text-indigo-950 dark:text-indigo-200 flex items-start gap-3 shadow-2xs">
-        <div className="p-1 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5">
-          <Info className="w-4 h-4" />
-        </div>
-        <div className="space-y-1">
-          <p className="font-bold text-sm">
-            Tata Kelola Beban Non-SPJ Garasi Pool
-          </p>
+      <details className="group rounded-xl border border-indigo-200/70 bg-indigo-50/50 text-xs text-indigo-950 shadow-2xs dark:border-indigo-900/40 dark:bg-indigo-950/20 dark:text-indigo-200">
+        <summary className="flex cursor-pointer list-none items-center gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+          <span className="rounded-md bg-indigo-500/10 p-1 text-indigo-600 dark:text-indigo-400"><Info className="h-4 w-4" /></span>
+          <span className="flex-1 font-bold text-sm">Tata Kelola Beban Non-SPJ Garasi Pool</span>
+          <span className="text-[11px] text-indigo-700 dark:text-indigo-300">Lihat panduan</span>
+          <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="space-y-1 border-t border-indigo-200/70 px-4 pb-4 pt-3 leading-relaxed dark:border-indigo-900/40">
           <p className="leading-relaxed">
             Kas kecil pool khusus untuk biaya operasional garasi non-SPJ: <strong>Uang makan standby driver (53105)</strong>, <strong>insentif langsir ke bengkel (53106)</strong>, <strong>snack ameniti kabin (52104)</strong>, dan <strong>cuci bus/ATK (57102)</strong>. Dilarang mencampur biaya Uang Jalan (UJ) perjalanan bus ke kas kecil agar tidak mendistorsi margin ritase trip SPJ.
           </p>
         </div>
-      </div>
+      </details>
 
       {/* Filter Toolbar */}
       <div className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md p-4 rounded-xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8">
           {/* Rekening Kas Selector */}
           <div>
             <label className="text-[11px] font-semibold text-muted-foreground">
@@ -575,7 +583,7 @@ export default function PettyCashPage() {
           </div>
 
           {/* Search Input */}
-          <div className="md:col-span-2">
+          <div className="md:col-span-2 lg:col-span-2">
             <label className="text-[11px] font-semibold text-muted-foreground">
               Cari Transaksi
             </label>
@@ -598,6 +606,25 @@ export default function PettyCashPage() {
                 </button>
               )}
             </div>
+          </div>
+
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Tanggal Dari</label>
+            <Input type="date" value={startDate} max={endDate || undefined} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full h-8.5 text-xs mt-1" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Tanggal Sampai</label>
+            <Input type="date" value={endDate} min={startDate || undefined} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className="w-full h-8.5 text-xs mt-1" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Urutan Tanggal</label>
+            <Select value={sortDirection} onValueChange={(value) => { setSortDirection(value as 'ASC' | 'DESC'); setPage(1); }}>
+              <SelectTrigger className="w-full h-8.5 text-xs mt-1"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="DESC" className="text-xs">DESC · Terbaru dahulu</SelectItem>
+                <SelectItem value="ASC" className="text-xs">ASC · Terlama dahulu</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
 

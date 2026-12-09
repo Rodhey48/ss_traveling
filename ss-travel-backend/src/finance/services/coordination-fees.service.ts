@@ -464,6 +464,7 @@ export class CoordinationFeesService {
   async getPendingCoordinationFees(
     query?: CoordinationFeeFilterDto,
   ): Promise<SpjCoordinationFeeEntity[]> {
+    const sortDirection = query?.sortDirection === 'ASC' ? 'ASC' : 'DESC';
     const qb = this.spjFeeRepo
       .createQueryBuilder('fee')
       .leftJoinAndSelect('fee.spj', 'spj')
@@ -502,7 +503,20 @@ export class CoordinationFeesService {
       );
     }
 
-    qb.orderBy('spj.issuedAt', 'DESC');
+    if (query?.dateFrom) {
+      qb.andWhere('spj.issuedAt >= :dateFrom', {
+        dateFrom: `${query.dateFrom}T00:00:00+07:00`,
+      });
+    }
+    if (query?.dateTo) {
+      const end = new Date(`${query.dateTo}T00:00:00.000Z`);
+      end.setUTCDate(end.getUTCDate() + 1);
+      qb.andWhere('spj.issuedAt < :dateToExclusive', {
+        dateToExclusive: `${end.toISOString().slice(0, 10)}T00:00:00+07:00`,
+      });
+    }
+
+    qb.orderBy('spj.issuedAt', sortDirection).addOrderBy('fee.createdAt', sortDirection);
     return qb.getMany();
   }
 
@@ -692,11 +706,25 @@ export class CoordinationFeesService {
   /**
    * Mengambil riwayat batch pembayaran gelondongan
    */
-  async getBatches(): Promise<CoordinationFeeBatchEntity[]> {
-    const batches = await this.batchRepo.find({
-      relations: ['journal', 'bankAccount', 'createdBy', 'coordinator', 'coordinatorUser'],
-      order: { createdAt: 'DESC' },
-    });
+  async getBatches(query?: CoordinationFeeFilterDto): Promise<CoordinationFeeBatchEntity[]> {
+    const sortDirection = query?.sortDirection === 'ASC' ? 'ASC' : 'DESC';
+    const qb = this.batchRepo
+      .createQueryBuilder('batch')
+      .leftJoinAndSelect('batch.journal', 'journal')
+      .leftJoinAndSelect('batch.bankAccount', 'bankAccount')
+      .leftJoinAndSelect('batch.createdBy', 'createdBy')
+      .leftJoinAndSelect('batch.coordinator', 'coordinator')
+      .leftJoinAndSelect('batch.coordinatorUser', 'coordinatorUser');
+
+    if (query?.dateFrom) {
+      qb.andWhere('batch.paymentDate >= :dateFrom', { dateFrom: query.dateFrom });
+    }
+    if (query?.dateTo) {
+      qb.andWhere('batch.paymentDate <= :dateTo', { dateTo: query.dateTo });
+    }
+    qb.orderBy('batch.paymentDate', sortDirection).addOrderBy('batch.createdAt', sortDirection);
+
+    const batches = await qb.getMany();
 
     for (const b of batches) {
       if (!b.bankAccount && b.bankAccountId) {

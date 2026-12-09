@@ -6,6 +6,7 @@ import {
   IsArray,
   IsDateString,
   IsNumberString,
+  IsIn,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -85,6 +86,21 @@ export class CreateCoordinationFeeBatchDto {
 }
 
 export class CoordinationFeeFilterDto {
+  @ApiPropertyOptional({ description: 'Tanggal awal inklusif (YYYY-MM-DD)' })
+  @IsOptional()
+  @IsDateString()
+  dateFrom?: string;
+
+  @ApiPropertyOptional({ description: 'Tanggal akhir inklusif (YYYY-MM-DD)' })
+  @IsOptional()
+  @IsDateString()
+  dateTo?: string;
+
+  @ApiPropertyOptional({ description: 'Urutan tanggal', enum: ['ASC', 'DESC'], default: 'DESC' })
+  @IsOptional()
+  @IsIn(['ASC', 'DESC'])
+  sortDirection?: 'ASC' | 'DESC';
+
   @ApiPropertyOptional({
     description: 'Filter berdasarkan ID Master Rute',
   })

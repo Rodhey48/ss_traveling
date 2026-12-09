@@ -57,6 +57,9 @@ export default function ApInvoicesPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [vendorTypeFilter, setVendorTypeFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [sortDirection, setSortDirection] = useState<'ASC' | 'DESC'>('DESC');
   const [loading, setLoading] = useState(false);
 
   // Pagination states for Tab 1 (Invoices)
@@ -122,10 +125,16 @@ export default function ApInvoicesPage() {
           search: debouncedSearch || undefined,
           vendorType: vendorTypeFilter !== 'ALL' ? (vendorTypeFilter as ApVendorType) : undefined,
           status: statusFilter !== 'ALL' ? (statusFilter as ApInvoiceStatus) : undefined,
+          startDate: startDate || undefined,
+          endDate: endDate || undefined,
+          sortDirection,
           page: invoicePage,
           limit: invoiceLimit,
         }),
         ApService.getPayments({
+          startDate: startDate || undefined,
+          endDate: endDate || undefined,
+          sortDirection,
           page: paymentPage,
           limit: paymentLimit,
         }),
@@ -140,7 +149,7 @@ export default function ApInvoicesPage() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, vendorTypeFilter, statusFilter, invoicePage, invoiceLimit, paymentPage, paymentLimit]);
+  }, [debouncedSearch, vendorTypeFilter, statusFilter, startDate, endDate, sortDirection, invoicePage, invoiceLimit, paymentPage, paymentLimit]);
 
   useEffect(() => {
     fetchData();
@@ -217,6 +226,17 @@ export default function ApInvoicesPage() {
     setDebouncedSearch('');
     setVendorTypeFilter('ALL');
     setStatusFilter('ALL');
+    setStartDate('');
+    setEndDate('');
+    setSortDirection('DESC');
+    setInvoicePage(1);
+    setPaymentPage(1);
+  };
+
+  const handleResetDateFilters = () => {
+    setStartDate('');
+    setEndDate('');
+    setSortDirection('DESC');
     setInvoicePage(1);
     setPaymentPage(1);
   };
@@ -225,9 +245,12 @@ export default function ApInvoicesPage() {
     return (
       debouncedSearch !== '' ||
       vendorTypeFilter !== 'ALL' ||
-      statusFilter !== 'ALL'
+      statusFilter !== 'ALL' ||
+      startDate !== '' ||
+      endDate !== '' ||
+      sortDirection !== 'DESC'
     );
-  }, [debouncedSearch, vendorTypeFilter, statusFilter]);
+  }, [debouncedSearch, vendorTypeFilter, statusFilter, startDate, endDate, sortDirection]);
 
   // Metrik Ringkasan Header
   const totalUnpaid = invoices
@@ -394,19 +417,19 @@ export default function ApInvoicesPage() {
       )}
 
       {/* Banner SOP Utang Usaha Vendor (Blueprint Bab 8.3 &amp; Skenario 1) */}
-      <div className="p-4 rounded-xl border border-indigo-200/70 bg-indigo-50/50 dark:border-indigo-900/40 dark:bg-indigo-950/20 text-xs text-indigo-950 dark:text-indigo-200 flex items-start gap-3 shadow-2xs">
-        <div className="p-1 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5">
-          <Info className="w-4 h-4" />
-        </div>
-        <div className="space-y-1">
-          <p className="font-bold text-sm">
-            Tata Kelola Faktur Tagihan Vendor AP
-          </p>
+      <details className="group rounded-xl border border-indigo-200/70 bg-indigo-50/50 text-xs text-indigo-950 shadow-2xs dark:border-indigo-900/40 dark:bg-indigo-950/20 dark:text-indigo-200">
+        <summary className="flex cursor-pointer list-none items-center gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+          <span className="rounded-md bg-indigo-500/10 p-1 text-indigo-600 dark:text-indigo-400"><Info className="h-4 w-4" /></span>
+          <span className="flex-1 font-bold text-sm">Tata Kelola Faktur Tagihan Vendor AP</span>
+          <span className="text-[11px] text-indigo-700 dark:text-indigo-300">Lihat panduan</span>
+          <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="space-y-1 border-t border-indigo-200/70 px-4 pb-4 pt-3 leading-relaxed dark:border-indigo-900/40">
           <p className="leading-relaxed">
             Faktur servis makan RM diterbitkan secara berkala melalui penarikan SPJ yang belum ditagihkan dengan proteksi mutlak <strong>Anti-Double Billing</strong>. Tagihan bengkel/derek di jalan (Skenario 3) dialokasikan langsung ke aset bus terkait (`vehicleId`). Seluruh faktur berstatus DRAFT harus disetujui (APPROVED) sebelum dapat dibayarkan melalui meja kasir atau transfer bank korporat.
           </p>
         </div>
-      </div>
+      </details>
 
       {/* TABS & FILTERS */}
       <div className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md p-4 rounded-xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-4">
@@ -527,6 +550,38 @@ export default function ApInvoicesPage() {
             </div>
           </div>
         )}
+
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-t border-slate-200/80 dark:border-white/10 pt-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="grid gap-1">
+              <span className="text-[11px] font-semibold text-muted-foreground">
+                {activeTab === 'invoices' ? 'Tanggal Faktur · Dari' : 'Tanggal Bayar · Dari'}
+              </span>
+              <Input type="date" value={startDate} max={endDate || undefined} onChange={(e) => { setStartDate(e.target.value); setInvoicePage(1); setPaymentPage(1); }} className="h-8 w-40 text-xs" />
+            </label>
+            <label className="grid gap-1">
+              <span className="text-[11px] font-semibold text-muted-foreground">
+                {activeTab === 'invoices' ? 'Tanggal Faktur · Sampai' : 'Tanggal Bayar · Sampai'}
+              </span>
+              <Input type="date" value={endDate} min={startDate || undefined} onChange={(e) => { setEndDate(e.target.value); setInvoicePage(1); setPaymentPage(1); }} className="h-8 w-40 text-xs" />
+            </label>
+            <label className="grid gap-1">
+              <span className="text-[11px] font-semibold text-muted-foreground">Urutan Tanggal</span>
+              <Select value={sortDirection} onValueChange={(value) => { setSortDirection(value as 'ASC' | 'DESC'); setInvoicePage(1); setPaymentPage(1); }}>
+                <SelectTrigger className="h-8 w-48 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="DESC" className="text-xs">DESC · Terbaru dahulu</SelectItem>
+                  <SelectItem value="ASC" className="text-xs">ASC · Terlama dahulu</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+          </div>
+          {(startDate || endDate || sortDirection !== 'DESC') && (
+            <Button variant="ghost" size="sm" onClick={handleResetDateFilters} className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground gap-1.5">
+              <RotateCcw className="h-3.5 w-3.5" /> Reset Tanggal
+            </Button>
+          )}
+        </div>
 
         {/* TAB 1: DAFTAR TAGIHAN AP */}
         {activeTab === 'invoices' && (

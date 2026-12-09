@@ -512,28 +512,33 @@ export default function JournalsPage() {
         {/* Row 1: Search, Status, Sumber */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Search */}
-          <div className="lg:col-span-2 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              placeholder="Cari nomor jurnal atau keterangan..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-9 pr-8 h-8.5 text-xs uppercase"
-            />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={() => setSearchInput('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                title="Hapus pencarian"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
+          <div className="lg:col-span-2 space-y-1">
+            <label htmlFor="journal-search" className="text-[11px] font-medium text-muted-foreground">Cari jurnal</label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                id="journal-search"
+                placeholder="Nomor jurnal atau keterangan..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="pl-9 pr-8 h-8.5 text-xs uppercase"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  title="Hapus pencarian"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Status Filter */}
-          <div>
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground">Status jurnal</span>
             <Select
               value={statusFilter}
               onValueChange={(val) => {
@@ -541,7 +546,7 @@ export default function JournalsPage() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-8.5 text-xs">
+              <SelectTrigger className="h-8.5 text-xs" aria-label="Filter status jurnal">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -553,7 +558,8 @@ export default function JournalsPage() {
           </div>
 
           {/* Source Type Filter */}
-          <div>
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground">Sumber transaksi</span>
             <Select
               value={sourceTypeFilter}
               onValueChange={(val) => {
@@ -561,7 +567,7 @@ export default function JournalsPage() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-8.5 text-xs">
+              <SelectTrigger className="h-8.5 text-xs" aria-label="Filter sumber transaksi">
                 <SelectValue placeholder="Sumber" />
               </SelectTrigger>
               <SelectContent>
@@ -582,7 +588,8 @@ export default function JournalsPage() {
         {/* Row 2: Unit Bisnis, Tanggal Awal, Tanggal Akhir, Sort Selector, Reset */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2 border-t border-slate-100 dark:border-white/5">
           {/* Unit Bisnis Filter */}
-          <div>
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground">Unit bisnis</span>
             <Select
               value={businessUnitFilter}
               onValueChange={(val) => {
@@ -590,7 +597,7 @@ export default function JournalsPage() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-8.5 text-xs">
+              <SelectTrigger className="h-8.5 text-xs" aria-label="Filter unit bisnis">
                 <div className="flex items-center gap-1.5 truncate">
                   <Layers className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   <SelectValue placeholder="Semua Unit Bisnis" />
@@ -610,10 +617,13 @@ export default function JournalsPage() {
           </div>
 
           {/* Start Date */}
-          <div>
+          <label className="space-y-1 block">
+            <span className="text-[11px] font-medium text-muted-foreground">Tanggal jurnal mulai</span>
             <Input
               type="date"
+              aria-label="Tanggal jurnal mulai"
               value={startDate}
+              max={endDate || undefined}
               onChange={(e) => {
                 setStartDate(e.target.value);
                 setPage(1);
@@ -621,13 +631,16 @@ export default function JournalsPage() {
               className="h-8.5 text-xs"
               placeholder="Dari Tanggal"
             />
-          </div>
+          </label>
 
           {/* End Date */}
-          <div>
+          <label className="space-y-1 block">
+            <span className="text-[11px] font-medium text-muted-foreground">Tanggal jurnal sampai</span>
             <Input
               type="date"
+              aria-label="Tanggal jurnal sampai"
               value={endDate}
+              min={startDate || undefined}
               onChange={(e) => {
                 setEndDate(e.target.value);
                 setPage(1);
@@ -635,10 +648,11 @@ export default function JournalsPage() {
               className="h-8.5 text-xs"
               placeholder="Sampai Tanggal"
             />
-          </div>
+          </label>
 
           {/* Sort Selector Dropdown */}
-          <div>
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground">Urutan data</span>
             <Select
               value={`${sortBy}_${sortOrder}`}
               onValueChange={(val) => {
@@ -648,7 +662,7 @@ export default function JournalsPage() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-8.5 text-xs">
+              <SelectTrigger className="h-8.5 text-xs" aria-label="Urutkan jurnal berdasarkan tanggal transaksi atau waktu input">
                 <div className="flex items-center gap-1.5 truncate">
                   <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   <SelectValue placeholder="Urutan Data" />

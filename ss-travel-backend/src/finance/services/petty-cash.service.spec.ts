@@ -100,6 +100,13 @@ describe('PettyCashService', () => {
 
     dataSource = {
       query: jest.fn().mockResolvedValue([{ balance: '8500000.00', totalExpenses: '1500000.00' }]),
+      getRepository: jest.fn().mockReturnValue({
+        findOne: jest.fn().mockImplementation(({ where }: any) => {
+          if (where?.id) return Promise.resolve({ id: where.id, code: 'CC-OPS-AKAP' });
+          if (where?.code) return Promise.resolve({ id: 'bu-akap-1', code: where.code });
+          return Promise.resolve(null);
+        }),
+      }),
     };
 
     const module: TestingModule = await Test.createTestingModule({

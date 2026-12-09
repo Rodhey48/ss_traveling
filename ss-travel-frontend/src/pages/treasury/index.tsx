@@ -38,15 +38,12 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  CreditCard,
   Eye,
   FileText,
-  Landmark,
   Plus,
   RotateCw,
   RotateCcw,
   ShieldAlert,
-  Wallet,
   X,
   XCircle,
   Search,
@@ -54,6 +51,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useEffect, useState, useMemo, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -61,7 +59,6 @@ import {
   BankAccountCardSkeleton,
   TransferTableSkeletonRows,
 } from '@/components/shared/skeleton-loaders';
-import BankStatementView from './components/bank-statement-view';
 import CreateTransferModal from './components/create-transfer-modal';
 import TransferDetailModal from './components/transfer-detail-modal';
 
@@ -116,10 +113,6 @@ export default function TreasuryPage() {
     onConfirm: async () => { },
   });
 
-  // Statement Selection
-  const [selectedStatementId, setSelectedStatementId] = useState<string>('');
-  const [selectedStatementType, setSelectedStatementType] = useState<'BANK' | 'CASH'>('BANK');
-
   // Debounced search for Tab 2 (300ms)
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -138,13 +131,7 @@ export default function TreasuryPage() {
       ]);
 
       if (cashRes?.data) setCashAccounts(cashRes.data);
-      if (bankRes?.data) {
-        setBankAccounts(bankRes.data);
-        if (!selectedStatementId && bankRes.data.length > 0) {
-          setSelectedStatementId(bankRes.data[0].id);
-          setSelectedStatementType('BANK');
-        }
-      }
+      if (bankRes?.data) setBankAccounts(bankRes.data);
     } catch (err: any) {
       toast.error('Gagal memuat data kas & rekening bank', {
         description: err?.response?.data?.message || err.message,
@@ -296,36 +283,46 @@ export default function TreasuryPage() {
     );
   }, [debouncedTransferSearch, transferFilterStatus, transferTypeFilter]);
 
-  // Separated accounts
-  const mainBanks = bankAccounts.filter((b) => b.code.includes('MAIN'));
-  const opsBanks = bankAccounts.filter((b) => b.code.includes('OPS'));
-
-  // Aggregated Liquidity Metrics
-  const totalMainBalance = mainBanks.reduce((sum, b) => sum + Number((b as any).currentBalance || 0), 0);
-  const totalOpsBalance = opsBanks.reduce((sum, b) => sum + Number((b as any).currentBalance || 0), 0);
+  // Aggregated liquidity metrics
+  const totalBankBalance = bankAccounts.reduce((sum, b) => sum + Number(b.currentBalance || 0), 0);
   const totalCashBalance = cashAccounts.reduce((sum, c) => sum + Number((c as any).currentBalance || 0), 0);
-  const totalLiquidity = totalMainBalance + totalOpsBalance + totalCashBalance;
+  const totalLiquidity = totalBankBalance + totalCashBalance;
+  const unitBalance = (unit: 'AKAP' | 'WIS') => [
+    ...bankAccounts.filter((account) => account.code.includes(unit)),
+    ...cashAccounts.filter((account) => account.code.includes(unit)),
+  ].reduce((sum, account) => sum + Number(account.currentBalance || 0), 0);
+  const akapBalance = unitBalance('AKAP');
+  const wisataBalance = unitBalance('WIS');
 
-  const getBankTitle = (bank: BankAccount) => {
-    if (bank.code.includes('MAIN')) return `${bank.bankName} Induk (Penerimaan)`;
-    if (bank.code.includes('AKAP')) return `${bank.bankName} Ops AKAP`;
-    if (bank.code.includes('WIS')) return `${bank.bankName} Ops Wisata`;
-    return `${bank.bankName} Operasional Pool`;
-  };
-
-  const getBankBadgeLabel = (bank: BankAccount) => {
-    if (bank.code.includes('MAIN')) return 'Pusat Inflow';
-    if (bank.code.includes('AKAP')) return 'AKAP Outflow';
-    if (bank.code.includes('WIS')) return 'Wisata Outflow';
-    return 'Pool / Kantor';
-  };
-
-  const getBankIconColor = (bank: BankAccount) => {
-    if (bank.code.includes('MAIN')) return 'text-blue-600 dark:text-blue-400';
-    if (bank.code.includes('AKAP')) return 'text-indigo-600 dark:text-indigo-400';
-    if (bank.code.includes('WIS')) return 'text-amber-600 dark:text-amber-400';
-    return 'text-cyan-600 dark:text-cyan-400';
-  };
+  const renderAccountRows = (accounts: Array<BankAccount | CashAccount>, kind: 'BANK' | 'CASH') => accounts.map((account) => {
+    const bank = kind === 'BANK' ? account as BankAccount : null;
+    const cash = kind === 'CASH' ? account as CashAccount : null;
+    const businessUnit = bank?.code.includes('WIS') || cash?.code.includes('WIS')
+      ? 'Wisata'
+      : bank?.code.includes('AKAP') || cash?.code.includes('AKAP')
+        ? 'AKAP'
+        : bank?.code.includes('MAIN')
+          ? 'Induk'
+          : 'Kas Pool / Kantor';
+    const accountLabel = bank ? `${bank.bankName} • ${bank.accountName}` : cash!.name;
+    const accountNumber = bank ? (bank.accountNumberMasked || bank.accountNumber) : cash!.code;
+    const balance = Number(account.currentBalance || 0);
+    return (
+      <TableRow key={`${kind}-${account.id}`} className="hover:bg-muted/40">
+        <TableCell>
+          <div className="font-medium">{accountLabel}</div>
+          <div className="font-mono text-xs text-muted-foreground">{accountNumber} · {account.code}</div>
+        </TableCell>
+        <TableCell><Badge variant="outline">{businessUnit}</Badge></TableCell>
+        <TableCell className={`text-right font-mono font-semibold ${balance < 0 ? 'text-rose-600' : ''}`}>{formatRupiah(balance)}</TableCell>
+        <TableCell className="text-right">
+          <Button asChild variant="outline" size="sm" className="h-8">
+            <Link to={`/treasury/accounts/${kind}/${account.id}`}>Lihat mutasi</Link>
+          </Button>
+        </TableCell>
+      </TableRow>
+    );
+  });
 
   const getTransferTypeLabel = (type: string) => {
     switch (type) {
@@ -348,7 +345,7 @@ export default function TreasuryPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <Heading
           title="Mutasi Kas & Rekening Bank"
-          description="Operasional kas & bank pool: Rekening Koran Digital, pemindahan dana antar rekening, dan persetujuan dropping atasan."
+          description="Ringkasan saldo rekening, detail mutasi, pemindahan dana, dan persetujuan."
         />
         <div className="flex items-center gap-2">
           {isCreate && (
@@ -377,75 +374,16 @@ export default function TreasuryPage() {
         </div>
       </div>
 
-      {/* 4 Summary Cards Clean with Tasteful Icon Colors */}
-      {accountsLoading ? (
-        <MetricCardGridSkeleton count={4} />
-      ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: Total Saldo Likuiditas */}
-          <Card className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md border border-slate-200/80 dark:border-white/10 shadow-xs border-l-4 border-l-emerald-600">
-            <CardHeader className="p-4 pb-2">
-              <CardDescription className="text-xs">Total Likuiditas Kas &amp; Bank</CardDescription>
-              <CardTitle className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 flex items-center justify-between">
-                <span>{formatRupiah(totalLiquidity)}</span>
-                <Wallet className="h-5 w-5 opacity-40 text-emerald-600" />
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 pb-3">
-              <p className="text-[11px] text-muted-foreground">
-                {bankAccounts.length} Rekening Bank &bull; {cashAccounts.length} Kas Fisik
-              </p>
-            </CardContent>
-          </Card>
-
-          {/* Card 2: Rekening Induk */}
-          <Card className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md border border-slate-200/80 dark:border-white/10 shadow-xs border-l-4 border-l-blue-600">
-            <CardHeader className="p-4 pb-2">
-              <CardDescription className="text-xs">Rekening Induk (Penerimaan)</CardDescription>
-              <CardTitle className="text-xl font-bold font-mono text-blue-600 dark:text-blue-400 flex items-center justify-between">
-                <span>{formatRupiah(totalMainBalance)}</span>
-                <Landmark className="h-5 w-5 opacity-40 text-blue-600" />
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 pb-3">
-              <p className="text-[11px] text-muted-foreground">
-                Penampung omzet tiket &amp; sewa
-              </p>
-            </CardContent>
-          </Card>
-
-          {/* Card 3: Rekening Operasional Armada */}
-          <Card className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md border border-slate-200/80 dark:border-white/10 shadow-xs border-l-4 border-l-purple-600">
-            <CardHeader className="p-4 pb-2">
-              <CardDescription className="text-xs">Rekening Operasional Armada</CardDescription>
-              <CardTitle className="text-xl font-bold font-mono text-purple-600 dark:text-purple-400 flex items-center justify-between">
-                <span>{formatRupiah(totalOpsBalance)}</span>
-                <CreditCard className="h-5 w-5 opacity-40 text-purple-600" />
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 pb-3">
-              <p className="text-[11px] text-muted-foreground">
-                Plafon UJ &amp; pengeluaran armada
-              </p>
-            </CardContent>
-          </Card>
-
-          {/* Card 4: Antrean Persetujuan */}
-          <Card className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md border border-slate-200/80 dark:border-white/10 shadow-xs border-l-4 border-l-amber-600">
-            <CardHeader className="p-4 pb-2">
-              <CardDescription className="text-xs">Antrean Persetujuan Dropping</CardDescription>
-              <CardTitle className="text-2xl font-bold text-amber-600 dark:text-amber-400 flex items-center justify-between">
-                <span>{pendingTransfers.length} <span className="text-sm font-semibold text-muted-foreground">Pengajuan</span></span>
-                <Clock className="h-5 w-5 opacity-40 text-amber-600" />
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 pb-3">
-              <p className="text-[11px] text-muted-foreground">
-                Menunggu otorisasi Maker-Checker
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+      {/* Ringkasan saldo yang ringkas */}
+      {accountsLoading ? <MetricCardGridSkeleton count={1} /> : (
+        <Card>
+          <CardContent className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-4">
+            <div><p className="text-xs text-muted-foreground">Total kas &amp; bank</p><p className="mt-1 font-mono text-lg font-bold">{formatRupiah(totalLiquidity)}</p><p className="text-[11px] text-muted-foreground">Bank {formatRupiah(totalBankBalance)} · Kas {formatRupiah(totalCashBalance)}</p></div>
+            <div className="border-l pl-4"><p className="text-xs text-muted-foreground">Unit AKAP</p><p className="mt-1 font-mono text-lg font-semibold">{formatRupiah(akapBalance)}</p></div>
+            <div className="border-l pl-4"><p className="text-xs text-muted-foreground">Unit Wisata</p><p className="mt-1 font-mono text-lg font-semibold">{formatRupiah(wisataBalance)}</p></div>
+            <div className="border-l pl-4"><p className="text-xs text-muted-foreground">Rekening &amp; kas aktif</p><p className="mt-1 text-lg font-semibold">{bankAccounts.length + cashAccounts.length}</p><p className="text-[11px] text-muted-foreground">Saldo dijumlahkan dari Buku Besar</p></div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Main Tabs Navigation */}
@@ -454,7 +392,7 @@ export default function TreasuryPage() {
           <TabsList className="grid w-full sm:w-120 grid-cols-3">
             <TabsTrigger value="statement" className="text-xs flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Rekening Koran</span>
+              <span>Rekening</span>
             </TabsTrigger>
             <TabsTrigger value="transfers" className="text-xs flex items-center gap-1.5">
               <ArrowRightLeft className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
@@ -472,222 +410,62 @@ export default function TreasuryPage() {
           </TabsList>
         </div>
 
-        {/* ============================================================== */}
-        {/* TAB 1: REKENING KORAN DIGITAL & KARTU REKENING INDUK / OPS     */}
-        {/* ============================================================== */}
-        <TabsContent value="statement" className="space-y-6">
-          {/* Section 1: Rekening Induk (Revenue Inflow) */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <div className="flex h-5 w-5 items-center justify-center rounded-md bg-muted">
-                <Landmark className="h-3 w-3 text-blue-600 dark:text-blue-400" />
-              </div>
-              <span className="text-xs font-semibold text-foreground">
-                Rekening Induk (Penerimaan Perusahaan)
-              </span>
-              <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
-                Inflow
-              </Badge>
-            </div>
-            {accountsLoading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <BankAccountCardSkeleton />
-                <BankAccountCardSkeleton />
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {mainBanks.map((bank) => {
-                  const isSelected = selectedStatementId === bank.id && selectedStatementType === 'BANK';
-                  return (
-                    <Card
-                      key={bank.id}
-                      onClick={() => {
-                        setSelectedStatementId(bank.id);
-                        setSelectedStatementType('BANK');
-                      }}
-                      className={`cursor-pointer transition-all duration-150 ${isSelected
-                          ? 'border-primary ring-1 ring-primary/20 shadow-sm'
-                          : 'hover:border-primary/40 shadow-xs'
-                        }`}
-                    >
-                      <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center">
-                              <Landmark className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                            </div>
-                            <div>
-                              <div className="font-semibold text-sm text-foreground">{getBankTitle(bank)}</div>
-                              <div className="text-xs text-muted-foreground font-mono mt-0.5">
-                                {bank.accountNumberMasked || bank.accountNumber}
-                              </div>
-                              <div className="text-[11px] text-muted-foreground truncate mt-0.5">
-                                a.n. {bank.accountName}
-                              </div>
-                            </div>
-                          </div>
-                          <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
-                            {getBankBadgeLabel(bank)}
-                          </Badge>
-                        </div>
+        {/* Ringkasan rekening: buka satu rekening untuk melihat detail mutasi */}
+        <TabsContent value="statement" className="space-y-5">
+          {accountsLoading ? (
+            <div className="space-y-3"><BankAccountCardSkeleton /><BankAccountCardSkeleton /></div>
+          ) : (
+            <>
+              {(cashAccounts.some((a) => Number(a.currentBalance || 0) < 0) || bankAccounts.some((a) => Number(a.currentBalance || 0) < 0)) && (
+                <div className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+                  Ada saldo rekening negatif. Buka rekening terkait untuk meninjau mutasi dan saldo Buku Besarnya.
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-5">
+                <Card>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <CardTitle className="text-base">Rekening Bank</CardTitle>
+                        <CardDescription>Rekening korporat dan rekening operasional menurut unit bisnis.</CardDescription>
+                      </div>
+                      <Badge variant="secondary">{bankAccounts.length} rekening</Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader><TableRow><TableHead>Nama rekening</TableHead><TableHead>Unit</TableHead><TableHead className="text-right">Saldo Buku Besar</TableHead><TableHead className="w-36 text-right"> </TableHead></TableRow></TableHeader>
+                      <TableBody>
+                        {renderAccountRows(bankAccounts, 'BANK')}
+                        {bankAccounts.length === 0 && <TableRow><TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">Belum ada rekening bank aktif.</TableCell></TableRow>}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
 
-                        <div className="mt-4 pt-3 border-t flex items-baseline justify-between">
-                          <span className="text-xs text-muted-foreground">Saldo Buku Besar:</span>
-                          <span className="text-base font-bold font-mono text-foreground">
-                            {formatRupiah((bank as any).currentBalance || 0)}
-                          </span>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
+                <Card>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <CardTitle className="text-base">Kas Fisik</CardTitle>
+                        <CardDescription>Kas operasional pool dan kas kecil.</CardDescription>
+                      </div>
+                      <Badge variant="secondary">{cashAccounts.length} kas</Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader><TableRow><TableHead>Nama kas</TableHead><TableHead>Unit</TableHead><TableHead className="text-right">Saldo Buku Besar</TableHead><TableHead className="w-36 text-right"> </TableHead></TableRow></TableHeader>
+                      <TableBody>
+                        {renderAccountRows(cashAccounts, 'CASH')}
+                        {cashAccounts.length === 0 && <TableRow><TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">Belum ada kas fisik aktif.</TableCell></TableRow>}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
               </div>
-            )}
-          </div>
-
-          {/* Section 2: Rekening Operasional (Disbursement Outflow) */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <div className="flex h-5 w-5 items-center justify-center rounded-md bg-muted">
-                <CreditCard className="h-3 w-3 text-purple-600 dark:text-purple-400" />
-              </div>
-              <span className="text-xs font-semibold text-foreground">
-                Rekening Operasional Armada (Pengeluaran UJ &amp; AP)
-              </span>
-              <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
-                Outflow
-              </Badge>
-            </div>
-            {accountsLoading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <BankAccountCardSkeleton />
-                <BankAccountCardSkeleton />
-                <BankAccountCardSkeleton />
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {opsBanks.map((bank) => {
-                  const isSelected = selectedStatementId === bank.id && selectedStatementType === 'BANK';
-                  const iconColor = getBankIconColor(bank);
-                  return (
-                    <Card
-                      key={bank.id}
-                      onClick={() => {
-                        setSelectedStatementId(bank.id);
-                        setSelectedStatementType('BANK');
-                      }}
-                      className={`cursor-pointer transition-all duration-150 ${isSelected
-                          ? 'border-primary ring-1 ring-primary/20 shadow-sm'
-                          : 'hover:border-primary/40 shadow-xs'
-                        }`}
-                    >
-                      <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                          <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center">
-                            <CreditCard className={`w-4 h-4 ${iconColor}`} />
-                          </div>
-                          <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
-                            {getBankBadgeLabel(bank)}
-                          </Badge>
-                        </div>
-
-                        <div className="mt-3">
-                          <div className="font-semibold text-xs truncate text-foreground" title={getBankTitle(bank)}>
-                            {getBankTitle(bank)}
-                          </div>
-                          <div className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                            {bank.accountNumberMasked || bank.accountNumber}
-                          </div>
-                          <div className="text-[10px] text-muted-foreground truncate mt-0.5" title={bank.accountName}>
-                            a.n. {bank.accountName}
-                          </div>
-                        </div>
-
-                        <div className="mt-3 pt-2.5 border-t flex items-baseline justify-between">
-                          <span className="text-[11px] text-muted-foreground">Saldo:</span>
-                          <span className="text-xs font-bold font-mono text-foreground">
-                            {formatRupiah((bank as any).currentBalance || 0)}
-                          </span>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Section 3: Kas Fisik Pool */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <div className="flex h-5 w-5 items-center justify-center rounded-md bg-muted">
-                <Wallet className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <span className="text-xs font-semibold text-foreground">
-                Kas Fisik Operasional Pool &amp; Kas Kecil Garasi
-              </span>
-            </div>
-            {accountsLoading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <BankAccountCardSkeleton />
-                <BankAccountCardSkeleton />
-                <BankAccountCardSkeleton />
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {cashAccounts.map((cash) => {
-                  const isSelected = selectedStatementId === cash.id && selectedStatementType === 'CASH';
-                  const isPetty = cash.code.includes('PETTY');
-                  return (
-                    <Card
-                      key={cash.id}
-                      onClick={() => {
-                        setSelectedStatementId(cash.id);
-                        setSelectedStatementType('CASH');
-                      }}
-                      className={`cursor-pointer transition-all duration-150 ${isSelected
-                          ? 'border-primary ring-1 ring-primary/20 shadow-sm'
-                          : 'hover:border-primary/40 shadow-xs'
-                        }`}
-                    >
-                      <CardContent className="p-3.5">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2.5">
-                            <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center">
-                              <Wallet className={`w-4 h-4 ${isPetty ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
-                            </div>
-                            <div>
-                              <span className="font-semibold text-xs text-foreground">{cash.name}</span>
-                              <div className="text-[10px] text-muted-foreground font-mono">{cash.code}</div>
-                            </div>
-                          </div>
-                          <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
-                            {isPetty ? 'Kas Kecil' : 'Kas Fisik'}
-                          </Badge>
-                        </div>
-                        <div className="mt-3 pt-2 border-t flex items-baseline justify-between">
-                          <span className="text-[11px] text-muted-foreground">Saldo Fisik:</span>
-                          <span className="text-xs font-bold font-mono text-foreground">
-                            {formatRupiah((cash as any).currentBalance || 0)}
-                          </span>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Digital Statement Component */}
-          <div className="pt-2">
-            <BankStatementView
-              bankAccounts={bankAccounts}
-              cashAccounts={cashAccounts}
-              selectedAccountId={selectedStatementId}
-              selectedAccountType={selectedStatementType}
-            />
-          </div>
+            </>
+          )}
         </TabsContent>
 
         {/* ============================================================== */}

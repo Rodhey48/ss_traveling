@@ -43,6 +43,7 @@ import {
   Award,
   Calculator,
   CalendarDays,
+  ChevronRight,
   Coins,
   Compass,
   Edit,
@@ -277,17 +278,19 @@ export default function CrewRatesPage() {
       </div>
 
       {/* Banner Edukasi Arsitektur Addendum v1.19 */}
-      <div className="p-4 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground space-y-1.5 shadow-2xs">
-        <div className="font-bold flex items-center gap-2 text-primary text-xs">
-          <Info className="w-4 h-4 text-primary shrink-0" />
-          <span>Prinsip Standar Acuan Dasar & Override Kesepakatan Lapangan:</span>
-        </div>
-        <p className="text-muted-foreground text-[11px] leading-relaxed">
+      <details className="group rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground shadow-2xs">
+        <summary className="flex cursor-pointer list-none items-center gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+          <Info className="h-4 w-4 shrink-0 text-primary" />
+          <span className="flex-1 font-bold text-sm text-primary">Prinsip Standar Acuan Dasar &amp; Override Kesepakatan Lapangan</span>
+          <span className="text-[11px] text-muted-foreground">Lihat prinsip</span>
+          <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="border-t border-primary/15 px-4 pb-4 pt-3 text-[11px] leading-relaxed text-muted-foreground">
           Angka-angka pada tabel di bawah merupakan <strong>Harga Acuan Dasar (Base Rate)</strong> yang otomatis ditarik sistem sebagai rekomendasi saat pembuatan SPJ.
           Untuk dinas <strong>AKAP</strong>, berlaku prinsip kesetaraan 1 Hari = 1 Leg (PP 2 Leg dihitung 2x tarif dasar, engkel dihitung 1x).
           Untuk dinas <strong>Wisata</strong>, dihitung per hari kalender dinas. Pada modal Review SPJ, Dispatcher tetap memiliki hak penuh menyesuaikan (override) nominal akhir sesuai kesepakatan lapangan.
-        </p>
-      </div>
+        </div>
+      </details>
 
       {/* Dynamic Summary Cards */}
       {loading ? (

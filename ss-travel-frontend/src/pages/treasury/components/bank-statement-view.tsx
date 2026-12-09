@@ -44,6 +44,7 @@ interface BankStatementViewProps {
   cashAccounts: CashAccount[];
   selectedAccountId?: string;
   selectedAccountType?: 'BANK' | 'CASH';
+  fixedAccount?: boolean;
 }
 
 export default function BankStatementView({
@@ -51,6 +52,7 @@ export default function BankStatementView({
   cashAccounts,
   selectedAccountId,
   selectedAccountType = 'BANK',
+  fixedAccount = false,
 }: BankStatementViewProps) {
   const [accountType, setAccountType] = useState<'BANK' | 'CASH'>(selectedAccountType);
   const [accountId, setAccountId] = useState<string>(selectedAccountId || '');
@@ -79,8 +81,9 @@ export default function BankStatementView({
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  // Auto select first account if not set
+  // Auto select first account only on the account chooser view.
   useEffect(() => {
+    if (fixedAccount) return;
     if (!accountId) {
       if (accountType === 'BANK' && bankAccounts.length > 0) {
         setAccountId(bankAccounts[0].id);
@@ -88,7 +91,7 @@ export default function BankStatementView({
         setAccountId(cashAccounts[0].id);
       }
     }
-  }, [accountType, bankAccounts, cashAccounts, accountId]);
+  }, [accountType, bankAccounts, cashAccounts, accountId, fixedAccount]);
 
   useEffect(() => {
     if (selectedAccountId) {
@@ -239,6 +242,29 @@ export default function BankStatementView({
     return filteredLines.slice(startIdx, startIdx + pageSize);
   }, [filteredLines, currentPage, pageSize]);
 
+  const chartBuckets = useMemo(() => {
+    if (!statement?.lines?.length) return [];
+    const start = new Date(`${startDate}T00:00:00`).getTime();
+    const end = new Date(`${endDate}T23:59:59`).getTime();
+    const span = Math.max(1, end - start);
+    const bucketCount = Math.min(14, Math.max(1, Math.ceil(span / (24 * 60 * 60 * 1000))));
+    const buckets = Array.from({ length: bucketCount }, (_, index) => ({
+      label: bucketCount <= 14 ? new Date(start + (span * index) / bucketCount).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '',
+      debit: 0,
+      credit: 0,
+    }));
+    statement.lines.forEach((line) => {
+      const date = new Date(`${line.date.slice(0, 10)}T12:00:00`).getTime();
+      const index = Math.min(bucketCount - 1, Math.max(0, Math.floor(((date - start) / span) * bucketCount)));
+      if (index >= 0 && index < bucketCount) {
+        buckets[index].debit += Number(line.debit || 0);
+        buckets[index].credit += Number(line.credit || 0);
+      }
+    });
+    return buckets;
+  }, [statement?.lines, startDate, endDate]);
+  const chartMax = Math.max(1, ...chartBuckets.flatMap((bucket) => [bucket.debit, bucket.credit]));
+
   const formatRupiah = (val: string | number) => {
     const num = Number(val);
     if (isNaN(num)) return 'Rp 0';
@@ -247,6 +273,13 @@ export default function BankStatementView({
       currency: 'IDR',
       maximumFractionDigits: 0,
     }).format(num);
+  };
+
+  const formatDateLong = (value: string) => {
+    if (!value) return 'Pilih tanggal';
+    return new Date(`${value}T12:00:00`).toLocaleDateString('id-ID', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    });
   };
 
   const handlePrint = () => {
@@ -298,7 +331,7 @@ export default function BankStatementView({
         <CardContent className="p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-4">
             {/* Account Switcher */}
-            <div className="flex items-center gap-2.5">
+            {!fixedAccount && <div className="flex items-center gap-2.5">
               <div className="flex rounded-lg border p-0.5 bg-muted">
                 <button
                   type="button"
@@ -350,7 +383,7 @@ export default function BankStatementView({
                   </SelectContent>
                 </Select>
               </div>
-            </div>
+            </div>}
 
             {/* Date Range Inputs & Print */}
             <div className="flex flex-wrap items-center gap-2">
@@ -452,7 +485,7 @@ export default function BankStatementView({
             </div>
 
             <div className="text-[11px] text-muted-foreground">
-              Rentang Aktif: <strong className="text-foreground">{startDate}</strong> s.d. <strong className="text-foreground">{endDate}</strong>
+              Rentang aktif: <strong className="text-foreground">{formatDateLong(startDate)}</strong> s.d. <strong className="text-foreground">{formatDateLong(endDate)}</strong>
             </div>
           </div>
         </CardContent>
@@ -532,13 +565,13 @@ export default function BankStatementView({
             <div>
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
                 <FileText className="w-4 h-4 text-muted-foreground" />
-                Rekening Koran: {currentAccountName}
+                Mutasi Buku Besar: {currentAccountName}
                 <Badge variant="outline" className="text-[11px] font-mono font-normal text-muted-foreground">
                   {currentAccountCode}
                 </Badge>
               </CardTitle>
               <CardDescription className="text-xs mt-0.5">
-                Mutasi pembukuan terposting periode {startDate} s.d. {endDate}
+                Debit dan kredit yang terposting pada akun ini, periode {startDate} s.d. {endDate}
               </CardDescription>
             </div>
 
@@ -621,6 +654,34 @@ export default function BankStatementView({
             </div>
           </div>
         </CardHeader>
+
+        <CardContent className="p-4 border-b">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div>
+              <h3 className="text-sm font-semibold">Arus masuk & keluar</h3>
+              <p className="text-xs text-muted-foreground">Ringkasan debit dan kredit per periode yang dipilih</p>
+            </div>
+            <div className="flex items-center gap-4 text-xs">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Masuk (Debit)</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-rose-500" /> Keluar (Kredit)</span>
+            </div>
+          </div>
+          {chartBuckets.length === 0 ? (
+            <div className="flex h-36 items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">Belum ada mutasi pada rentang tanggal ini.</div>
+          ) : (
+            <div className="flex h-40 items-end gap-2 overflow-x-auto border-b px-2 pb-1" role="img" aria-label="Grafik arus masuk dan keluar rekening">
+              {chartBuckets.map((bucket, index) => (
+                <div key={`${bucket.label}-${index}`} className="flex min-w-8 flex-1 flex-col items-center justify-end gap-1 h-full" title={`${bucket.label}: masuk ${formatRupiah(bucket.debit)}, keluar ${formatRupiah(bucket.credit)}`}>
+                  <div className="flex h-[calc(100%-18px)] w-full items-end justify-center gap-1">
+                    <div className="w-2.5 max-w-[35%] rounded-t bg-emerald-500/90" style={{ height: `${Math.max(bucket.debit ? 4 : 0, (bucket.debit / chartMax) * 100)}%` }} />
+                    <div className="w-2.5 max-w-[35%] rounded-t bg-rose-500/90" style={{ height: `${Math.max(bucket.credit ? 4 : 0, (bucket.credit / chartMax) * 100)}%` }} />
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">{bucket.label}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
 
         <CardContent className="p-0">
           <Table>

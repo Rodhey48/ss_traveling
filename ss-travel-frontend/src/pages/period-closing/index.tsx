@@ -16,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronRight,
   DollarSign,
   FileCheck2,
   Info,
@@ -327,12 +328,14 @@ export default function PeriodClosingPage() {
           </div>
 
           {/* BANNER EDUKASI KEMERDEKAAN TUTUP BUKU & AKUN 11999 (SKENARIO 4) */}
-          <div className="bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 p-4 rounded-xl flex items-start gap-3 text-xs text-blue-900 dark:text-blue-200 shadow-2xs">
-            <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <span className="font-bold text-sm">
-                Kepatuhan Standar Akuntansi Bus PT SS Travelink Official (Skenario 4 — Kemerdekaan Tutup Buku):
-              </span>
+          <details className="group rounded-xl border border-blue-200 bg-blue-50/70 text-xs text-blue-900 shadow-2xs dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
+            <summary className="flex cursor-pointer list-none items-center gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+              <Info className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+              <span className="flex-1 font-bold text-sm">Kepatuhan Standar Akuntansi Bus (Skenario 4 — Kemerdekaan Tutup Buku)</span>
+              <span className="text-[11px] text-blue-700 dark:text-blue-300">Lihat kebijakan</span>
+              <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+            </summary>
+            <div className="space-y-1 border-t border-blue-200/70 px-4 pb-4 pt-3 leading-relaxed dark:border-blue-900/50">
               <p className="text-blue-800 dark:text-blue-300/90 leading-relaxed">
                 Perselisihan kasir di meja pool atau sengketa uang kru di jalan <strong>TIDAK MEMBLOKIR</strong> proses
                 tutup buku bulanan. Saldo sengketa dialihkan sementara ke akun penampung{' '}
@@ -340,7 +343,7 @@ export default function PeriodClosingPage() {
                 buku bulanan dan penyajian laporan keuangan resmi perusahaan tetap berjalan tepat waktu tanpa hambatan.
               </p>
             </div>
-          </div>
+          </details>
 
           {/* 6-POINT CHECKLIST GRID */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

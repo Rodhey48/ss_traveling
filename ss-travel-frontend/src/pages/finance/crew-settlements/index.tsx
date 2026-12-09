@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import {
   Card,
@@ -92,6 +93,9 @@ export default function CrewSettlementsPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [crewFilter, setCrewFilter] = useState('ALL');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [sortDirection, setSortDirection] = useState<'ASC' | 'DESC'>('DESC');
 
   // Pagination states for Tab 1 (Pending)
   const [pendingPage, setPendingPage] = useState(1);
@@ -145,8 +149,15 @@ export default function CrewSettlementsPage() {
           paymentCategory: categoryFilter !== 'ALL' ? (categoryFilter as any) : undefined,
           crewId: crewFilter !== 'ALL' ? crewFilter : undefined,
           spjId: spjIdParam || undefined,
+          dateFrom: dateFrom || undefined,
+          dateTo: dateTo || undefined,
+          sortDirection,
         }),
-        CrewSettlementService.getBatches().catch(() => []),
+        CrewSettlementService.getBatches({
+          dateFrom: dateFrom || undefined,
+          dateTo: dateTo || undefined,
+          sortDirection,
+        }).catch(() => []),
         CashBankService.findAllBankAccounts({ includeInactive: false }).catch(() => ({ data: [] })),
         CashBankService.findAllCashAccounts({ includeInactive: false }).catch(() => ({ data: [] })),
       ]);
@@ -161,7 +172,7 @@ export default function CrewSettlementsPage() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, categoryFilter, crewFilter, spjIdParam]);
+  }, [debouncedSearch, categoryFilter, crewFilter, spjIdParam, dateFrom, dateTo, sortDirection]);
 
   useEffect(() => {
     loadData();
@@ -172,13 +183,24 @@ export default function CrewSettlementsPage() {
     setDebouncedSearch('');
     setCategoryFilter('ALL');
     setCrewFilter('ALL');
+    setDateFrom('');
+    setDateTo('');
+    setSortDirection('DESC');
+    setPendingPage(1);
+    setBatchPage(1);
+  };
+
+  const resetDateFilters = () => {
+    setDateFrom('');
+    setDateTo('');
+    setSortDirection('DESC');
     setPendingPage(1);
     setBatchPage(1);
   };
 
   const isFilterActive = useMemo(() => {
-    return debouncedSearch !== '' || categoryFilter !== 'ALL' || crewFilter !== 'ALL';
-  }, [debouncedSearch, categoryFilter, crewFilter]);
+    return debouncedSearch !== '' || categoryFilter !== 'ALL' || crewFilter !== 'ALL' || dateFrom !== '' || dateTo !== '' || sortDirection !== 'DESC';
+  }, [debouncedSearch, categoryFilter, crewFilter, dateFrom, dateTo, sortDirection]);
 
   // Items and selection
   const pendingItems = pendingData?.items || [];
@@ -498,19 +520,19 @@ export default function CrewSettlementsPage() {
       )}
 
       {/* BANNER SOP KOMPENSASI KRU (BLUEPRINT AKUNTANSI BUS) */}
-      <div className="p-4 rounded-xl border border-purple-200/70 bg-purple-50/50 dark:border-purple-900/40 dark:bg-purple-950/20 text-xs text-purple-950 dark:text-purple-200 flex items-start gap-3 shadow-2xs">
-        <div className="p-1 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5">
-          <Info className="w-4 h-4" />
-        </div>
-        <div className="space-y-1">
-          <p className="font-bold text-sm">
-            Tata Kelola Kompensasi &amp; Hak Kru (Payroll Operasional)
-          </p>
+      <details className="group rounded-xl border border-purple-200/70 bg-purple-50/50 text-xs text-purple-950 shadow-2xs dark:border-purple-900/40 dark:bg-purple-950/20 dark:text-purple-200">
+        <summary className="flex cursor-pointer list-none items-center gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+          <span className="rounded-md bg-purple-500/10 p-1 text-purple-600 dark:text-purple-400"><Info className="h-4 w-4" /></span>
+          <span className="flex-1 font-bold text-sm">Tata Kelola Kompensasi &amp; Hak Kru (Payroll Operasional)</span>
+          <span className="text-[11px] text-purple-700 dark:text-purple-300">Lihat panduan</span>
+          <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="space-y-1 border-t border-purple-200/70 px-4 pb-4 pt-3 leading-relaxed dark:border-purple-900/40">
           <p className="leading-relaxed">
             Kompensasi kru supir dan kondektur (Premi Ritase `53102`, Uang Perpal `53101`, Komisi Kargo `53104`, dan Bonus Full Seat `53103`) dikelola secara transparan dan <strong>tidak boleh dipotongkan sepihak dari setoran kas penumpang</strong> (Prinsip Anti-Netting). Pencairan dapat dieksekusi via transfer bank korporat secara batch sesuai unit usaha armada (BCA Wisata `11122` / BCA AKAP `11121`) yang otomatis membukukan pengeluaran di Buku Besar GL serta menerbitkan bukti transfer resmi WhatsApp.
           </p>
         </div>
-      </div>
+      </details>
 
       {/* STICKY SELECTION BANNER (JIKA ADA ITEM DIPILIH) */}
       {selectedIds.length > 0 && (
@@ -669,6 +691,27 @@ export default function CrewSettlementsPage() {
                   Reset Filter
                 </Button>
               )}
+
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="space-y-1">
+                  <Label htmlFor="crew-date-from" className="text-[11px] text-muted-foreground">Tanggal SPJ dari</Label>
+                  <Input id="crew-date-from" type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => { setDateFrom(e.target.value); setPendingPage(1); setBatchPage(1); }} className="h-8 w-40 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="crew-date-to" className="text-[11px] text-muted-foreground">sampai</Label>
+                  <Input id="crew-date-to" type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => { setDateTo(e.target.value); setPendingPage(1); setBatchPage(1); }} className="h-8 w-40 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] text-muted-foreground">Urutan tanggal SPJ</Label>
+                  <Select value={sortDirection} onValueChange={(v: 'ASC' | 'DESC') => { setSortDirection(v); setPendingPage(1); setBatchPage(1); }}>
+                    <SelectTrigger className="h-8 w-40 text-xs" aria-label="Urutan tanggal SPJ"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="DESC" className="text-xs">Terbaru dahulu</SelectItem>
+                      <SelectItem value="ASC" className="text-xs">Terlama dahulu</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
             </div>
 
             <div className="text-xs text-muted-foreground">
@@ -695,6 +738,7 @@ export default function CrewSettlementsPage() {
                   <TableHead className="text-xs font-semibold">Personil Kru</TableHead>
                   <TableHead className="text-xs font-semibold">Kategori Hak &amp; Akun COA</TableHead>
                   <TableHead className="text-xs font-semibold">Referensi SPJ &amp; Armada</TableHead>
+                  <TableHead className="text-xs font-semibold">Tanggal Terbit SPJ</TableHead>
                   <TableHead className="text-xs font-semibold">Jadwal Pencairan</TableHead>
                   <TableHead className="text-xs font-semibold text-right">Nominal Hak</TableHead>
                   <TableHead className="text-xs font-semibold text-center">Status</TableHead>
@@ -702,10 +746,10 @@ export default function CrewSettlementsPage() {
               </TableHeader>
               <TableBody>
                 {loading ? (
-                  <TableSkeletonRows rows={pendingLimit} colWidths={['w-8', 'w-36', 'w-28', 'w-28', 'w-24', 'w-24', 'w-20']} />
+                  <TableSkeletonRows rows={pendingLimit} colWidths={['w-8', 'w-36', 'w-28', 'w-28', 'w-24', 'w-24', 'w-24', 'w-20']} />
                 ) : paginatedPendingItems.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-12 text-xs text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-12 text-xs text-muted-foreground">
                       <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-80" />
                       <p className="font-semibold text-foreground">
                         {isFilterActive
@@ -769,6 +813,11 @@ export default function CrewSettlementsPage() {
                             </Badge>
                             <span>• {pay.spj?.serviceType || 'AKAP'}</span>
                           </div>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                          {pay.spj?.issuedAt
+                            ? new Date(pay.spj.issuedAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })
+                            : '-'}
                         </TableCell>
                         <TableCell className="text-xs">
                           {pay.payoutTiming === 'EARLY_DISBURSEMENT' ? (
@@ -932,6 +981,33 @@ export default function CrewSettlementsPage() {
         {/* TAB 3: RIWAYAT BATCH TRANSFER BANK                        */}
         {/* ========================================================= */}
         {activeTab === 'batches' && (
+          <>
+          <div className="flex flex-wrap items-end gap-3 p-3 rounded-lg border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-zinc-900/40">
+            <div className="space-y-1">
+              <Label htmlFor="crew-batch-date-from" className="text-[11px] text-muted-foreground">Tanggal transfer dari</Label>
+              <Input id="crew-batch-date-from" type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => { setDateFrom(e.target.value); setPendingPage(1); setBatchPage(1); }} className="h-8 w-40 text-xs" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="crew-batch-date-to" className="text-[11px] text-muted-foreground">sampai</Label>
+              <Input id="crew-batch-date-to" type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => { setDateTo(e.target.value); setPendingPage(1); setBatchPage(1); }} className="h-8 w-40 text-xs" />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">Urutan tanggal transfer</Label>
+              <Select value={sortDirection} onValueChange={(v: 'ASC' | 'DESC') => { setSortDirection(v); setPendingPage(1); setBatchPage(1); }}>
+                <SelectTrigger className="h-8 w-40 text-xs" aria-label="Urutan tanggal transfer kru"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="DESC" className="text-xs">Terbaru dahulu</SelectItem>
+                  <SelectItem value="ASC" className="text-xs">Terlama dahulu</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {(dateFrom || dateTo || sortDirection !== 'DESC') && (
+              <Button variant="ghost" size="sm" onClick={resetDateFilters} className="h-8 text-xs gap-1">
+                <RotateCcw className="h-3 w-3" /> Reset tanggal
+              </Button>
+            )}
+            <div className="ml-auto text-xs text-muted-foreground pb-2">{filteredBatches.length} batch</div>
+          </div>
           <div className="border border-slate-200/80 dark:border-white/10 rounded-xl overflow-hidden bg-background">
             <Table>
               <TableHeader className="bg-slate-50 dark:bg-zinc-900/60">
@@ -976,7 +1052,7 @@ export default function CrewSettlementsPage() {
                         ) : null}
                       </TableCell>
                       <TableCell className="text-xs font-mono text-muted-foreground">
-                        {b.paidAt ? new Date(b.paidAt).toLocaleDateString('id-ID') : '-'}
+                        {b.paidAt ? new Date(b.paidAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' }) : '-'}
                       </TableCell>
                       <TableCell className="text-xs">
                         <span className="font-semibold text-foreground block">{b.bankName}</span>
@@ -1068,6 +1144,7 @@ export default function CrewSettlementsPage() {
               </div>
             </div>
           </div>
+          </>
         )}
       </div>
 

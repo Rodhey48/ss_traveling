@@ -68,8 +68,8 @@ export class CoordinationFeesController {
   @Get('batches')
   @RequirePermissions('Finance:read')
   @ApiOperation({ summary: 'Riwayat batch pembayaran gelondongan koordinasi lapangan' })
-  async getBatches() {
-    const data = await this.coordinationFeesService.getBatches();
+  async getBatches(@Query() query: CoordinationFeeFilterDto) {
+    const data = await this.coordinationFeesService.getBatches(query);
     return {
       status: true,
       message: 'Riwayat batch koordinasi berhasil diambil',

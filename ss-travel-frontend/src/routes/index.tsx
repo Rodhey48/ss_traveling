@@ -22,6 +22,7 @@ import SpjFinancePage from '@/pages/spjs/finance';
 import CashierPage from '@/pages/cashier';
 import PettyCashPage from '@/pages/petty-cash';
 import TreasuryPage from '@/pages/treasury';
+import TreasuryAccountDetailPage from '@/pages/treasury/account-detail';
 import ApInvoicesPage from '@/pages/ap-invoices';
 import ArInvoicesPage from '@/pages/ar-invoices';
 import TripProfitabilityPage from '@/pages/reports/trip-profitability';
@@ -73,6 +74,7 @@ export default function AppRouter() {
         <Route path="cashier" element={<CashierPage />} />
         <Route path="petty-cash" element={<PettyCashPage />} />
         <Route path="treasury" element={<TreasuryPage />} />
+        <Route path="treasury/accounts/:accountType/:accountId" element={<TreasuryAccountDetailPage />} />
         <Route path="coordination-fees" element={<CoordinationFeesPage />} />
         <Route path="finance/coordination-fees" element={<CoordinationFeesPage />} />
         <Route path="restaurant-settlements" element={<RestaurantSettlementsPage />} />

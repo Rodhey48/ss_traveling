@@ -12,6 +12,9 @@ export const CrewSettlementService = {
     spjId?: string;
     paymentCategory?: string;
     search?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    sortDirection?: 'ASC' | 'DESC';
   }): Promise<PendingCrewSettlementsResponse> => {
     const response = await api.get(
       'api/v1/finance/crew-settlements/pending',
@@ -30,9 +33,14 @@ export const CrewSettlementService = {
     return response.data.data;
   },
 
-  getBatches: async (): Promise<CrewSettlementBatch[]> => {
+  getBatches: async (query?: {
+    dateFrom?: string;
+    dateTo?: string;
+    sortDirection?: 'ASC' | 'DESC';
+  }): Promise<CrewSettlementBatch[]> => {
     const response = await api.get(
       'api/v1/finance/crew-settlements/batches',
+      { params: query },
     );
     return response.data.data;
   },

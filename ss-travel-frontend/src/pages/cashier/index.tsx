@@ -66,6 +66,9 @@ export default function CashierPage() {
   const [activeTab, setActiveTab] = useState<'pending' | 'settled' | 'discrepancies'>('pending');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [sortDirection, setSortDirection] = useState<'ASC' | 'DESC'>('DESC');
   const [loading, setLoading] = useState(false);
 
   // Pagination states
@@ -127,16 +130,25 @@ export default function CashierPage() {
       const [resPending, resSettlements, resDiscrepancies] = await Promise.all([
         CashierService.getPendingSpjs({
           search: debouncedSearch || undefined,
+          startDate: startDate || undefined,
+          endDate: endDate || undefined,
+          sortDirection,
           page: activeTab === 'pending' ? page : 1,
           limit: activeTab === 'pending' ? limit : 50,
         }),
         CashierService.getSettlements({
           search: debouncedSearch || undefined,
+          startDate: startDate || undefined,
+          endDate: endDate || undefined,
+          sortDirection,
           page: activeTab === 'settled' ? page : 1,
           limit: activeTab === 'settled' ? limit : 50,
         }),
         CashierService.getDiscrepancies({
           search: debouncedSearch || undefined,
+          startDate: startDate || undefined,
+          endDate: endDate || undefined,
+          sortDirection,
           page: activeTab === 'discrepancies' ? page : 1,
           limit: activeTab === 'discrepancies' ? limit : 50,
         }),
@@ -154,7 +166,7 @@ export default function CashierPage() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, activeTab, page, limit]);
+  }, [debouncedSearch, startDate, endDate, sortDirection, activeTab, page, limit]);
 
   useEffect(() => {
     fetchData();
@@ -172,6 +184,13 @@ export default function CashierPage() {
     setPage(1);
   };
 
+  const handleResetDateFilters = () => {
+    setStartDate('');
+    setEndDate('');
+    setSortDirection('DESC');
+    setPage(1);
+  };
+
   const formatRupiah = (val: number | string | undefined) => {
     return new Intl.NumberFormat('id-ID', {
       style: 'currency',
@@ -179,6 +198,11 @@ export default function CashierPage() {
       minimumFractionDigits: 0,
     }).format(Number(val || 0));
   };
+
+  const formatDate = (value?: string) =>
+    value
+      ? new Date(value).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+      : '-';
 
   // Metrik Ringkasan KPI Header
   const totalPending = totalPendingCount;
@@ -313,20 +337,20 @@ export default function CashierPage() {
         </div>
       )}
 
-      {/* Banner Edukasi Dua Kantong Kas Kru (Anti-Netting) Blueprint Bab 7 &amp; Skenario 4*/}
-      <div className="p-4 rounded-xl border border-indigo-200/70 bg-indigo-50/50 dark:border-indigo-900/40 dark:bg-indigo-950/20 text-xs text-indigo-950 dark:text-indigo-200 flex items-start gap-3 shadow-2xs">
-        <div className="p-1 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5">
-          <Info className="w-4 h-4" />
+      {/* Prinsip edukasi dapat dibuka saat dibutuhkan agar ruang halaman tetap lega. */}
+      <details className="group rounded-xl border border-indigo-200/70 bg-indigo-50/50 text-xs text-indigo-950 shadow-2xs dark:border-indigo-900/40 dark:bg-indigo-950/20 dark:text-indigo-200">
+        <summary className="flex cursor-pointer list-none items-center gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+          <span className="rounded-md bg-indigo-500/10 p-1 text-indigo-600 dark:text-indigo-400">
+            <Info className="h-4 w-4" />
+          </span>
+          <span className="flex-1 font-bold text-sm">Prinsip Dua Kantong Kas Kru (Anti-Netting)</span>
+          <span className="text-[11px] text-indigo-700 dark:text-indigo-300">Lihat prinsip</span>
+          <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="border-t border-indigo-200/70 px-4 pb-4 pt-3 leading-relaxed dark:border-indigo-900/40">
+          Kasir dilarang memotong uang setoran tiket/kargo untuk menutup nota biaya solar/tol kru. <strong>Kantong 1 (Uang Jalan)</strong> wajib dipertanggungjawabkan dengan nota sah dan sisa fisik uang kembali. <strong>Kantong 2 (Setoran Kas)</strong> wajib disetor 100% bruto ke laci kasir pool sebelum komisi kargo dan hak kru dicairkan via voucher BKK resmi.
         </div>
-        <div className="space-y-1">
-          <p className="font-bold text-sm">
-            Prinsip Dua Kantong Kas Kru (Anti-Netting )
-          </p>
-          <p className="leading-relaxed">
-            Kasir dilarang memotong uang setoran tiket/kargo untuk menutup nota biaya solar/tol kru. <strong>Kantong 1 (Uang Jalan)</strong> wajib dipertanggungjawabkan dengan nota sah dan sisa fisik uang kembali. <strong>Kantong 2 (Setoran Kas)</strong> wajib disetor 100% bruto ke laci kasir pool sebelum komisi kargo dan hak kru dicairkan via voucher BKK resmi.
-          </p>
-        </div>
-      </div>
+      </details>
 
       {/* TABS NAVIGATION */}
       <div className="flex flex-wrap border-b border-slate-200/80 dark:border-white/10 gap-2 sm:gap-4 text-xs font-semibold">
@@ -384,7 +408,8 @@ export default function CashierPage() {
       </div>
 
       {/* FILTER SEARCH BAR */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md p-3.5 rounded-xl border border-slate-200/80 dark:border-white/10 shadow-xs">
+      <div className="flex flex-col gap-3 bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md p-3.5 rounded-xl border border-slate-200/80 dark:border-white/10 shadow-xs">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-3">
         <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -405,7 +430,37 @@ export default function CashierPage() {
           )}
         </form>
 
-        <div className="flex items-center gap-2 self-end sm:self-auto text-xs text-muted-foreground font-medium">
+        <div className="flex flex-wrap items-end gap-2 text-xs text-muted-foreground font-medium">
+          <label className="grid gap-1">
+            <span className="text-[10px] font-semibold text-muted-foreground">
+              {activeTab === 'pending' ? 'Tiba di Pool · Dari' : activeTab === 'settled' ? 'Tanggal Settlement · Dari' : 'Tanggal Temuan · Dari'}
+            </span>
+            <Input type="date" value={startDate} max={endDate || undefined} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="h-8.5 w-40 text-xs" />
+          </label>
+          <label className="grid gap-1">
+            <span className="text-[10px] font-semibold text-muted-foreground">
+              {activeTab === 'pending' ? 'Tiba di Pool · Sampai' : activeTab === 'settled' ? 'Tanggal Settlement · Sampai' : 'Tanggal Temuan · Sampai'}
+            </span>
+            <Input type="date" value={endDate} min={startDate || undefined} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className="h-8.5 w-40 text-xs" />
+          </label>
+          <label className="grid gap-1">
+            <span className="text-[10px] font-semibold text-muted-foreground">Urutan Tanggal</span>
+            <Select value={sortDirection} onValueChange={(value) => { setSortDirection(value as 'ASC' | 'DESC'); setPage(1); }}>
+              <SelectTrigger className="h-8.5 w-48 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="DESC" className="text-xs">DESC · Terbaru dahulu</SelectItem>
+                <SelectItem value="ASC" className="text-xs">ASC · Terlama dahulu</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+          {(startDate || endDate || sortDirection !== 'DESC') && (
+            <Button variant="ghost" size="sm" onClick={handleResetDateFilters} className="h-8.5 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5">
+              <RotateCcw className="h-3.5 w-3.5" /> Reset Tanggal
+            </Button>
+          )}
+        </div>
+        </div>
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground font-medium">
           {debouncedSearch && (
             <Button
               variant="ghost"
@@ -472,6 +527,9 @@ export default function CashierPage() {
                   <TableRow key={spj.id} className="hover:bg-slate-50/80 dark:hover:bg-white/5 transition-colors">
                     <TableCell className="font-mono font-bold text-foreground">
                       {spj.spjNo}
+                      <span className="block text-[10px] text-muted-foreground font-sans font-normal">
+                        Tiba di pool: {formatDate(spj.operationallyCompletedAt || spj.issuedAt || spj.createdAt)}
+                      </span>
                     </TableCell>
                     <TableCell>
                       <div className="font-bold text-foreground">{spj.vehicle?.code}</div>
@@ -818,6 +876,7 @@ export default function CashierPage() {
             <TableHeader className="bg-slate-50/80 dark:bg-white/5 border-b border-slate-200/80 dark:border-white/10">
               <TableRow className="text-xs">
                 <TableHead className="w-40 font-bold">No Selisih</TableHead>
+                <TableHead className="w-32 font-bold">Tanggal Temuan</TableHead>
                 <TableHead className="w-36 font-bold">Nomor SPJ / Armada</TableHead>
                 <TableHead className="w-36 font-bold">Kategori Sumber</TableHead>
                 <TableHead className="font-bold text-right w-36">Nominal Selisih</TableHead>
@@ -832,6 +891,7 @@ export default function CashierPage() {
                   rows={limit}
                   colWidths={[
                     'w-28',
+                    'w-20',
                     'w-24',
                     'w-24',
                     'w-20 ml-auto',
@@ -842,7 +902,7 @@ export default function CashierPage() {
                 />
               ) : discrepancies.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-12 text-center">
+                  <TableCell colSpan={8} className="py-12 text-center">
                     <div className="flex flex-col items-center justify-center space-y-2">
                       <div className="p-3 rounded-full bg-primary/10 text-primary">
                         <Scale className="h-8 w-8 opacity-60" />
@@ -874,6 +934,7 @@ export default function CashierPage() {
                     <TableCell className="font-mono font-bold text-foreground">
                       {d.discrepancyNo}
                     </TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(d.createdAt)}</TableCell>
                     <TableCell>
                       <span className="font-semibold text-foreground">{d.spj?.spjNo}</span>
                       <span className="block text-[11px] text-muted-foreground font-mono">{d.spj?.vehicle?.code}</span>

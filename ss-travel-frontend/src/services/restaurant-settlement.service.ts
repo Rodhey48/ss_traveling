@@ -10,6 +10,9 @@ export const RestaurantSettlementService = {
   getPendingRecords: async (query?: {
     restaurantId?: string;
     search?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    sortDirection?: 'ASC' | 'DESC';
   }): Promise<SpjMealRecord[]> => {
     const response = await api.get(
       'api/v1/finance/restaurant-settlements/pending',
@@ -28,9 +31,14 @@ export const RestaurantSettlementService = {
     return response.data.data;
   },
 
-  getBatches: async (): Promise<RestaurantSettlementBatch[]> => {
+  getBatches: async (query?: {
+    dateFrom?: string;
+    dateTo?: string;
+    sortDirection?: 'ASC' | 'DESC';
+  }): Promise<RestaurantSettlementBatch[]> => {
     const response = await api.get(
       'api/v1/finance/restaurant-settlements/batches',
+      { params: query },
     );
     return response.data.data;
   },

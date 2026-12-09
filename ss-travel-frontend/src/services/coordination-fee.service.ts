@@ -13,6 +13,9 @@ export const CoordinationFeeService = {
     origin?: string;
     destination?: string;
     search?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    sortDirection?: 'ASC' | 'DESC';
   }): Promise<SpjCoordinationFee[]> => {
     const response = await api.get('api/v1/finance/coordination-fees/pending', {
       params: query,
@@ -30,8 +33,14 @@ export const CoordinationFeeService = {
     return response.data.data;
   },
 
-  getBatches: async (): Promise<CoordinationFeeBatch[]> => {
-    const response = await api.get('api/v1/finance/coordination-fees/batches');
+  getBatches: async (query?: {
+    dateFrom?: string;
+    dateTo?: string;
+    sortDirection?: 'ASC' | 'DESC';
+  }): Promise<CoordinationFeeBatch[]> => {
+    const response = await api.get('api/v1/finance/coordination-fees/batches', {
+      params: query,
+    });
     return response.data.data;
   },
 

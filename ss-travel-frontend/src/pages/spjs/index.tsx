@@ -420,19 +420,19 @@ export default function SpjsPage() {
       )}
 
       {/* Banner Edukasi Status Ganda Independen (Blueprint Bab 8.2) */}
-      <div className="p-4 rounded-xl border border-indigo-200/70 bg-indigo-50/50 dark:border-indigo-900/40 dark:bg-indigo-950/20 text-xs text-indigo-950 dark:text-indigo-200 flex items-start gap-3 shadow-2xs">
-        <div className="p-1 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5">
-          <Info className="w-4 h-4" />
-        </div>
-        <div className="space-y-1">
-          <p className="font-bold text-sm">
-            Prinsip Status Ganda Independen SPJ
-          </p>
+      <details className="group rounded-xl border border-indigo-200/70 bg-indigo-50/50 text-xs text-indigo-950 shadow-2xs dark:border-indigo-900/40 dark:bg-indigo-950/20 dark:text-indigo-200">
+        <summary className="flex cursor-pointer list-none items-center gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+          <span className="rounded-md bg-indigo-500/10 p-1 text-indigo-600 dark:text-indigo-400"><Info className="h-4 w-4" /></span>
+          <span className="flex-1 font-bold text-sm">Prinsip Status Ganda Independen SPJ</span>
+          <span className="text-[11px] text-indigo-700 dark:text-indigo-300">Lihat prinsip</span>
+          <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="space-y-1 border-t border-indigo-200/70 px-4 pb-4 pt-3 leading-relaxed dark:border-indigo-900/40">
           <p className="leading-relaxed">
             Sistem memisahkan secara independen antara <strong>Status Operasional</strong> (<code>DRAFT</code> ➔ <code>ISSUED</code> ➔ <code>IN_PROGRESS</code> ➔ <code>COMPLETED</code>) dan <strong>Status Finansial</strong> (<code>PENDING_SETTLEMENT</code> ➔ <code>UNDER_REVIEW</code> ➔ <code>SETTLED</code>). Armada yang telah tiba di pool tidak otomatis lunas sebelum kasir memverifikasi nota pengeluaran dan setoran kas bruto tiket/kargo.
           </p>
         </div>
-      </div>
+      </details>
 
       {/* Filter & Toolbar */}
       <Card className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md border border-slate-200/80 dark:border-white/10 shadow-xs overflow-hidden">

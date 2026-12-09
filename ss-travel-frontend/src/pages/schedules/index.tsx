@@ -443,15 +443,19 @@ export default function SchedulesPage() {
       )}
 
       {/* Banner Edukasi Blueprint Addendum v1.16 */}
-      <div className="p-4 rounded-xl border border-indigo-200/70 bg-indigo-50/50 dark:border-indigo-900/40 dark:bg-indigo-950/20 text-xs text-indigo-950 dark:text-indigo-200 flex items-start gap-3 shadow-2xs">
-        <Info className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <p className="font-bold text-sm">Prinsip Pemisahan Perencanaan &amp; Eksekusi SPJ</p>
+      <details className="group rounded-xl border border-indigo-200/70 bg-indigo-50/50 text-xs text-indigo-950 shadow-2xs dark:border-indigo-900/40 dark:bg-indigo-950/20 dark:text-indigo-200">
+        <summary className="flex cursor-pointer list-none items-center gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+          <span className="rounded-md bg-indigo-500/10 p-1 text-indigo-600 dark:text-indigo-400"><Info className="h-4 w-4" /></span>
+          <span className="flex-1 font-bold text-sm">Prinsip Pemisahan Perencanaan &amp; Eksekusi SPJ</span>
+          <span className="text-[11px] text-indigo-700 dark:text-indigo-300">Lihat prinsip</span>
+          <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="space-y-1 border-t border-indigo-200/70 px-4 pb-4 pt-3 leading-relaxed dark:border-indigo-900/40">
           <p>
             Surat Perintah Jalan (SPJ) tidak diterbitkan mendadak dari nol, melainkan bersumber dari dokumen <strong>Jadwal Dinas Terkonfirmasi (CONFIRMED)</strong>. Sistem otomatis menolak jadwal dinas yang saling bertabrakan (<em>overlap conflict</em>) dan memberikan peringatan jika sisa jeda istirahat supir/bus kurang dari 3 jam.
           </p>
         </div>
-      </div>
+      </details>
 
       {/* Tabs & Toolbar */}
       <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as 'calendar' | 'table')} className="space-y-4">

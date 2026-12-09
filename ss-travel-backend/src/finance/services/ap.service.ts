@@ -42,6 +42,14 @@ import { AccountingPostingService } from './accounting-posting.service';
 import { JournalReversalService } from './journal-reversal.service';
 import { MoneyHelper } from '../../@common/helpers/money.helper';
 
+const dateAfterInclusiveEnd = (date: string): string => {
+  const end = new Date(`${date}T00:00:00.000Z`);
+  end.setUTCDate(end.getUTCDate() + 1);
+  return `${end.toISOString().slice(0, 10)}T00:00:00+07:00`;
+};
+
+const dateAtJakartaStart = (date: string): string => `${date}T00:00:00+07:00`;
+
 @Injectable()
 export class ApService {
   constructor(
@@ -769,7 +777,8 @@ export class ApService {
       .leftJoinAndSelect('lines.account', 'lineAccount')
       .leftJoinAndSelect('lines.trip', 'trip')
       .leftJoinAndSelect('lines.vehicle', 'vehicle')
-      .orderBy('inv.createdAt', 'DESC');
+      .orderBy('inv.invoiceDate', query.sortDirection || 'DESC')
+      .addOrderBy('inv.createdAt', query.sortDirection || 'DESC');
 
     if (query.vendorType) {
       qb.andWhere('inv.vendorType = :vendorType', { vendorType: query.vendorType });
@@ -786,10 +795,14 @@ export class ApService {
       );
     }
 
-    if (query.startDate && query.endDate) {
-      qb.andWhere('inv.invoiceDate BETWEEN :startDate AND :endDate', {
-        startDate: new Date(query.startDate),
-        endDate: new Date(query.endDate),
+    if (query.startDate) {
+      qb.andWhere('inv.invoiceDate >= :startDate', {
+        startDate: dateAtJakartaStart(query.startDate),
+      });
+    }
+    if (query.endDate) {
+      qb.andWhere('inv.invoiceDate < :endDateExclusive', {
+        endDateExclusive: dateAfterInclusiveEnd(query.endDate),
       });
     }
 
@@ -857,7 +870,8 @@ export class ApService {
       .leftJoinAndSelect('allocations.invoice', 'invoice')
       .leftJoinAndSelect('pay.bankAccount', 'bankAccount')
       .leftJoinAndSelect('pay.cashAccount', 'cashAccount')
-      .orderBy('pay.paymentDate', 'DESC');
+      .orderBy('pay.paymentDate', query.sortDirection || 'DESC')
+      .addOrderBy('pay.createdAt', query.sortDirection || 'DESC');
 
     if (query.vendorType) {
       qb.andWhere('pay.vendorType = :vendorType', { vendorType: query.vendorType });
@@ -869,10 +883,14 @@ export class ApService {
       });
     }
 
-    if (query.startDate && query.endDate) {
-      qb.andWhere('pay.paymentDate BETWEEN :startDate AND :endDate', {
-        startDate: new Date(query.startDate),
-        endDate: new Date(query.endDate),
+    if (query.startDate) {
+      qb.andWhere('pay.paymentDate >= :startDate', {
+        startDate: dateAtJakartaStart(query.startDate),
+      });
+    }
+    if (query.endDate) {
+      qb.andWhere('pay.paymentDate < :endDateExclusive', {
+        endDateExclusive: dateAfterInclusiveEnd(query.endDate),
       });
     }
 

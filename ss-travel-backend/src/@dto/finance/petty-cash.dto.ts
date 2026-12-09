@@ -7,6 +7,7 @@ import {
   IsUUID,
   IsBoolean,
   IsDateString,
+  IsIn,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -162,6 +163,11 @@ export class PettyCashFilterDto {
   @IsOptional()
   @IsDateString()
   endDate?: string;
+
+  @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC', description: 'Urutan tanggal transaksi' })
+  @IsOptional()
+  @IsIn(['ASC', 'DESC'])
+  sortDirection?: 'ASC' | 'DESC' = 'DESC';
 
   @ApiPropertyOptional({ enum: CashTransactionType })
   @IsOptional()

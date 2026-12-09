@@ -31,6 +31,14 @@ import {
   DiscrepancyFilterQueryDto,
 } from '../../@dto/cashier';
 
+const dateAfterInclusiveEnd = (date: string): string => {
+  const end = new Date(`${date}T00:00:00.000Z`);
+  end.setUTCDate(end.getUTCDate() + 1);
+  return `${end.toISOString().slice(0, 10)}T00:00:00+07:00`;
+};
+
+const dateAtJakartaStart = (date: string): string => `${date}T00:00:00+07:00`;
+
 @Injectable()
 export class CashierDiscrepancyService {
   constructor(
@@ -78,7 +86,16 @@ export class CashierDiscrepancyService {
       );
     }
 
-    qb.orderBy('d.createdAt', 'DESC');
+    if (query.startDate) {
+      qb.andWhere('d.createdAt >= :startDate', { startDate: dateAtJakartaStart(query.startDate) });
+    }
+    if (query.endDate) {
+      qb.andWhere('d.createdAt < :endDateExclusive', {
+        endDateExclusive: dateAfterInclusiveEnd(query.endDate),
+      });
+    }
+
+    qb.orderBy('d.createdAt', query.sortDirection || 'DESC');
 
     const page = query.page || 1;
     const limit = query.limit || 10;

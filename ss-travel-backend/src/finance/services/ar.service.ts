@@ -38,6 +38,14 @@ import { AccountingPostingService } from './accounting-posting.service';
 import { JournalReversalService } from './journal-reversal.service';
 import { MoneyHelper } from '../../@common/helpers/money.helper';
 
+const dateAfterInclusiveEnd = (date: string): string => {
+  const end = new Date(`${date}T00:00:00.000Z`);
+  end.setUTCDate(end.getUTCDate() + 1);
+  return `${end.toISOString().slice(0, 10)}T00:00:00+07:00`;
+};
+
+const dateAtJakartaStart = (date: string): string => `${date}T00:00:00+07:00`;
+
 @Injectable()
 export class ArService {
   constructor(
@@ -761,7 +769,8 @@ export class ArService {
       .leftJoinAndSelect('inv.customer', 'customer')
       .leftJoinAndSelect('inv.trip', 'trip')
       .leftJoinAndSelect('inv.arAccount', 'arAccount')
-      .orderBy('inv.createdAt', 'DESC');
+      .orderBy('inv.invoiceDate', query.sortDirection || 'DESC')
+      .addOrderBy('inv.createdAt', query.sortDirection || 'DESC');
 
     if (query.customerId) {
       qb.andWhere('inv.customerId = :customerId', { customerId: query.customerId });
@@ -790,10 +799,14 @@ export class ArService {
       );
     }
 
-    if (query.startDate && query.endDate) {
-      qb.andWhere('inv.invoiceDate BETWEEN :startDate AND :endDate', {
-        startDate: new Date(query.startDate),
-        endDate: new Date(query.endDate),
+    if (query.startDate) {
+      qb.andWhere('inv.invoiceDate >= :startDate', {
+        startDate: dateAtJakartaStart(query.startDate),
+      });
+    }
+    if (query.endDate) {
+      qb.andWhere('inv.invoiceDate < :endDateExclusive', {
+        endDateExclusive: dateAfterInclusiveEnd(query.endDate),
       });
     }
 
@@ -856,7 +869,8 @@ export class ArService {
       .leftJoinAndSelect('rct.cashAccount', 'cashAccount')
       .leftJoinAndSelect('rct.allocations', 'allocations')
       .leftJoinAndSelect('allocations.invoice', 'invoice')
-      .orderBy('rct.receiptDate', 'DESC');
+      .orderBy('rct.receiptDate', query.sortDirection || 'DESC')
+      .addOrderBy('rct.createdAt', query.sortDirection || 'DESC');
 
     if (query.customerId) {
       qb.andWhere('rct.customerId = :customerId', { customerId: query.customerId });
@@ -868,10 +882,14 @@ export class ArService {
       });
     }
 
-    if (query.startDate && query.endDate) {
-      qb.andWhere('rct.receiptDate BETWEEN :startDate AND :endDate', {
-        startDate: new Date(query.startDate),
-        endDate: new Date(query.endDate),
+    if (query.startDate) {
+      qb.andWhere('rct.receiptDate >= :startDate', {
+        startDate: dateAtJakartaStart(query.startDate),
+      });
+    }
+    if (query.endDate) {
+      qb.andWhere('rct.receiptDate < :endDateExclusive', {
+        endDateExclusive: dateAfterInclusiveEnd(query.endDate),
       });
     }
 

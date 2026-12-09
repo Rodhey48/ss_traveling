@@ -20,6 +20,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   Bus,
+  ChevronRight,
   DollarSign,
   Eye,
   Layers,
@@ -238,86 +239,104 @@ export default function TripProfitabilityPage() {
       )}
 
       {/* BANNER EDUKASI SKENARIO 3 */}
-      <div className="bg-linear-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/20 border border-emerald-200 dark:border-emerald-800/40 p-4 rounded-xl flex items-start gap-3 shadow-2xs">
-        <div className="p-1.5 bg-emerald-600 text-white rounded-lg mt-0.5 shrink-0">
-          <Layers className="h-4 w-4" />
-        </div>
-        <div className="text-xs text-emerald-900 dark:text-emerald-200 space-y-1">
-          <p className="font-bold text-sm">
-            Pedoman Standar Blueprint Keuangan Bus (Skenario 3 — Konsolidasi Perjalanan Ekonomi):
-          </p>
+      <details className="group rounded-xl border border-emerald-200 bg-linear-to-r from-emerald-50 to-teal-50 text-xs text-emerald-900 shadow-2xs dark:border-emerald-800/40 dark:from-emerald-950/40 dark:to-teal-950/20 dark:text-emerald-200">
+        <summary className="flex cursor-pointer list-none items-center gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+          <span className="rounded-lg bg-emerald-600 p-1.5 text-white"><Layers className="h-4 w-4" /></span>
+          <span className="flex-1 font-bold text-sm">Pedoman Standar Blueprint Keuangan Bus (Skenario 3 — Konsolidasi Perjalanan Ekonomi)</span>
+          <span className="text-[11px] text-emerald-700 dark:text-emerald-300">Lihat panduan</span>
+          <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="space-y-1 border-t border-emerald-200/70 px-4 pb-4 pt-3 leading-relaxed dark:border-emerald-800/40">
           <p className="text-emerald-800 dark:text-emerald-300/90 leading-relaxed">
             Pada mode <strong>Per Kelompok Perjalanan</strong>, SPJ Induk (armada breakdown di jalan) dan SPJ Pengganti
             dikonsolidasikan menjadi 1 unit ekonomi perjalanan yang utuh. Omzet tiket digabungkan dengan total solar, tol,
             uang makan kru, serta beban derek darurat untuk menyajikan margin kontribusi rute yang sebenarnya tanpa distorsi.
           </p>
         </div>
-      </div>
+      </details>
 
       {/* TOOLBAR FILTER */}
       <div className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md p-4 rounded-xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col md:flex-row gap-3 items-center justify-between">
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              placeholder="Cari No SPJ / Armada / Rute..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-9 pr-8 h-8.5 text-xs uppercase"
-            />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={() => setSearchInput('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                title="Hapus pencarian"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
+        <div className="flex flex-wrap items-end gap-3 w-full md:w-auto">
+          <div className="space-y-1 w-full sm:w-64">
+            <label htmlFor="profitability-search" className="text-[11px] font-medium text-muted-foreground">Cari perjalanan</label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                id="profitability-search"
+                placeholder="No. SPJ, armada, atau rute..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="pl-9 pr-8 h-8.5 text-xs uppercase"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  title="Hapus pencarian"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
-          <Select value={serviceType} onValueChange={setServiceType}>
-            <SelectTrigger className="w-36 h-8.5 text-xs">
-              <SelectValue placeholder="Layanan" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL" className="text-xs">Semua Layanan</SelectItem>
-              <SelectItem value="AKAP" className="text-xs">AKAP Reguler</SelectItem>
-              <SelectItem value="WISATA" className="text-xs">Pariwisata / Charter</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground">Jenis layanan</span>
+            <Select value={serviceType} onValueChange={setServiceType}>
+              <SelectTrigger className="w-36 h-8.5 text-xs" aria-label="Filter jenis layanan">
+                <SelectValue placeholder="Layanan" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL" className="text-xs">Semua Layanan</SelectItem>
+                <SelectItem value="AKAP" className="text-xs">AKAP Reguler</SelectItem>
+                <SelectItem value="WISATA" className="text-xs">Pariwisata / Charter</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
           {/* Filter Cost Center */}
-          <Select value={selectedCostCenterId} onValueChange={setSelectedCostCenterId}>
-            <SelectTrigger className="w-48 h-8.5 text-xs">
-              <Building2 className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
-              <SelectValue placeholder="Cost Center" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL" className="text-xs font-semibold">Semua Cost Center</SelectItem>
-              {costCenters.map((cc) => (
-                <SelectItem key={cc.id} value={cc.id} className="text-xs">
-                  {cc.code} - {cc.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground">Cost center</span>
+            <Select value={selectedCostCenterId} onValueChange={setSelectedCostCenterId}>
+              <SelectTrigger className="w-48 h-8.5 text-xs" aria-label="Filter cost center">
+                <Building2 className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
+                <SelectValue placeholder="Cost Center" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL" className="text-xs font-semibold">Semua Cost Center</SelectItem>
+                {costCenters.map((cc) => (
+                  <SelectItem key={cc.id} value={cc.id} className="text-xs">
+                    {cc.code} - {cc.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-          <div className="flex items-center gap-1.5">
-            <Input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="h-8.5 text-xs w-36"
-            />
-            <span className="text-muted-foreground text-xs">s/d</span>
-            <Input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="h-8.5 text-xs w-36"
-            />
+          <div className="flex items-end gap-1.5">
+            <label className="space-y-1 block">
+              <span className="text-[11px] font-medium text-muted-foreground">Tanggal dari</span>
+              <Input
+                type="date"
+                aria-label="Tanggal mulai profitabilitas"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="h-8.5 text-xs w-36"
+              />
+            </label>
+            <span className="text-muted-foreground text-xs pb-2">s/d</span>
+            <label className="space-y-1 block">
+              <span className="text-[11px] font-medium text-muted-foreground">Tanggal sampai</span>
+              <Input
+                type="date"
+                aria-label="Tanggal akhir profitabilitas"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="h-8.5 text-xs w-36"
+              />
+            </label>
           </div>
 
           {hasActiveFilters && (

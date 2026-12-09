@@ -106,6 +106,9 @@ export default function CoordinationFeesPage() {
   const [selectedRouteId, setSelectedRouteId] = useState<string>('ALL');
   const [selectedCoordinatorId, setSelectedCoordinatorId] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [sortDirection, setSortDirection] = useState<'ASC' | 'DESC'>('DESC');
 
   // Selection states
   const [selectedFeeIds, setSelectedFeeIds] = useState<string[]>([]);
@@ -149,8 +152,15 @@ export default function CoordinationFeesPage() {
           routeId: selectedRouteId === 'ALL' ? undefined : selectedRouteId,
           coordinatorId: selectedCoordinatorId === 'ALL' ? undefined : selectedCoordinatorId,
           search: searchQuery || undefined,
+          dateFrom: dateFrom || undefined,
+          dateTo: dateTo || undefined,
+          sortDirection,
         }),
-        CoordinationFeeService.getBatches(),
+        CoordinationFeeService.getBatches({
+          dateFrom: dateFrom || undefined,
+          dateTo: dateTo || undefined,
+          sortDirection,
+        }),
         CoordinationFeeService.getRules(),
         CashBankService.findAllBankAccounts(),
         CashBankService.findAllCashAccounts({ includeInactive: false }),
@@ -192,15 +202,29 @@ export default function CoordinationFeesPage() {
 
   useEffect(() => {
     loadData();
-  }, [selectedRouteId, selectedCoordinatorId, searchQuery]);
+  }, [selectedRouteId, selectedCoordinatorId, searchQuery, dateFrom, dateTo, sortDirection]);
 
   const isFilterActive =
-    selectedRouteId !== 'ALL' || selectedCoordinatorId !== 'ALL' || searchQuery.trim() !== '';
+    selectedRouteId !== 'ALL' ||
+    selectedCoordinatorId !== 'ALL' ||
+    searchQuery.trim() !== '' ||
+    dateFrom !== '' ||
+    dateTo !== '' ||
+    sortDirection !== 'DESC';
 
   const handleResetFilters = () => {
     setSelectedRouteId('ALL');
     setSelectedCoordinatorId('ALL');
     setSearchQuery('');
+    setDateFrom('');
+    setDateTo('');
+    setSortDirection('DESC');
+  };
+
+  const resetDateFilters = () => {
+    setDateFrom('');
+    setDateTo('');
+    setSortDirection('DESC');
   };
 
   const toggleSelectFee = (id: string) => {
@@ -475,6 +499,44 @@ export default function CoordinationFeesPage() {
                   />
                 </div>
 
+                <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span className="whitespace-nowrap">Terbit SPJ dari</span>
+                    <Input
+                      type="date"
+                      aria-label="Tanggal terbit SPJ mulai"
+                      value={dateFrom}
+                      max={dateTo || undefined}
+                      onChange={(e) => setDateFrom(e.target.value)}
+                      className="h-8.5 w-36 text-xs"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span className="whitespace-nowrap">sampai</span>
+                    <Input
+                      type="date"
+                      aria-label="Tanggal terbit SPJ sampai"
+                      value={dateTo}
+                      min={dateFrom || undefined}
+                      onChange={(e) => setDateTo(e.target.value)}
+                      className="h-8.5 w-36 text-xs"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-muted-foreground whitespace-nowrap">Urutkan</span>
+                  <Select value={sortDirection} onValueChange={(v: 'ASC' | 'DESC') => setSortDirection(v)}>
+                    <SelectTrigger className="h-8.5 w-36 text-xs" aria-label="Urutan tanggal terbit SPJ">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="DESC" className="text-xs">Terbaru dahulu</SelectItem>
+                      <SelectItem value="ASC" className="text-xs">Terlama dahulu</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 {isFilterActive && (
                   <Button
                     variant="ghost"
@@ -545,6 +607,7 @@ export default function CoordinationFeesPage() {
                       </button>
                     </TableHead>
                     <TableHead className="text-xs font-semibold sticky left-10 z-20 bg-slate-50 dark:bg-zinc-900 min-w-44 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">No. SPJ &amp; Bus</TableHead>
+                    <TableHead className="text-xs font-semibold min-w-32">Tanggal Terbit SPJ</TableHead>
                     <TableHead className="text-xs font-semibold">Rute Perjalanan</TableHead>
                     <TableHead className="text-xs font-semibold min-w-56">Koordinator Lapangan &amp; Kontak</TableHead>
                     <TableHead className="text-xs font-semibold min-w-56">Rekening Tujuan Transfer</TableHead>
@@ -557,14 +620,14 @@ export default function CoordinationFeesPage() {
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center py-10 text-xs text-muted-foreground">
+                      <TableCell colSpan={10} className="text-center py-10 text-xs text-muted-foreground">
                         <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-primary" />
                         Memuat daftar kewajiban koordinasi SPJ...
                       </TableCell>
                     </TableRow>
                   ) : pendingFees.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center py-12 text-xs text-muted-foreground">
+                      <TableCell colSpan={10} className="text-center py-12 text-xs text-muted-foreground">
                         🎉 Tidak ada tagihan uang koordinasi yang tertunda. Seluruh SPJ telah lunas ditransfer gelondongan.
                       </TableCell>
                     </TableRow>
@@ -631,6 +694,11 @@ export default function CoordinationFeesPage() {
                                 <span>📖</span> {fee.journal?.journalNo || 'Akrual GL'}
                               </Badge>
                             )}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                            {fee.spj?.issuedAt
+                              ? new Date(fee.spj.issuedAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })
+                              : '-'}
                           </TableCell>
                           <TableCell className="text-xs">
                             <div className="font-semibold text-foreground">
@@ -808,6 +876,52 @@ export default function CoordinationFeesPage() {
         {/* TAB 2: RIWAYAT PEMBAYARAN GELONDONGAN (BATCHES)           */}
         {/* ========================================================= */}
         <TabsContent value="batches" className="space-y-4">
+          <Card className="border border-slate-200/80 dark:border-white/10 shadow-2xs">
+            <CardContent className="p-4 flex flex-col sm:flex-row sm:items-end gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="batch-date-from" className="text-[11px] text-muted-foreground">Tanggal transfer dari</Label>
+                <Input
+                  id="batch-date-from"
+                  type="date"
+                  value={dateFrom}
+                  max={dateTo || undefined}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="h-8.5 w-44 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="batch-date-to" className="text-[11px] text-muted-foreground">sampai</Label>
+                <Input
+                  id="batch-date-to"
+                  type="date"
+                  value={dateTo}
+                  min={dateFrom || undefined}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="h-8.5 w-44 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] text-muted-foreground">Urutan tanggal transfer</Label>
+                <Select value={sortDirection} onValueChange={(v: 'ASC' | 'DESC') => setSortDirection(v)}>
+                  <SelectTrigger className="h-8.5 w-44 text-xs" aria-label="Urutan tanggal transfer">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="DESC" className="text-xs">Terbaru dahulu</SelectItem>
+                    <SelectItem value="ASC" className="text-xs">Terlama dahulu</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {(dateFrom || dateTo || sortDirection !== 'DESC') && (
+                <Button variant="ghost" size="sm" onClick={resetDateFilters} className="h-8.5 text-xs gap-1">
+                  <RotateCcw className="w-3.5 h-3.5" /> Reset tanggal
+                </Button>
+              )}
+              <div className="sm:ml-auto text-xs text-muted-foreground sm:pb-2">
+                {batches.length} batch
+              </div>
+            </CardContent>
+          </Card>
           <Card className="border border-slate-200/80 dark:border-white/10 shadow-2xs overflow-hidden">
             <CardHeader className="p-4 pb-2 border-b border-border/50 bg-slate-50/50 dark:bg-zinc-900/30">
               <CardTitle className="text-sm font-bold flex items-center gap-2">

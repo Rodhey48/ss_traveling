@@ -274,6 +274,7 @@ export class RestaurantSettlementsService {
   async getPendingMealRecords(
     filter?: RestaurantSettlementFilterDto,
   ): Promise<SpjMealRecordEntity[]> {
+    const sortDirection = filter?.sortDirection === 'ASC' ? 'ASC' : 'DESC';
     const qb = this.mealRecordRepo
       .createQueryBuilder('meal')
       .leftJoinAndSelect('meal.spj', 'spj')
@@ -303,7 +304,20 @@ export class RestaurantSettlementsService {
       );
     }
 
-    qb.orderBy('spj.issuedAt', 'DESC');
+    if (filter?.dateFrom) {
+      qb.andWhere('spj.issuedAt >= :dateFrom', {
+        dateFrom: `${filter.dateFrom}T00:00:00+07:00`,
+      });
+    }
+    if (filter?.dateTo) {
+      const end = new Date(`${filter.dateTo}T00:00:00.000Z`);
+      end.setUTCDate(end.getUTCDate() + 1);
+      qb.andWhere('spj.issuedAt < :dateToExclusive', {
+        dateToExclusive: `${end.toISOString().slice(0, 10)}T00:00:00+07:00`,
+      });
+    }
+
+    qb.orderBy('spj.issuedAt', sortDirection).addOrderBy('meal.createdAt', sortDirection);
     return qb.getMany();
   }
 
@@ -482,11 +496,24 @@ export class RestaurantSettlementsService {
   /**
    * Mengambil riwayat batch pembayaran gelondongan restoran
    */
-  async getBatches(): Promise<RestaurantSettlementBatchEntity[]> {
-    const batches = await this.batchRepo.find({
-      relations: ['journal', 'restaurant', 'bankAccount', 'createdBy'],
-      order: { createdAt: 'DESC' },
-    });
+  async getBatches(filter?: RestaurantSettlementFilterDto): Promise<RestaurantSettlementBatchEntity[]> {
+    const sortDirection = filter?.sortDirection === 'ASC' ? 'ASC' : 'DESC';
+    const qb = this.batchRepo
+      .createQueryBuilder('batch')
+      .leftJoinAndSelect('batch.journal', 'journal')
+      .leftJoinAndSelect('batch.restaurant', 'restaurant')
+      .leftJoinAndSelect('batch.bankAccount', 'bankAccount')
+      .leftJoinAndSelect('batch.createdBy', 'createdBy');
+
+    if (filter?.dateFrom) {
+      qb.andWhere('batch.paymentDate >= :dateFrom', { dateFrom: filter.dateFrom });
+    }
+    if (filter?.dateTo) {
+      qb.andWhere('batch.paymentDate <= :dateTo', { dateTo: filter.dateTo });
+    }
+    qb.orderBy('batch.paymentDate', sortDirection).addOrderBy('batch.createdAt', sortDirection);
+
+    const batches = await qb.getMany();
 
     for (const b of batches) {
       if (!b.bankAccount && b.bankAccountId) {

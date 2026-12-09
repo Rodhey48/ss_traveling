@@ -67,8 +67,8 @@ export class RestaurantSettlementsController {
   @Get('batches')
   @RequirePermissions('Finance:read')
   @ApiOperation({ summary: 'Riwayat batch pembayaran gelondongan restoran' })
-  async getBatches() {
-    const data = await this.restaurantSettlementsService.getBatches();
+  async getBatches(@Query() query: RestaurantSettlementFilterDto) {
+    const data = await this.restaurantSettlementsService.getBatches(query);
     return {
       status: true,
       message: 'Riwayat batch pembayaran restoran berhasil diambil',

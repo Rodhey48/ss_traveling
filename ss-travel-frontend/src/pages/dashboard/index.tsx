@@ -680,20 +680,21 @@ export default function DashboardPage() {
           </div>
 
           {/* Right Column: SOP Keselamatan & Kepatuhan Lapangan */}
-          <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md p-5 shadow-sm">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+          <details className="group rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/60">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-                <h3 className="font-bold text-slate-900 dark:text-white">
-                  Panduan Keselamatan & Prosedur Kru
-                </h3>
+                <h3 className="font-bold text-slate-900 dark:text-white">Panduan Keselamatan &amp; Prosedur Kru</h3>
               </div>
-              <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                SOP Resmi
-              </span>
-            </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">SOP Resmi</span>
+                <span className="text-[11px] text-muted-foreground group-open:hidden">Lihat</span>
+                <span className="hidden text-[11px] text-muted-foreground group-open:inline">Tutup</span>
+                <span className="text-sm text-muted-foreground transition-transform group-open:rotate-45">+</span>
+              </div>
+            </summary>
 
-            <div className="mt-4 space-y-2.5 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+            <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-4 text-xs leading-relaxed text-slate-700 dark:border-white/10 dark:text-slate-300">
               <div className="flex items-start gap-2.5 rounded-lg border border-slate-100 dark:border-white/10 bg-slate-50/60 dark:bg-white/5 p-2.5">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-[10px] font-bold text-indigo-700 dark:text-indigo-400">
                   1
@@ -721,7 +722,7 @@ export default function DashboardPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </details>
         </div>
       )}
 

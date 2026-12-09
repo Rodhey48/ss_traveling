@@ -45,6 +45,13 @@ describe('SpjService', () => {
       operationalStatus: SpjOperationalStatus.DRAFT,
     };
 
+    const mockQueryBuilder = {
+      delete: jest.fn().mockReturnThis(),
+      from: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      execute: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+
     spjRepo = {
       findOne: jest.fn().mockImplementation((args: any) => {
         if (args?.where?.spjNo) return Promise.resolve(null);
@@ -54,6 +61,9 @@ describe('SpjService', () => {
       create: jest.fn((dto) => ({ id: 'mock-spj-id', ...dto })),
       save: jest.fn((entity) => Promise.resolve({ id: 'mock-spj-id', ...entity })),
       createQueryBuilder: jest.fn(),
+      manager: {
+        createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
+      },
     };
 
     legRepo = {
