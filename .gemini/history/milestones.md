@@ -1,5 +1,40 @@
 # Project Milestones: SS Traveling
 
+## Phase 6: Optimasi Laporan Buku Besar (Lazy Loading), Audit Jam Riil & Peluncuran Website Publik SS Travelink (Completed — 2026-12-09)
+
+### 2026-12-09: Implementasi GL Lazy Loading, Jam Penginputan Sistem (WIB), dan Peluncuran Next.js Public Website dengan Galeri Armada Dinamis
+- **Optimasi Performa Buku Besar (General Ledger Master-Detail Architecture)**:
+  - **Backend Dual-Mode Execution**:
+    * Menambahkan parameter `summaryOnly: true` pada `GET /finance/reports/general-ledger` untuk mengagregasi saldo awal, mutasi debit/kredit periode berjalan, dan saldo akhir akun COA tanpa memuat baris transaksi jurnal (`lines: []`), memangkas ukuran payload secara masif.
+    * Menambahkan endpoint paginasi mutasi per akun `GET /finance/reports/general-ledger/:accountId/lines` dengan perhitungan saldo berjalan (*running balance*) presisi yang dihitung secara kronologis berdasarkan `journalDate`, `journalNo`, dan `lineNo`.
+  - **Frontend On-Demand Accordion**:
+    * Mengekstraksi kartu akun ke komponen `GeneralLedgerAccountCard.tsx` dengan caching TanStack Query (5 menit).
+    * Mengaktifkan filter rentang tanggal bawaan ke bulan berjalan (*Current Month*) di seluruh laporan keuangan.
+- **Audit Presisi Jam Riil Penginputan Transaksi**:
+  - Memetakan timestamp waktu pembuatan jurnal/baris (`createdAt` bertipe `timestamptz` dari PostgreSQL) ke dalam interface `LedgerLineReport`.
+  - Pada tabel rincian transaksi Buku Besar, kolom **Tanggal** menyajikan dua informasi komprehensif:
+    * Baris 1: Tanggal pembukuan akuntansi / *value date* (`journalDate`).
+    * Baris 2: Waktu riil server saat data diinput kasir (`createdAt` format `HH:mm:ss WIB`) lengkap dengan ikon jam dan tooltip audit.
+- **Pembangunan & Integrasi Landing Page Publik (`ss-travelink-website`)**:
+  - **Arsitektur Decoupled Modern**: Dibangun menggunakan Next.js 16 (App Router), React 19, dan Tailwind CSS v4, terpisah dari ERP internal.
+  - **Modul Public API di Backend NestJS (`ss-travel-backend/src/public/`)**:
+    * Menerbitkan endpoint publik *read-only* tanpa proteksi JWT: `/overview`, `/company`, `/routes`, `/fleet`, dan `/seat-classes`.
+    * Unit test `public.service.spec.ts` terverifikasi lulus 100%.
+  - **Integrasi Komprehensif Landing Page Publik**:
+    * **Seksi Rute & Trayek AKAP (`#rute`)**: Menampilkan koridor Tangerang – Yogyakarta via Jalur Selatan lengkap dengan titik singgah (*Pool Rempoa – BSD – Pondok Pinang – Gombong – Kebumen – Purworejo – Wates – Giwangan*) dan tombol pesan via WhatsApp per rute.
+    * **Seksi Kelas Kursi (`#fasilitas`)**: Menampilkan fasilitas *Sleeper Capsule*, *Luxury Seat 2-1 Combi*, dan *Executive SE Class*.
+    * **Galeri Armada Multi-Fitur (`FleetGallery.tsx`)**:
+      1. *Tab Filter Kategori*: Menyaring armada (*Semua*, *Big Bus*, *Medium Bus*, *Sleeper & Luxury*) dengan penghitung jumlah unit otomatis.
+      2. *Mode Carousel Slider*: Tampilan horizontal geser satu baris yang hemat ruang, siap menampung 50+ armada bus.
+      3. *Mode Progressive Grid*: Tampilan kartu 3-kolom dibatasi 6 unit awal dengan tombol *"Muat Lebih Banyak (+6 Unit)"*.
+      4. *Modal Pop-Up Galeri Foto*: Menampilkan foto resolusi tinggi eksterior & interior kabin dari database, thumbnail bar, spesifikasi teknis, dan direct chat WhatsApp ke admin.
+    * **Titik Pool & Footer Resmi**: Alamat resmi pool Rempoa Ciputat, Google Maps, hotline `082299943700`, dan jam operasional.
+- **Tolok Ukur Kualitas Teknis**:
+  - Backend NestJS: 37 test suites / 303 unit tests lulus 100%.
+  - Frontend ERP Vite: Kompilasi build lulus 100%.
+  - Website Publik Next.js: `build` & `lint` lulus 100%.
+  - Status Git: Commit `9b0367a`, `b1a867b`, `295679c`, `a4844d9`, dan `89c70d3` tersimpan rapi di branch `dev`.
+
 ## Phase 5: Anomali Operasional, Emergency Breakdown Armada, Rollover Uang Jalan & Konsolidasi Journey Group (Completed — 2026-12-09)
 
 ### 2026-12-09: Penyelesaian Penuh & Kelulusan Resmi UAT-FEAT-03 (Emergency Breakdown di KM 214 Tol Cipali, Rollover UJ Rp2jt, & Penutupan Definitif 2 SPJ)
