@@ -20,6 +20,7 @@ import {
 import { MoneyHelper } from '../../@common/helpers/money.helper';
 import {
   GeneralLedgerFilterDto,
+  AccountLedgerLinesFilterDto,
   TrialBalanceFilterDto,
   IncomeStatementFilterDto,
   BalanceSheetFilterDto,
@@ -37,6 +38,7 @@ export interface LedgerLineReport {
   runningBalance: string;
   tripId?: string;
   vehicleId?: string;
+  createdAt?: string;
 }
 
 export interface AccountLedgerReport {
@@ -49,7 +51,30 @@ export interface AccountLedgerReport {
   totalDebit: string;
   totalCredit: string;
   endingBalance: string;
+  transactionCount?: number;
   lines: LedgerLineReport[];
+}
+
+export interface PaginatedAccountLedgerLinesResponse {
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  accountType: AccountType;
+  normalBalance: NormalBalance;
+  periodInfo: {
+    startDate: string;
+    endDate: string;
+    periodName?: string;
+  };
+  openingBalance: string;
+  periodTotalDebit: string;
+  periodTotalCredit: string;
+  endingBalance: string;
+  lines: LedgerLineReport[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 export interface GeneralLedgerResponse {
@@ -222,6 +247,7 @@ export class FinancialReportsService {
   /**
    * 1. BUKU BESAR (General Ledger)
    * Mengambil saldo awal, baris mutasi jurnal POSTED, running balance, dan saldo akhir per akun.
+   * Mendukung summaryOnly: true untuk mengagregasi mutasi tanpa memuat baris transaksi (lines: []).
    */
   async getGeneralLedger(filter: GeneralLedgerFilterDto): Promise<GeneralLedgerResponse> {
     const { startDate, endDate, periodName } = await this.resolveDateRange(
@@ -276,7 +302,67 @@ export class FinancialReportsService {
         openingBalance = MoneyHelper.sub(openCredit, openDebit);
       }
 
-      // 2. Ambil baris jurnal mutasi periode berjalan
+      // Jika hanya meminta summary overview (Master-Detail Lazy Load)
+      if (filter.summaryOnly) {
+        const periodQb = this.lineRepo
+          .createQueryBuilder('line')
+          .innerJoin('line.journalEntry', 'j')
+          .where('line.accountId = :accId', { accId: acc.id })
+          .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
+          .andWhere('j.journalDate >= :startDate AND j.journalDate <= :endDate', {
+            startDate,
+            endDate,
+          })
+          .select('SUM(CAST(line.debit AS numeric))', 'totalDebit')
+          .addSelect('SUM(CAST(line.credit AS numeric))', 'totalCredit')
+          .addSelect('COUNT(line.id)', 'count');
+
+        if (filter.businessUnitId) {
+          periodQb.andWhere('line.businessUnitId = :buId', { buId: filter.businessUnitId });
+        }
+        if (filter.costCenterId) {
+          periodQb.andWhere('line.costCenterId = :ccId', { ccId: filter.costCenterId });
+        }
+
+        const periodRaw = await periodQb.getRawOne();
+        const accTotalDebit = periodRaw?.totalDebit || '0.00';
+        const accTotalCredit = periodRaw?.totalCredit || '0.00';
+        const transactionCount = parseInt(periodRaw?.count || '0', 10);
+
+        let endingBalance = openingBalance;
+        if (acc.normalBalance === NormalBalance.DEBIT) {
+          endingBalance = MoneyHelper.add(openingBalance, MoneyHelper.sub(accTotalDebit, accTotalCredit));
+        } else {
+          endingBalance = MoneyHelper.add(openingBalance, MoneyHelper.sub(accTotalCredit, accTotalDebit));
+        }
+
+        const hasMovement =
+          !MoneyHelper.isEqual(openingBalance, 0) ||
+          !MoneyHelper.isEqual(accTotalDebit, 0) ||
+          !MoneyHelper.isEqual(accTotalCredit, 0);
+
+        if (hasMovement || filter.accountId || filter.accountCode) {
+          resultAccounts.push({
+            accountId: acc.id,
+            accountCode: acc.code,
+            accountName: acc.name,
+            accountType: acc.type,
+            normalBalance: acc.normalBalance,
+            openingBalance,
+            totalDebit: accTotalDebit,
+            totalCredit: accTotalCredit,
+            endingBalance,
+            transactionCount,
+            lines: [],
+          });
+
+          grandTotalDebit = MoneyHelper.add(grandTotalDebit, accTotalDebit);
+          grandTotalCredit = MoneyHelper.add(grandTotalCredit, accTotalCredit);
+        }
+        continue;
+      }
+
+      // 2. Ambil baris jurnal mutasi periode berjalan (Full Eager Load)
       const linesQb = this.lineRepo
         .createQueryBuilder('line')
         .innerJoinAndSelect('line.journalEntry', 'j')
@@ -331,6 +417,11 @@ export class FinancialReportsService {
           runningBalance: currentBalance,
           tripId: line.tripId,
           vehicleId: line.vehicleId,
+          createdAt: line.createdAt
+            ? new Date(line.createdAt).toISOString()
+            : line.journalEntry?.createdAt
+              ? new Date(line.journalEntry.createdAt).toISOString()
+              : undefined,
         });
       }
 
@@ -351,6 +442,7 @@ export class FinancialReportsService {
           totalDebit: accTotalDebit,
           totalCredit: accTotalCredit,
           endingBalance: currentBalance,
+          transactionCount: lineReports.length,
           lines: lineReports,
         });
 
@@ -368,6 +460,182 @@ export class FinancialReportsService {
       accounts: resultAccounts,
       grandTotalDebit,
       grandTotalCredit,
+    };
+  }
+
+  /**
+   * 1B. MUTASI BUKU BESAR PER AKUN (On-Demand Paginated Lines)
+   * Menyajikan mutasi transaksi khusus untuk satu akun COA dengan paginasi dan saldo berjalan presisi.
+   */
+  async getAccountLedgerLines(
+    accountId: string,
+    filter: AccountLedgerLinesFilterDto,
+  ): Promise<PaginatedAccountLedgerLinesResponse> {
+    const acc = await this.accountRepo.findOne({ where: { id: accountId } });
+    if (!acc) {
+      throw new NotFoundException(`Akun dengan ID '${accountId}' tidak ditemukan.`);
+    }
+
+    const { startDate, endDate, periodName } = await this.resolveDateRange(
+      filter.startDate,
+      filter.endDate,
+      filter.periodId,
+    );
+
+    // 1. Saldo Awal sebelum startDate
+    const openQb = this.lineRepo
+      .createQueryBuilder('line')
+      .innerJoin('line.journalEntry', 'j')
+      .where('line.accountId = :accId', { accId: acc.id })
+      .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
+      .andWhere('j.journalDate < :startDate', { startDate })
+      .select('SUM(CAST(line.debit AS numeric))', 'totalDebit')
+      .addSelect('SUM(CAST(line.credit AS numeric))', 'totalCredit');
+
+    if (filter.businessUnitId) {
+      openQb.andWhere('line.businessUnitId = :buId', { buId: filter.businessUnitId });
+    }
+    if (filter.costCenterId) {
+      openQb.andWhere('line.costCenterId = :ccId', { ccId: filter.costCenterId });
+    }
+
+    const openingRaw = await openQb.getRawOne();
+    const openDebit = openingRaw?.totalDebit || '0.00';
+    const openCredit = openingRaw?.totalCredit || '0.00';
+
+    let openingBalance = '0.00';
+    if (acc.normalBalance === NormalBalance.DEBIT) {
+      openingBalance = MoneyHelper.sub(openDebit, openCredit);
+    } else {
+      openingBalance = MoneyHelper.sub(openCredit, openDebit);
+    }
+
+    // 2. Total Mutasi & Total Transaksi periode berjalan
+    const totalMutationQb = this.lineRepo
+      .createQueryBuilder('line')
+      .innerJoin('line.journalEntry', 'j')
+      .where('line.accountId = :accId', { accId: acc.id })
+      .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
+      .andWhere('j.journalDate >= :startDate AND j.journalDate <= :endDate', { startDate, endDate })
+      .select('SUM(CAST(line.debit AS numeric))', 'totalDebit')
+      .addSelect('SUM(CAST(line.credit AS numeric))', 'totalCredit')
+      .addSelect('COUNT(line.id)', 'count');
+
+    if (filter.businessUnitId) {
+      totalMutationQb.andWhere('line.businessUnitId = :buId', { buId: filter.businessUnitId });
+    }
+    if (filter.costCenterId) {
+      totalMutationQb.andWhere('line.costCenterId = :ccId', { ccId: filter.costCenterId });
+    }
+
+    const mutationRaw = await totalMutationQb.getRawOne();
+    const periodTotalDebit = mutationRaw?.totalDebit || '0.00';
+    const periodTotalCredit = mutationRaw?.totalCredit || '0.00';
+    const total = parseInt(mutationRaw?.count || '0', 10);
+
+    let endingBalance = openingBalance;
+    if (acc.normalBalance === NormalBalance.DEBIT) {
+      endingBalance = MoneyHelper.add(openingBalance, MoneyHelper.sub(periodTotalDebit, periodTotalCredit));
+    } else {
+      endingBalance = MoneyHelper.add(openingBalance, MoneyHelper.sub(periodTotalCredit, periodTotalDebit));
+    }
+
+    // 3. Paginasi
+    const page = Number(filter.page) > 0 ? Number(filter.page) : 1;
+    const limit = Number(filter.limit) > 0 ? Number(filter.limit) : 20;
+    const skip = (page - 1) * limit;
+    const totalPages = Math.ceil(total / limit) || 1;
+
+    // 4. Baris Jurnal dengan relasi
+    const linesQb = this.lineRepo
+      .createQueryBuilder('line')
+      .innerJoinAndSelect('line.journalEntry', 'j')
+      .where('line.accountId = :accId', { accId: acc.id })
+      .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
+      .andWhere('j.journalDate >= :startDate AND j.journalDate <= :endDate', { startDate, endDate });
+
+    if (filter.businessUnitId) {
+      linesQb.andWhere('line.businessUnitId = :buId', { buId: filter.businessUnitId });
+    }
+    if (filter.costCenterId) {
+      linesQb.andWhere('line.costCenterId = :ccId', { ccId: filter.costCenterId });
+    }
+
+    linesQb
+      .orderBy('j.journalDate', 'ASC')
+      .addOrderBy('j.journalNo', 'ASC')
+      .addOrderBy('line.lineNo', 'ASC');
+
+    // Hitung running balance awal untuk halaman ini jika skip > 0
+    let startingRunningBalance = openingBalance;
+    if (skip > 0) {
+      const priorLines = await linesQb
+        .clone()
+        .skip(0)
+        .take(skip)
+        .select(['line.id', 'line.debit', 'line.credit'])
+        .getMany();
+
+      for (const pl of priorLines) {
+        if (acc.normalBalance === NormalBalance.DEBIT) {
+          startingRunningBalance = MoneyHelper.add(startingRunningBalance, MoneyHelper.sub(pl.debit, pl.credit));
+        } else {
+          startingRunningBalance = MoneyHelper.add(startingRunningBalance, MoneyHelper.sub(pl.credit, pl.debit));
+        }
+      }
+    }
+
+    const pageLines = await linesQb.skip(skip).take(limit).getMany();
+    let currentBalance = startingRunningBalance;
+    const lineReports: LedgerLineReport[] = [];
+
+    for (const line of pageLines) {
+      if (acc.normalBalance === NormalBalance.DEBIT) {
+        currentBalance = MoneyHelper.add(currentBalance, MoneyHelper.sub(line.debit, line.credit));
+      } else {
+        currentBalance = MoneyHelper.add(currentBalance, MoneyHelper.sub(line.credit, line.debit));
+      }
+
+      lineReports.push({
+        lineId: line.id,
+        journalId: line.journalEntryId,
+        journalNo: line.journalEntry?.journalNo || '',
+        journalDate: line.journalEntry?.journalDate || '',
+        sourceType: line.journalEntry?.sourceType || '',
+        description: line.description || line.journalEntry?.description || '',
+        debit: line.debit,
+        credit: line.credit,
+        runningBalance: currentBalance,
+        tripId: line.tripId,
+        vehicleId: line.vehicleId,
+        createdAt: line.createdAt
+          ? new Date(line.createdAt).toISOString()
+          : line.journalEntry?.createdAt
+            ? new Date(line.journalEntry.createdAt).toISOString()
+            : undefined,
+      });
+    }
+
+    return {
+      accountId: acc.id,
+      accountCode: acc.code,
+      accountName: acc.name,
+      accountType: acc.type,
+      normalBalance: acc.normalBalance,
+      periodInfo: {
+        startDate,
+        endDate,
+        periodName,
+      },
+      openingBalance,
+      periodTotalDebit,
+      periodTotalCredit,
+      endingBalance,
+      lines: lineReports,
+      total,
+      page,
+      limit,
+      totalPages,
     };
   }
 

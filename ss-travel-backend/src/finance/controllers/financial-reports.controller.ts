@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Param,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -12,6 +13,7 @@ import { RequirePermissions } from '../../@guards/permissions/permissions.decora
 import { FinancialReportsService } from '../services/financial-reports.service';
 import {
   GeneralLedgerFilterDto,
+  AccountLedgerLinesFilterDto,
   TrialBalanceFilterDto,
   IncomeStatementFilterDto,
   BalanceSheetFilterDto,
@@ -37,6 +39,21 @@ export class FinancialReportsController {
     return {
       status: true,
       message: 'Laporan Buku Besar berhasil dimuat',
+      data,
+    };
+  }
+
+  @Get('general-ledger/accounts/:accountId/lines')
+  @RequirePermissions('GeneralLedger:read')
+  @ApiOperation({ summary: 'Daftar Mutasi Transaksi Buku Besar per Akun dengan Paginasi' })
+  async getAccountLedgerLines(
+    @Param('accountId') accountId: string,
+    @Query() filter: AccountLedgerLinesFilterDto,
+  ): Promise<ResponseInterface> {
+    const data = await this.financialReportsService.getAccountLedgerLines(accountId, filter);
+    return {
+      status: true,
+      message: 'Mutasi transaksi buku besar akun berhasil dimuat',
       data,
     };
   }

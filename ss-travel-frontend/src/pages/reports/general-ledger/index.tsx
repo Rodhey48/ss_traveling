@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   RotateCcw,
-  MapPin,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -26,15 +25,30 @@ import {
 import { ReportService } from '@/services/report.service';
 import { AccountService } from '@/services/account.service';
 import { OrganizationService } from '@/services/organization.service';
+import { GeneralLedgerAccountCard } from './components/GeneralLedgerAccountCard';
 import type { Account, CostCenter, BusinessUnit } from '@/types';
+
+// Helper default rentang tanggal bulan berjalan (YYYY-MM-01 s.d. YYYY-MM-lastDay)
+const getCurrentMonthRange = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const lastDay = new Date(year, now.getMonth() + 1, 0).getDate();
+  return {
+    start: `${year}-${month}-01`,
+    end: `${year}-${month}-${String(lastDay).padStart(2, '0')}`,
+  };
+};
 
 export default function GeneralLedgerPage() {
   const [activeTab, setActiveTab] = useState<'GL' | 'TB' | 'PNL' | 'BS'>('GL');
 
-  // Shared Filters
-  const [startDate, setStartDate] = useState<string>('');
-  const [endDate, setEndDate] = useState<string>('');
-  const [asOfDate, setAsOfDate] = useState<string>('');
+  const defaultMonthRange = useMemo(() => getCurrentMonthRange(), []);
+
+  // Shared Filters (Default: Bulan Berjalan)
+  const [startDate, setStartDate] = useState<string>(defaultMonthRange.start);
+  const [endDate, setEndDate] = useState<string>(defaultMonthRange.end);
+  const [asOfDate, setAsOfDate] = useState<string>(defaultMonthRange.end);
   const [selectedAccountId, setSelectedAccountId] = useState<string>('ALL');
   const [selectedCostCenterId, setSelectedCostCenterId] = useState<string>('ALL');
   const [selectedBusinessUnitId, setSelectedBusinessUnitId] = useState<string>('ALL');
@@ -59,7 +73,7 @@ export default function GeneralLedgerPage() {
   });
   const businessUnits = (buData?.data as BusinessUnit[]) || [];
 
-  // Query GL
+  // Query GL (Summary ringkas daftar akun, mutasi dimuat on-demand per kartu)
   const {
     data: glData,
     isLoading: isGlLoading,
@@ -80,6 +94,7 @@ export default function GeneralLedgerPage() {
         endDate: endDate || undefined,
         costCenterId: selectedCostCenterId === 'ALL' ? undefined : selectedCostCenterId,
         businessUnitId: selectedBusinessUnitId === 'ALL' ? undefined : selectedBusinessUnitId,
+        summaryOnly: true,
       }),
     enabled: activeTab === 'GL',
   });
@@ -144,24 +159,32 @@ export default function GeneralLedgerPage() {
   const bsResponse = bsData?.data;
 
   const handleResetFilters = () => {
-    setStartDate('');
-    setEndDate('');
+    setStartDate(defaultMonthRange.start);
+    setEndDate(defaultMonthRange.end);
+    setAsOfDate(defaultMonthRange.end);
     setSelectedAccountId('ALL');
     setSelectedCostCenterId('ALL');
     setSelectedBusinessUnitId('ALL');
-    setAsOfDate('');
   };
 
   const hasActiveFilters = useMemo(() => {
     return (
-      startDate !== '' ||
-      endDate !== '' ||
+      startDate !== defaultMonthRange.start ||
+      endDate !== defaultMonthRange.end ||
       selectedAccountId !== 'ALL' ||
       selectedCostCenterId !== 'ALL' ||
       selectedBusinessUnitId !== 'ALL' ||
-      asOfDate !== ''
+      asOfDate !== defaultMonthRange.end
     );
-  }, [startDate, endDate, selectedAccountId, selectedCostCenterId, selectedBusinessUnitId, asOfDate]);
+  }, [
+    startDate,
+    endDate,
+    selectedAccountId,
+    selectedCostCenterId,
+    selectedBusinessUnitId,
+    asOfDate,
+    defaultMonthRange,
+  ]);
 
   return (
     <div className="space-y-6 p-6">
@@ -304,7 +327,7 @@ export default function GeneralLedgerPage() {
           {isGlLoading ? (
             <div className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md p-16 text-center text-muted-foreground rounded-xl border border-slate-200/80 dark:border-white/10">
               <RefreshCw className="h-6 w-6 animate-spin mx-auto text-blue-600 mb-2" />
-              <span>Memuat buku besar akun...</span>
+              <span>Memuat ringkasan buku besar akun...</span>
             </div>
           ) : !glResponse || glResponse.accounts.length === 0 ? (
             <div className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md p-12 text-center text-muted-foreground rounded-xl border border-slate-200/80 dark:border-white/10 text-xs">
@@ -315,161 +338,18 @@ export default function GeneralLedgerPage() {
               </p>
             </div>
           ) : (
-            <div className="space-y-6">
-              {glResponse.accounts.map((acc) => {
-                const isNegativeAsset =
-                  acc.accountType === 'ASSET' &&
-                  acc.normalBalance === 'DEBIT' &&
-                  Number(acc.endingBalance) < 0;
-
-                const isPoolAccount =
-                  acc.accountCode === '11101' ||
-                  acc.accountName.toLowerCase().includes('rempoa') ||
-                  acc.accountName.toLowerCase().includes('ciputat');
-
-                return (
-                  <div key={acc.accountId} className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md border border-slate-200/80 dark:border-white/10 rounded-xl shadow-xs overflow-hidden">
-                    {/* ACCOUNT HEADER */}
-                    <div className="bg-slate-50/80 dark:bg-white/5 px-4 py-3 border-b border-slate-200/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-bold text-sm text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 px-2 py-0.5 rounded">
-                          {acc.accountCode}
-                        </span>
-                        <span className="font-bold text-foreground text-sm">{acc.accountName}</span>
-
-                        {isPoolAccount && (
-                          <Badge variant="outline" className="text-[10px] border-amber-400 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 gap-1 font-medium">
-                            <MapPin className="w-2.5 h-2.5 text-amber-600" /> Pool Ciputat - Rempoa
-                          </Badge>
-                        )}
-
-                        {isNegativeAsset && (
-                          <Badge variant="destructive" className="text-[10px] bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 gap-1 font-semibold animate-pulse">
-                            <AlertTriangle className="w-3 h-3 text-rose-600" /> Saldo Kas Negatif (Overdraft)
-                          </Badge>
-                        )}
-
-                        <Badge variant="outline" className="text-[10px]">
-                          {acc.accountType}
-                        </Badge>
-                        <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                          Saldo Normal: {acc.normalBalance}
-                        </Badge>
-                      </div>
-
-                      <div className="flex items-center gap-4 text-xs font-mono">
-                        <div>
-                          <span className="text-muted-foreground text-[10px] block font-sans">Saldo Awal</span>
-                          <span className="font-semibold text-foreground">
-                            Rp {Number(acc.openingBalance).toLocaleString('id-ID')}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-muted-foreground text-[10px] block font-sans">Mutasi Debit</span>
-                          <span className="font-semibold text-blue-700 dark:text-blue-400">
-                            Rp {Number(acc.totalDebit).toLocaleString('id-ID')}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-muted-foreground text-[10px] block font-sans">Mutasi Kredit</span>
-                          <span className="font-semibold text-rose-700 dark:text-rose-400">
-                            Rp {Number(acc.totalCredit).toLocaleString('id-ID')}
-                          </span>
-                        </div>
-                        <div className="border-l border-slate-200 dark:border-white/10 pl-4">
-                          <span className="text-muted-foreground text-[10px] block font-sans">Saldo Akhir</span>
-                          <span
-                            className={cn(
-                              'font-bold text-sm',
-                              isNegativeAsset
-                                ? 'text-rose-600 dark:text-rose-400 font-black'
-                                : 'text-emerald-800 dark:text-emerald-300',
-                            )}
-                          >
-                            Rp {Number(acc.endingBalance).toLocaleString('id-ID')}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {isNegativeAsset && (
-                      <div className="mx-4 my-2.5 p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-800 dark:text-rose-300 flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-2.5">
-                          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                          <div>
-                            <p className="font-bold text-[12px]">Peringatan Audit Kas: Saldo Kas Mengalami Defisit (Overdraft Rp {Math.abs(Number(acc.endingBalance)).toLocaleString('id-ID')})</p>
-                            <p className="text-[11px] text-rose-700 dark:text-rose-300/90 mt-0.5">
-                              Pengeluaran kas fisik (pencairan UJ) telah dibukukan tanpa adanya saldo awal kas atau transfer pengisian kas (replenishment) dari Bank. Secara akuntansi neraca tetap seimbang, namun secara fisik laci kasir pool tidak boleh bernilai negatif.
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* LINES TABLE */}
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-50/50 dark:bg-white/5 text-muted-foreground border-b border-slate-100 dark:border-white/5 uppercase text-[10px] font-semibold">
-                          <tr>
-                            <th className="py-2.5 px-3">Tanggal</th>
-                            <th className="py-2.5 px-3">No Jurnal</th>
-                            <th className="py-2.5 px-3">Sumber</th>
-                            <th className="py-2.5 px-3">Keterangan Transaksi</th>
-                            <th className="py-2.5 px-3 text-right">Debit</th>
-                            <th className="py-2.5 px-3 text-right">Kredit</th>
-                            <th className="py-2.5 px-3 text-right">Saldo Berjalan</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-white/5 font-mono">
-                          {acc.lines.length === 0 ? (
-                            <tr>
-                              <td colSpan={7} className="text-center py-4 text-muted-foreground font-sans text-xs">
-                                Tidak ada mutasi dalam rentang tanggal ini. (Hanya membawa saldo awal)
-                              </td>
-                            </tr>
-                          ) : (
-                            acc.lines.map((line) => {
-                              const isNegativeLine = Number(line.runningBalance) < 0 && acc.accountType === 'ASSET' && acc.normalBalance === 'DEBIT';
-                              return (
-                                <tr key={line.lineId} className="hover:bg-slate-50/60 dark:hover:bg-white/5 transition-colors">
-                                  <td className="py-2 px-3 text-muted-foreground font-sans">{line.journalDate}</td>
-                                  <td className="py-2 px-3 font-bold text-blue-700 dark:text-blue-400">{line.journalNo}</td>
-                                  <td className="py-2 px-3">
-                                    <Badge variant="outline" className="text-[9px]">
-                                      {line.sourceType}
-                                    </Badge>
-                                  </td>
-                                  <td className="py-2 px-3 text-foreground font-sans">{line.description}</td>
-                                  <td className="py-2 px-3 text-right text-foreground">
-                                    {Number(line.debit) > 0
-                                      ? `Rp ${Number(line.debit).toLocaleString('id-ID')}`
-                                      : '-'}
-                                  </td>
-                                  <td className="py-2 px-3 text-right text-foreground">
-                                    {Number(line.credit) > 0
-                                      ? `Rp ${Number(line.credit).toLocaleString('id-ID')}`
-                                      : '-'}
-                                  </td>
-                                  <td
-                                    className={cn(
-                                      'py-2 px-3 text-right font-bold',
-                                      isNegativeLine
-                                        ? 'text-rose-600 dark:text-rose-400 font-black'
-                                        : 'text-emerald-800 dark:text-emerald-300',
-                                    )}
-                                  >
-                                    Rp {Number(line.runningBalance).toLocaleString('id-ID')}
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="space-y-3">
+              {glResponse.accounts.map((acc) => (
+                <GeneralLedgerAccountCard
+                  key={acc.accountId}
+                  account={acc}
+                  startDate={startDate}
+                  endDate={endDate}
+                  costCenterId={selectedCostCenterId}
+                  businessUnitId={selectedBusinessUnitId}
+                  defaultOpen={selectedAccountId !== 'ALL'}
+                />
+              ))}
             </div>
           )}
         </TabsContent>

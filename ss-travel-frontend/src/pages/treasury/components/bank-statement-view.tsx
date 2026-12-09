@@ -71,6 +71,13 @@ export default function BankStatementView({
   const [loading, setLoading] = useState(false);
   const [statement, setStatement] = useState<StatementReport | null>(null);
 
+  const getBalanceColorClass = (balance: number | string | null | undefined) => {
+    const amount = Number(balance || 0);
+    if (amount < 0) return 'text-rose-600 dark:text-rose-400';
+    if (amount > 0) return 'text-emerald-600 dark:text-emerald-400';
+    return 'text-foreground';
+  };
+
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
   const [sourceTypeFilter, setSourceTypeFilter] = useState<string>('ALL');
@@ -550,7 +557,7 @@ export default function BankStatementView({
                 <Wallet className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               </div>
             </div>
-            <div className="mt-2 text-xl font-bold font-mono text-foreground">
+            <div className={`mt-2 text-xl font-bold font-mono ${getBalanceColorClass(statement?.endingBalance)}`}>
               {formatRupiah(statement?.endingBalance || 0)}
             </div>
             <p className="text-[11px] text-muted-foreground mt-0.5">Posisi Buku Besar (GL)</p>
@@ -721,7 +728,7 @@ export default function BankStatementView({
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground">-</TableCell>
                   <TableCell className="text-right text-muted-foreground">-</TableCell>
-                  <TableCell className="text-right font-mono font-bold text-foreground">
+                  <TableCell className={`text-right font-mono font-bold ${getBalanceColorClass(statement?.openingBalance)}`}>
                     {formatRupiah(statement?.openingBalance || 0)}
                   </TableCell>
                 </TableRow>
@@ -753,7 +760,7 @@ export default function BankStatementView({
                       <TableCell className="text-right font-mono font-semibold text-rose-600 dark:text-rose-400">
                         {isCredit ? `-${formatRupiah(line.credit)}` : '-'}
                       </TableCell>
-                      <TableCell className="text-right font-mono font-bold text-foreground">
+                      <TableCell className={`text-right font-mono font-bold ${getBalanceColorClass(line.runningBalance)}`}>
                         {formatRupiah(line.runningBalance)}
                       </TableCell>
                     </TableRow>

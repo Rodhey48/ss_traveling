@@ -2,12 +2,14 @@ import api from '@/lib/axiosClient';
 import type {
   BaseResponse,
   GeneralLedgerResponse,
+  PaginatedAccountLedgerLinesResponse,
   TrialBalanceResponse,
   IncomeStatementResponse,
   BalanceSheetResponse,
   TripProfitabilityResponse,
   TripProfitabilityDetailResponse,
   GeneralLedgerFilterParams,
+  AccountLedgerLinesFilterParams,
   TripProfitabilityFilterParams,
   TripProfitabilityViewMode,
 } from '@/types';
@@ -18,6 +20,17 @@ export const ReportService = {
   ): Promise<BaseResponse<GeneralLedgerResponse>> => {
     const response = await api.get<BaseResponse<GeneralLedgerResponse>>(
       'api/v1/reports/general-ledger',
+      { params },
+    );
+    return response.data;
+  },
+
+  getAccountLedgerLines: async (
+    accountId: string,
+    params?: AccountLedgerLinesFilterParams,
+  ): Promise<BaseResponse<PaginatedAccountLedgerLinesResponse>> => {
+    const response = await api.get<BaseResponse<PaginatedAccountLedgerLinesResponse>>(
+      `api/v1/reports/general-ledger/accounts/${accountId}/lines`,
       { params },
     );
     return response.data;

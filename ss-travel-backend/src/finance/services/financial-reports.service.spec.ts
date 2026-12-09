@@ -126,6 +126,135 @@ describe('FinancialReportsService', () => {
       expect(accReport.lines).toHaveLength(1);
       expect(accReport.lines[0].runningBalance).toBe('4000000.00');
     });
+
+    it('should calculate account summary with empty lines when summaryOnly is true', async () => {
+      const mockAccount = {
+        id: 'acc-cash',
+        code: '11101',
+        name: 'Kas Pool Ciputat',
+        type: AccountType.ASSET,
+        normalBalance: NormalBalance.DEBIT,
+        isPostable: true,
+      };
+
+      const accountQb: any = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue([mockAccount]),
+      };
+      accountRepo.createQueryBuilder.mockReturnValue(accountQb);
+
+      const openingQb: any = {
+        innerJoin: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        getRawOne: jest.fn().mockResolvedValue({ totalDebit: '5000000.00', totalCredit: '2000000.00' }),
+      };
+
+      const periodSummaryQb: any = {
+        innerJoin: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        getRawOne: jest.fn().mockResolvedValue({ totalDebit: '1000000.00', totalCredit: '0.00', count: '1' }),
+      };
+
+      lineRepo.createQueryBuilder
+        .mockReturnValueOnce(openingQb)
+        .mockReturnValueOnce(periodSummaryQb);
+
+      const result = await service.getGeneralLedger({
+        accountCode: '11101',
+        startDate: '2026-10-01',
+        endDate: '2026-10-31',
+        summaryOnly: true,
+      });
+
+      expect(result.accounts).toHaveLength(1);
+      const accReport = result.accounts[0];
+      expect(accReport.lines).toHaveLength(0);
+      expect(accReport.transactionCount).toBe(1);
+      expect(accReport.endingBalance).toBe('4000000.00');
+    });
+  });
+
+  describe('getAccountLedgerLines', () => {
+    it('should return paginated lines with running balance for a specific account', async () => {
+      const mockAccount = {
+        id: 'acc-cash',
+        code: '11101',
+        name: 'Kas Pool Ciputat',
+        type: AccountType.ASSET,
+        normalBalance: NormalBalance.DEBIT,
+        isPostable: true,
+      };
+      accountRepo.findOne.mockResolvedValue(mockAccount);
+
+      const openingQb: any = {
+        innerJoin: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        getRawOne: jest.fn().mockResolvedValue({ totalDebit: '3000000.00', totalCredit: '1000000.00' }),
+      };
+
+      const mutationCountQb: any = {
+        innerJoin: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        getRawOne: jest.fn().mockResolvedValue({ totalDebit: '500000.00', totalCredit: '0.00', count: '1' }),
+      };
+
+      const mockLine = {
+        id: 'line-1',
+        journalEntryId: 'j-1',
+        debit: '500000.00',
+        credit: '0.00',
+        description: 'Setoran Kasir',
+        journalEntry: {
+          journalNo: 'JRN/2610/0001',
+          journalDate: '2026-10-15',
+          sourceType: 'SETTLEMENT',
+        },
+      };
+
+      const linesQb: any = {
+        innerJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue([mockLine]),
+      };
+
+      lineRepo.createQueryBuilder
+        .mockReturnValueOnce(openingQb)
+        .mockReturnValueOnce(mutationCountQb)
+        .mockReturnValueOnce(linesQb);
+
+      const result = await service.getAccountLedgerLines('acc-cash', {
+        startDate: '2026-10-01',
+        endDate: '2026-10-31',
+        page: 1,
+        limit: 20,
+      });
+
+      expect(result.accountId).toBe('acc-cash');
+      expect(result.openingBalance).toBe('2000000.00');
+      expect(result.endingBalance).toBe('2500000.00');
+      expect(result.lines).toHaveLength(1);
+      expect(result.lines[0].runningBalance).toBe('2500000.00');
+      expect(result.total).toBe(1);
+    });
   });
 
   describe('getTrialBalance', () => {

@@ -2379,6 +2379,17 @@ export interface GeneralLedgerFilterParams {
   periodId?: string;
   businessUnitId?: string;
   costCenterId?: string;
+  summaryOnly?: boolean;
+}
+
+export interface AccountLedgerLinesFilterParams {
+  startDate?: string;
+  endDate?: string;
+  periodId?: string;
+  businessUnitId?: string;
+  costCenterId?: string;
+  page?: number;
+  limit?: number;
 }
 
 export interface LedgerLineReport {
@@ -2393,6 +2404,7 @@ export interface LedgerLineReport {
   runningBalance: string;
   tripId?: string;
   vehicleId?: string;
+  createdAt?: string;
 }
 
 export interface AccountLedgerReport {
@@ -2405,7 +2417,30 @@ export interface AccountLedgerReport {
   totalDebit: string;
   totalCredit: string;
   endingBalance: string;
+  transactionCount?: number;
   lines: LedgerLineReport[];
+}
+
+export interface PaginatedAccountLedgerLinesResponse {
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  accountType: AccountType;
+  normalBalance: NormalBalance;
+  periodInfo: {
+    startDate: string;
+    endDate: string;
+    periodName?: string;
+  };
+  openingBalance: string;
+  periodTotalDebit: string;
+  periodTotalCredit: string;
+  endingBalance: string;
+  lines: LedgerLineReport[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 export interface GeneralLedgerResponse {

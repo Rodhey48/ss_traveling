@@ -1,11 +1,15 @@
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
+  Min,
 } from 'class-validator';
+import { Type, Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { TripServiceType } from '../../@models/trips/trip.enums';
 
@@ -51,6 +55,55 @@ export class GeneralLedgerFilterDto {
   @IsOptional()
   @IsUUID()
   costCenterId?: string;
+
+  @ApiPropertyOptional({ description: 'Hanya hitung saldo ringkasan tanpa baris transaksi lines' })
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ value }) => value === 'true' || value === true)
+  summaryOnly?: boolean;
+}
+
+export class AccountLedgerLinesFilterDto {
+  @ApiPropertyOptional({ description: 'Tanggal awal (YYYY-MM-DD)', example: '2026-10-01' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format startDate harus YYYY-MM-DD' })
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'Tanggal akhir (YYYY-MM-DD)', example: '2026-10-31' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format endDate harus YYYY-MM-DD' })
+  endDate?: string;
+
+  @ApiPropertyOptional({ description: 'ID Periode Fiskal' })
+  @IsOptional()
+  @IsUUID()
+  periodId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter Business Unit' })
+  @IsOptional()
+  @IsUUID()
+  businessUnitId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter Cost Center' })
+  @IsOptional()
+  @IsUUID()
+  costCenterId?: string;
+
+  @ApiPropertyOptional({ default: 1, description: 'Halaman data mutasi' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ default: 20, description: 'Jumlah baris per halaman' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  limit?: number = 20;
 }
 
 export class TrialBalanceFilterDto {
