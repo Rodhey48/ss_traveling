@@ -129,13 +129,12 @@ export function FleetGallery({ fleet }: FleetGalleryProps) {
     const seatConfigText =
       bus.seatClasses && bus.seatClasses.length > 0
         ? bus.seatClasses
-            .map(
-              (sc) =>
-                `${sc.className.replace(/_/g, ' ')}${
-                  sc.layout ? ` (${sc.layout})` : ''
-                }`,
-            )
-            .join(' + ')
+          .map(
+            (sc) =>
+              `${sc.className.replace(/_/g, ' ')}${sc.layout ? ` (${sc.layout})` : ''
+              }`,
+          )
+          .join(' + ')
         : `${bus.capacity} Kursi`;
 
     const waMessage = `Halo SS Travelink, saya ingin tanya ketersediaan unit ${bus.code} (${bus.nickname}) untuk jadwal perjalanan kami.`;
@@ -143,9 +142,8 @@ export function FleetGallery({ fleet }: FleetGalleryProps) {
     return (
       <article
         key={bus.code || index}
-        className={`fleet-card cursor-pointer group ${
-          isSlider ? 'fleet-slider-card' : ''
-        }`}
+        className={`fleet-card cursor-pointer group ${isSlider ? 'fleet-slider-card' : ''
+          }`}
       >
         <div
           onClick={() => openModal(bus)}
@@ -442,7 +440,7 @@ export function FleetGallery({ fleet }: FleetGalleryProps) {
             {/* MODAL BODY */}
             <div className="overflow-y-auto flex-1 p-5 sm:p-6 space-y-5">
               {/* MAIN PHOTO DISPLAY */}
-              <div className="relative aspect-16/9 sm:aspect-21/9 w-full bg-slate-900 rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-800 shadow-inner">
+              <div className="relative aspect-video sm:aspect-21/9 w-full bg-slate-900 rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-800 shadow-inner">
                 {selectedBus.images && selectedBus.images[activePhotoIndex] ? (
                   <Image
                     src={selectedBus.images[activePhotoIndex].url}
@@ -506,11 +504,10 @@ export function FleetGallery({ fleet }: FleetGalleryProps) {
                       key={idx}
                       type="button"
                       onClick={() => setActivePhotoIndex(idx)}
-                      className={`relative w-24 h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-all ${
-                        activePhotoIndex === idx
+                      className={`relative w-24 h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-all ${activePhotoIndex === idx
                           ? 'border-amber-500 scale-102 shadow-md'
                           : 'border-slate-200 dark:border-zinc-700 opacity-60 hover:opacity-100'
-                      }`}
+                        }`}
                     >
                       <Image
                         src={img.url}
