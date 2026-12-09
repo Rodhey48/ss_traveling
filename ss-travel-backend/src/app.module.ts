@@ -13,6 +13,7 @@ import { MasterRulesModule } from './master-rules/master-rules.module';
 import { TripsModule } from './trips/trips.module';
 import { CashierModule } from './cashier/cashier.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { PublicModule } from './public/public.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import * as Models from './@models';
@@ -50,6 +51,7 @@ import * as Models from './@models';
     TripsModule,
     CashierModule,
     DashboardModule,
+    PublicModule,
   ],
   controllers: [AppController],
   providers: [AppService],
