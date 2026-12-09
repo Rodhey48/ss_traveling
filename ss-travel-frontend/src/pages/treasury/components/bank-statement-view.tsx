@@ -1,17 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { StatementTableSkeletonRows } from '@/components/shared/skeleton-loaders';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   Select,
   SelectContent,
@@ -20,24 +12,32 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  FileText,
-  Printer,
-  ArrowDownLeft,
-  ArrowUpRight,
-  Wallet,
-  Landmark,
-  Calendar,
-  RotateCw,
-  Search,
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  RotateCcw,
-} from 'lucide-react';
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { CashBankService } from '@/services/cash-bank.service';
 import type { BankAccount, CashAccount, StatementReport } from '@/types';
+import {
+  ArrowDownLeft,
+  ArrowUpDown,
+  ArrowUpRight,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  Landmark,
+  Printer,
+  RotateCcw,
+  RotateCw,
+  Search,
+  Wallet,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { StatementTableSkeletonRows } from '@/components/shared/skeleton-loaders';
 
 interface BankStatementViewProps {
   bankAccounts: BankAccount[];
@@ -346,11 +346,10 @@ export default function BankStatementView({
                     setAccountType('BANK');
                     if (bankAccounts[0]) setAccountId(bankAccounts[0].id);
                   }}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition flex items-center gap-1.5 ${
-                    accountType === 'BANK'
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition flex items-center gap-1.5 ${accountType === 'BANK'
                       ? 'bg-background text-foreground shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
-                  }`}
+                    }`}
                 >
                   <Landmark className="w-3.5 h-3.5" /> Bank
                 </button>
@@ -360,11 +359,10 @@ export default function BankStatementView({
                     setAccountType('CASH');
                     if (cashAccounts[0]) setAccountId(cashAccounts[0].id);
                   }}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition flex items-center gap-1.5 ${
-                    accountType === 'CASH'
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition flex items-center gap-1.5 ${accountType === 'CASH'
                       ? 'bg-background text-foreground shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
-                  }`}
+                    }`}
                 >
                   <Wallet className="w-3.5 h-3.5" /> Kas Fisik
                 </button>
@@ -378,15 +376,15 @@ export default function BankStatementView({
                   <SelectContent>
                     {accountType === 'BANK'
                       ? bankAccounts.map((b) => (
-                          <SelectItem key={b.id} value={b.id} className="text-xs">
-                            {b.bankName} - {b.accountName} ({b.accountNumberMasked || b.accountNumber})
-                          </SelectItem>
-                        ))
+                        <SelectItem key={b.id} value={b.id} className="text-xs">
+                          {b.bankName} - {b.accountName} ({b.accountNumberMasked || b.accountNumber})
+                        </SelectItem>
+                      ))
                       : cashAccounts.map((c) => (
-                          <SelectItem key={c.id} value={c.id} className="text-xs">
-                            {c.code} - {c.name}
-                          </SelectItem>
-                        ))}
+                        <SelectItem key={c.id} value={c.id} className="text-xs">
+                          {c.code} - {c.name}
+                        </SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -448,44 +446,40 @@ export default function BankStatementView({
               <button
                 type="button"
                 onClick={() => handleApplyPreset('THIS_MONTH')}
-                className={`px-2.5 py-1 rounded-md transition ${
-                  activeDatePreset === 'THIS_MONTH'
+                className={`px-2.5 py-1 rounded-md transition ${activeDatePreset === 'THIS_MONTH'
                     ? 'bg-primary text-primary-foreground font-semibold'
                     : 'bg-muted hover:bg-muted/80 text-foreground'
-                }`}
+                  }`}
               >
                 Bulan Ini
               </button>
               <button
                 type="button"
                 onClick={() => handleApplyPreset('LAST_MONTH')}
-                className={`px-2.5 py-1 rounded-md transition ${
-                  activeDatePreset === 'LAST_MONTH'
+                className={`px-2.5 py-1 rounded-md transition ${activeDatePreset === 'LAST_MONTH'
                     ? 'bg-primary text-primary-foreground font-semibold'
                     : 'bg-muted hover:bg-muted/80 text-foreground'
-                }`}
+                  }`}
               >
                 Bulan Lalu
               </button>
               <button
                 type="button"
                 onClick={() => handleApplyPreset('LAST_30')}
-                className={`px-2.5 py-1 rounded-md transition ${
-                  activeDatePreset === 'LAST_30'
+                className={`px-2.5 py-1 rounded-md transition ${activeDatePreset === 'LAST_30'
                     ? 'bg-primary text-primary-foreground font-semibold'
                     : 'bg-muted hover:bg-muted/80 text-foreground'
-                }`}
+                  }`}
               >
                 30 Hari Terakhir
               </button>
               <button
                 type="button"
                 onClick={() => handleApplyPreset('THIS_YEAR')}
-                className={`px-2.5 py-1 rounded-md transition ${
-                  activeDatePreset === 'THIS_YEAR'
+                className={`px-2.5 py-1 rounded-md transition ${activeDatePreset === 'THIS_YEAR'
                     ? 'bg-primary text-primary-foreground font-semibold'
                     : 'bg-muted hover:bg-muted/80 text-foreground'
-                }`}
+                  }`}
               >
                 Tahun Berjalan
               </button>
@@ -695,7 +689,7 @@ export default function BankStatementView({
             <TableHeader>
               <TableRow>
                 <TableHead
-                  className="w-[110px] cursor-pointer hover:bg-muted/40 transition select-none"
+                  className="w-27.5 cursor-pointer hover:bg-muted/40 transition select-none"
                   onClick={() => setSortOrder(sortOrder === 'ASC' ? 'DESC' : 'ASC')}
                   title="Klik untuk mengubah urutan tanggal"
                 >
@@ -704,12 +698,12 @@ export default function BankStatementView({
                     <ArrowUpDown className="w-3 h-3 text-muted-foreground" />
                   </div>
                 </TableHead>
-                <TableHead className="w-[140px]">No. Jurnal</TableHead>
-                <TableHead className="w-[130px]">Tipe</TableHead>
+                <TableHead className="w-35">No. Jurnal</TableHead>
+                <TableHead className="w-32.5">Tipe</TableHead>
                 <TableHead>Keterangan & Rincian Transaksi</TableHead>
-                <TableHead className="text-right w-[140px]">Masuk (Rp)</TableHead>
-                <TableHead className="text-right w-[140px]">Keluar (Rp)</TableHead>
-                <TableHead className="text-right w-[150px]">Saldo Berjalan (Rp)</TableHead>
+                <TableHead className="text-right w-35">Masuk (Rp)</TableHead>
+                <TableHead className="text-right w-35">Keluar (Rp)</TableHead>
+                <TableHead className="text-right w-37.5">Saldo Berjalan (Rp)</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="text-xs">
