@@ -17,7 +17,9 @@ import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -32,12 +34,14 @@ import {
 import { CashBankService } from '@/services/cash-bank.service';
 import { PettyCashService } from '@/services/petty-cash.service';
 import { VehicleService } from '@/services/vehicle.service';
+import { OrganizationService } from '@/services/organization.service';
 import type {
   Account,
   BankAccount,
   CashAccount,
   CashTransaction,
   CashTransactionStatus,
+  CostCenter,
   PettyCashCategory,
   PettyCashSummary,
   Vehicle,
@@ -73,9 +77,11 @@ export default function PettyCashPage() {
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
   const [expenseAccounts, setExpenseAccounts] = useState<Account[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [costCenters, setCostCenters] = useState<CostCenter[]>([]);
 
   // Filter states
-  const [selectedCashAccountId, setSelectedCashAccountId] = useState<string>('');
+  const [selectedAccountKey, setSelectedAccountKey] = useState<string>('ALL');
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>('ALL');
   const [defaultCashId, setDefaultCashId] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
@@ -125,21 +131,20 @@ export default function PettyCashPage() {
   useEffect(() => {
     const fetchMasters = async () => {
       try {
-        const [cashRes, bankRes, expRes, vehRes] = await Promise.all([
-          CashBankService.findAllCashAccounts({ includeInactive: false }),
-          CashBankService.findAllBankAccounts({ includeInactive: false }),
-          PettyCashService.getExpenseAccounts(),
-          VehicleService.findAll(),
+        const [cashRes, bankRes, expRes, vehRes, ccRes] = await Promise.all([
+          CashBankService.findAllCashAccounts({ includeInactive: false }).catch(() => null),
+          CashBankService.findAllBankAccounts({ includeInactive: false }).catch(() => null),
+          PettyCashService.getExpenseAccounts().catch(() => null),
+          VehicleService.findAll().catch(() => null),
+          OrganizationService.getCostCenters().catch(() => null),
         ]);
 
         if (cashRes?.data) {
           setCashAccounts(cashRes.data);
           const petty = cashRes.data.find((c) => c.code === 'CASH-PETTY-GARASI');
           if (petty) {
-            setSelectedCashAccountId(petty.id);
             setDefaultCashId(petty.id);
           } else if (cashRes.data.length > 0) {
-            setSelectedCashAccountId(cashRes.data[0].id);
             setDefaultCashId(cashRes.data[0].id);
           }
         }
@@ -150,6 +155,12 @@ export default function PettyCashPage() {
             ? vehRes.data
             : (vehRes.data as any)?.data || [];
           setVehicles(vehList);
+        }
+        if (ccRes?.data) {
+          const ccList = Array.isArray(ccRes.data)
+            ? ccRes.data
+            : (ccRes.data as any)?.data || [];
+          setCostCenters(ccList);
         }
       } catch (err) {
         console.error('Failed to load masters for petty cash', err);
@@ -162,10 +173,22 @@ export default function PettyCashPage() {
   const fetchData = useCallback(async () => {
     try {
       setIsLoading(true);
+
+      let cashAccId: string | undefined = undefined;
+      let bankAccId: string | undefined = undefined;
+
+      if (selectedAccountKey.startsWith('cash:')) {
+        cashAccId = selectedAccountKey.replace('cash:', '');
+      } else if (selectedAccountKey.startsWith('bank:')) {
+        bankAccId = selectedAccountKey.replace('bank:', '');
+      }
+
       const [sumRes, transRes] = await Promise.all([
-        PettyCashService.getSummary(selectedCashAccountId || undefined),
+        PettyCashService.getSummary(cashAccId),
         PettyCashService.getTransactions({
-          cashAccountId: selectedCashAccountId || undefined,
+          cashAccountId: cashAccId,
+          bankAccountId: bankAccId,
+          paymentMethod: paymentMethodFilter !== 'ALL' ? (paymentMethodFilter as 'BANK_TRANSFER' | 'CASH') : undefined,
           status: statusFilter !== 'ALL' ? (statusFilter as CashTransactionStatus) : undefined,
           category: categoryFilter !== 'ALL' ? (categoryFilter as PettyCashCategory) : undefined,
           search: debouncedSearch || undefined,
@@ -182,7 +205,7 @@ export default function PettyCashPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [selectedCashAccountId, statusFilter, categoryFilter, debouncedSearch, startDate, endDate, sortDirection]);
+  }, [selectedAccountKey, paymentMethodFilter, statusFilter, categoryFilter, debouncedSearch, startDate, endDate, sortDirection]);
 
   useEffect(() => {
     fetchData();
@@ -241,12 +264,11 @@ export default function PettyCashPage() {
     setDebouncedSearch('');
     setStatusFilter('ALL');
     setCategoryFilter('ALL');
+    setPaymentMethodFilter('ALL');
+    setSelectedAccountKey('ALL');
     setStartDate('');
     setEndDate('');
     setSortDirection('DESC');
-    if (defaultCashId) {
-      setSelectedCashAccountId(defaultCashId);
-    }
     setPage(1);
   };
 
@@ -255,12 +277,13 @@ export default function PettyCashPage() {
       debouncedSearch !== '' ||
       statusFilter !== 'ALL' ||
       categoryFilter !== 'ALL' ||
+      paymentMethodFilter !== 'ALL' ||
+      selectedAccountKey !== 'ALL' ||
       startDate !== '' ||
       endDate !== '' ||
-      sortDirection !== 'DESC' ||
-      (selectedCashAccountId !== '' && selectedCashAccountId !== defaultCashId)
+      sortDirection !== 'DESC'
     );
-  }, [debouncedSearch, statusFilter, categoryFilter, startDate, endDate, sortDirection, selectedCashAccountId, defaultCashId]);
+  }, [debouncedSearch, statusFilter, categoryFilter, paymentMethodFilter, selectedAccountKey, startDate, endDate, sortDirection]);
 
   // Client-side pagination on fetched transactions
   const total = transactions.length;
@@ -504,27 +527,72 @@ export default function PettyCashPage() {
       {/* Filter Toolbar */}
       <div className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md p-4 rounded-xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8">
-          {/* Rekening Kas Selector */}
-          <div>
+          {/* Sumber Rekening Selector (Kas & Bank) */}
+          <div className="md:col-span-2 lg:col-span-2">
             <label className="text-[11px] font-semibold text-muted-foreground">
-              Rekening Kas
+              Sumber Rekening (Kas / Bank)
             </label>
             <Select
-              value={selectedCashAccountId}
+              value={selectedAccountKey}
               onValueChange={(val) => {
-                setSelectedCashAccountId(val);
+                setSelectedAccountKey(val);
                 setPage(1);
               }}
             >
               <SelectTrigger className="w-full h-8.5 text-xs mt-1">
-                <SelectValue placeholder="Pilih Rekening Kas" />
+                <SelectValue placeholder="Semua Sumber (Kas & Bank)" />
               </SelectTrigger>
               <SelectContent>
-                {cashAccounts.map((c) => (
-                  <SelectItem key={c.id} value={c.id} className="text-xs">
-                    {c.code} ({c.name})
-                  </SelectItem>
-                ))}
+                <SelectItem value="ALL" className="text-xs font-semibold">
+                  Semua Sumber Dana (Kas & Bank)
+                </SelectItem>
+                {cashAccounts.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                      Laci Kas Fisik Pool
+                    </SelectLabel>
+                    {cashAccounts.map((c) => (
+                      <SelectItem key={c.id} value={`cash:${c.id}`} className="text-xs">
+                        [KAS] {c.code} ({c.name})
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+                {bankAccounts.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                      Rekening Bank Kantor (Transfer)
+                    </SelectLabel>
+                    {bankAccounts.map((b) => (
+                      <SelectItem key={b.id} value={`bank:${b.id}`} className="text-xs">
+                        [BANK] {b.bankName} - {b.accountName} ({b.accountNumberMasked || b.accountNumber})
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Metode Pembayaran Filter */}
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">
+              Metode Pembayaran
+            </label>
+            <Select
+              value={paymentMethodFilter}
+              onValueChange={(val) => {
+                setPaymentMethodFilter(val);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger className="w-full h-8.5 text-xs mt-1">
+                <SelectValue placeholder="Semua Metode" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL" className="text-xs">Semua Metode</SelectItem>
+                <SelectItem value="BANK_TRANSFER" className="text-xs">Transfer Bank (BKK-TRF)</SelectItem>
+                <SelectItem value="CASH" className="text-xs">Kas Tunai Pool (BKK-KAS)</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -708,7 +776,7 @@ export default function PettyCashPage() {
               </TableRow>
             ) : (
               paginatedTransactions.map((t) => {
-                const catStyle = getCategoryLabel(t.category);
+                const catStyle = getCategoryLabel(t.category, t.expenseAccount);
                 const isDisb = t.type === 'DISBURSEMENT';
 
                 return (
@@ -731,8 +799,19 @@ export default function PettyCashPage() {
                           <div className="font-mono font-bold text-foreground">
                             {t.transactionNo}
                           </div>
-                          <div className="text-[10px] text-muted-foreground font-mono">
-                            {t.receiptNo ? `Nota: ${t.receiptNo}` : isDisb ? 'BKK' : 'BKM'}
+                          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono">
+                            <span>{t.receiptNo ? `Nota: ${t.receiptNo}` : isDisb ? 'BKK' : 'BKM'}</span>
+                            {isDisb && (
+                              <span
+                                className={`inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold border ${
+                                  t.paymentMethod === 'BANK_TRANSFER'
+                                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                                    : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                }`}
+                              >
+                                {t.paymentMethod === 'BANK_TRANSFER' ? 'Transfer' : 'Tunai'}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -779,7 +858,14 @@ export default function PettyCashPage() {
 
                     {/* Penerima / Sumber */}
                     <TableCell className="font-medium text-foreground">
-                      {t.recipient}
+                      <div className="font-semibold">{t.recipient}</div>
+                      <div className="text-[10px] text-muted-foreground font-normal truncate max-w-[160px]">
+                        {t.paymentMethod === 'BANK_TRANSFER' && t.bankAccount
+                          ? `${t.bankAccount.bankName} (${t.bankAccount.accountNumberMasked || t.bankAccount.accountNumber})`
+                          : t.cashAccount
+                          ? t.cashAccount.name
+                          : ''}
+                      </div>
                     </TableCell>
 
                     {/* Armada Bus */}
@@ -926,9 +1012,11 @@ export default function PettyCashPage() {
         onClose={() => setIsCreateModalOpen(false)}
         onSuccess={fetchData}
         cashAccounts={cashAccounts}
+        bankAccounts={bankAccounts}
         expenseAccounts={expenseAccounts}
         vehicles={vehicles}
-        defaultCashAccountId={selectedCashAccountId}
+        costCenters={costCenters}
+        defaultCashAccountId={defaultCashId}
       />
 
       <ReplenishPettyCashModal
@@ -937,7 +1025,7 @@ export default function PettyCashPage() {
         onSuccess={fetchData}
         cashAccounts={cashAccounts}
         bankAccounts={bankAccounts}
-        defaultCashAccountId={selectedCashAccountId}
+        defaultCashAccountId={defaultCashId}
       />
 
       <PettyCashDetailModal

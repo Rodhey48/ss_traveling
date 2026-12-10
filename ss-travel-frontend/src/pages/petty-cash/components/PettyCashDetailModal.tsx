@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  X,
   Printer,
   CheckCircle2,
   XCircle,
@@ -8,6 +7,13 @@ import {
   Scale,
   Receipt,
 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import type { CashTransaction } from '@/types';
 import { PettyCashService } from '@/services/petty-cash.service';
 import { toast } from 'sonner';
@@ -81,13 +87,13 @@ export default function PettyCashDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm">
-      <div className="relative w-full max-w-3xl rounded-2xl bg-white p-6 shadow-2xl transition-all">
+    <Dialog open={isOpen} onOpenChange={(val) => !val && onClose()}>
+      <DialogContent className="max-w-3xl lg:max-w-4xl max-h-[92vh] overflow-y-auto p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-3">
             <div
-              className={`flex h-11 w-11 items-center justify-center rounded-xl ${
+              className={`flex h-11 w-11 items-center justify-center rounded-xl shrink-0 ${
                 isDisbursement
                   ? 'bg-amber-500/10 text-amber-600'
                   : 'bg-emerald-500/10 text-emerald-600'
@@ -95,18 +101,18 @@ export default function PettyCashDetailModal({
             >
               <Receipt className="h-6 w-6" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-slate-800">
+            <div className="text-left">
+              <div className="flex flex-wrap items-center gap-2">
+                <DialogTitle className="text-lg font-bold text-slate-800 dark:text-slate-100">
                   {transaction.transactionNo}
-                </h3>
+                </DialogTitle>
                 <span
                   className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     transaction.status === 'VERIFIED'
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
                       : transaction.status === 'SUBMITTED'
-                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                      : 'bg-rose-50 text-rose-700 border border-rose-200'
+                      ? 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+                      : 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800'
                   }`}
                 >
                   {transaction.status}
@@ -114,25 +120,25 @@ export default function PettyCashDetailModal({
                 <span
                   className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     isDisbursement
-                      ? 'bg-slate-100 text-slate-700'
+                      ? transaction.paymentMethod === 'BANK_TRANSFER'
+                        ? 'bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800'
+                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
                       : 'bg-blue-50 text-blue-700'
                   }`}
                 >
-                  {isDisbursement ? 'BKK (Kas Keluar)' : 'BKM (Replenishment)'}
+                  {isDisbursement
+                    ? transaction.paymentMethod === 'BANK_TRANSFER'
+                      ? 'BKK (Transfer Bank)'
+                      : 'BKK (Kas Tunai)'
+                    : 'BKM (Replenishment)'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
-                Dokumen Kas Kecil Pool {companyName}
-              </p>
+              <DialogDescription className="text-xs text-slate-500 mt-0.5">
+                Dokumen Pengeluaran / Kasir {companyName}
+              </DialogDescription>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+        </DialogHeader>
 
         {/* Printable Voucher Section */}
         <div id="voucher-print-area" className="mt-4 space-y-4">
@@ -171,9 +177,17 @@ export default function PettyCashDetailModal({
               </div>
 
               <div>
-                <span className="text-slate-500">Rekening Kas Kecil:</span>
+                <span className="text-slate-500">
+                  {transaction.paymentMethod === 'BANK_TRANSFER'
+                    ? 'Rekening Bank Sumber Dana:'
+                    : 'Rekening Kas Kecil:'}
+                </span>
                 <div className="font-bold text-slate-800 mt-0.5">
-                  {transaction.cashAccount?.code} - {transaction.cashAccount?.name}
+                  {transaction.paymentMethod === 'BANK_TRANSFER' && transaction.bankAccount
+                    ? `${transaction.bankAccount.bankName} - ${transaction.bankAccount.accountName} (${transaction.bankAccount.accountNumberMasked || transaction.bankAccount.accountNumber})`
+                    : transaction.cashAccount
+                    ? `${transaction.cashAccount.code} - ${transaction.cashAccount.name}`
+                    : '-'}
                 </div>
               </div>
 
@@ -378,13 +392,13 @@ export default function PettyCashDetailModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               Tutup
             </button>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

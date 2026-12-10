@@ -825,6 +825,7 @@ export class ApService {
       .leftJoinAndSelect('lines.account', 'lineAccount')
       .leftJoinAndSelect('lines.trip', 'trip')
       .leftJoinAndSelect('lines.vehicle', 'vehicle')
+      .leftJoinAndSelect('lines.costCenter', 'costCenter')
       .orderBy('inv.invoiceDate', query.sortDirection || 'DESC')
       .addOrderBy('inv.createdAt', query.sortDirection || 'DESC');
 

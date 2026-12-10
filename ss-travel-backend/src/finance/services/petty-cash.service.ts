@@ -21,6 +21,7 @@ import {
   CashTransactionType,
   CashTransactionStatus,
   PettyCashCategory,
+  FinancePaymentMethod,
 } from '../../@models/finance/finance.enums';
 import {
   CreatePettyCashDisbursementDto,
@@ -149,23 +150,29 @@ export class PettyCashService {
     const thisMonthExpenses = Number(expRaw[0]?.totalExpenses || 0).toFixed(2);
 
     // Hitung pengeluaran menunggu verifikasi (SUBMITTED)
+    const pendingWhere: any = {
+      status: CashTransactionStatus.SUBMITTED,
+      type: CashTransactionType.DISBURSEMENT,
+      isActive: true,
+    };
+    if (cashAccountId) {
+      pendingWhere.cashAccountId = cashAccountId;
+    }
     const pendingCount = await this.transactionRepo.count({
-      where: {
-        cashAccountId: cashAccount.id,
-        status: CashTransactionStatus.SUBMITTED,
-        type: CashTransactionType.DISBURSEMENT,
-        isActive: true,
-      },
+      where: pendingWhere,
     });
 
     // Hitung transaksi hari ini
     const todayStr = now.toISOString().slice(0, 10);
+    const todayWhere: any = {
+      transactionDate: todayStr,
+      isActive: true,
+    };
+    if (cashAccountId) {
+      todayWhere.cashAccountId = cashAccountId;
+    }
     const todayCount = await this.transactionRepo.count({
-      where: {
-        cashAccountId: cashAccount.id,
-        transactionDate: todayStr,
-        isActive: true,
-      },
+      where: todayWhere,
     });
 
     return {
@@ -191,6 +198,8 @@ export class PettyCashService {
       .createQueryBuilder('t')
       .leftJoinAndSelect('t.cashAccount', 'ca')
       .leftJoinAndSelect('ca.account', 'caGl')
+      .leftJoinAndSelect('t.bankAccount', 'ba')
+      .leftJoinAndSelect('ba.account', 'baGl')
       .leftJoinAndSelect('t.expenseAccount', 'ea')
       .leftJoinAndSelect('t.sourceBankAccount', 'sba')
       .leftJoinAndSelect('t.sourceCashAccount', 'sca')
@@ -220,6 +229,12 @@ export class PettyCashService {
     if (filter.cashAccountId) {
       qb.andWhere('t.cashAccountId = :cashAccountId', { cashAccountId: filter.cashAccountId });
     }
+    if ((filter as any).bankAccountId) {
+      qb.andWhere('t.bankAccountId = :bankAccountId', { bankAccountId: (filter as any).bankAccountId });
+    }
+    if ((filter as any).paymentMethod) {
+      qb.andWhere('t.paymentMethod = :paymentMethod', { paymentMethod: (filter as any).paymentMethod });
+    }
     if (filter.category) {
       qb.andWhere('t.category = :category', { category: filter.category });
     }
@@ -245,6 +260,8 @@ export class PettyCashService {
       relations: [
         'cashAccount',
         'cashAccount.account',
+        'bankAccount',
+        'bankAccount.account',
         'expenseAccount',
         'sourceBankAccount',
         'sourceCashAccount',
@@ -285,21 +302,64 @@ export class PettyCashService {
   }
 
   /**
-   * Input Pengeluaran Kas Kecil Pool (BKK)
+   * Input Pengeluaran Kas / Bank Keluar (BKK)
+   * Mendukung pembayaran via Transfer Bank (Modern) maupun Kas Tunai Pool
    */
   async createDisbursement(
     dto: CreatePettyCashDisbursementDto,
     userId?: string,
   ): Promise<CashTransactionEntity> {
-    const cashAccount = await this.cashAccountRepo.findOne({
-      where: { id: dto.cashAccountId },
-      relations: ['account'],
-    });
-    if (!cashAccount) {
-      throw new NotFoundException('Rekening kas kecil tidak ditemukan.');
-    }
-    if (!cashAccount.accountId) {
-      throw new BadRequestException('Rekening kas kecil belum memiliki tautan Akun GL COA.');
+    const paymentMethod = dto.paymentMethod || FinancePaymentMethod.CASH;
+    let cashAccount: CashAccountEntity | null = null;
+    let bankAccount: BankAccountEntity | null = null;
+    let creditAccountId: string;
+    let creditAccountDesc: string;
+    let resolvedCcId = dto.costCenterId;
+
+    if (paymentMethod === FinancePaymentMethod.BANK_TRANSFER) {
+      if (!dto.bankAccountId) {
+        throw new BadRequestException(
+          'Rekening bank kantor sumber dana wajib dipilih untuk pengeluaran via Transfer Bank.',
+        );
+      }
+      bankAccount = await this.bankAccountRepo.findOne({
+        where: { id: dto.bankAccountId },
+        relations: ['account'],
+      });
+      if (!bankAccount) {
+        throw new NotFoundException('Rekening bank kantor tidak ditemukan.');
+      }
+      if (!bankAccount.accountId) {
+        throw new BadRequestException('Rekening bank kantor belum memiliki tautan Akun GL COA.');
+      }
+      creditAccountId = bankAccount.accountId;
+      creditAccountDesc = `Transfer Bank ${bankAccount.bankName} - ${bankAccount.accountName || ''}`;
+      if (!resolvedCcId && bankAccount.code?.includes('AKAP')) {
+        const cc = await this.dataSource.getRepository(CostCenterEntity).findOne({ where: { code: 'CC-OPS-AKAP' } });
+        if (cc) resolvedCcId = cc.id;
+      } else if (!resolvedCcId && bankAccount.code?.includes('WIS')) {
+        const cc = await this.dataSource.getRepository(CostCenterEntity).findOne({ where: { code: 'CC-OPS-WISATA' } });
+        if (cc) resolvedCcId = cc.id;
+      }
+    } else {
+      if (!dto.cashAccountId) {
+        throw new BadRequestException('Rekening kas pool wajib dipilih untuk pengeluaran Tunai.');
+      }
+      cashAccount = await this.cashAccountRepo.findOne({
+        where: { id: dto.cashAccountId },
+        relations: ['account'],
+      });
+      if (!cashAccount) {
+        throw new NotFoundException('Rekening kas kecil tidak ditemukan.');
+      }
+      if (!cashAccount.accountId) {
+        throw new BadRequestException('Rekening kas kecil belum memiliki tautan Akun GL COA.');
+      }
+      creditAccountId = cashAccount.accountId;
+      creditAccountDesc = `Kas Kecil ${cashAccount.name}`;
+      if (!resolvedCcId && cashAccount.costCenterId) {
+        resolvedCcId = cashAccount.costCenterId;
+      }
     }
 
     const expenseAccount = await this.accountRepo.findOne({
@@ -312,15 +372,20 @@ export class PettyCashService {
       throw new BadRequestException('Akun beban COA yang dipilih bukan akun detail postable.');
     }
 
-    // Generate BKK Number: BKK-KAS/YYMM/XXXX
+    // Generate BKK Number: BKK-TRF/YYMM/XXXX (Transfer) atau BKK-KAS/YYMM/XXXX (Kas)
     const d = new Date(dto.transactionDate || new Date());
     const yy = String(d.getFullYear()).slice(-2);
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const periodKey = `${yy}${mm}`;
-    const prefix = `BKK-KAS/${periodKey}`;
+    const prefix =
+      paymentMethod === FinancePaymentMethod.BANK_TRANSFER
+        ? `BKK-TRF/${periodKey}`
+        : `BKK-KAS/${periodKey}`;
+    const docSeqType =
+      paymentMethod === FinancePaymentMethod.BANK_TRANSFER ? 'BKK_BANK' : 'BKK_PETTY';
 
     const transactionNo = await this.docSeqService.getNextDocumentNumber(
-      'BKK_PETTY',
+      docSeqType,
       periodKey,
       prefix,
       4,
@@ -329,7 +394,6 @@ export class PettyCashService {
     const isAutoVerified = Boolean(dto.autoVerify);
 
     let resolvedBuId = dto.businessUnitId;
-    let resolvedCcId = dto.costCenterId || cashAccount.costCenterId;
 
     if (!resolvedBuId && dto.tripId) {
       const trip = await this.dataSource.getRepository(SpjEntity).findOne({ where: { id: dto.tripId } });
@@ -361,32 +425,34 @@ export class PettyCashService {
 
       if (template.requiresVehicle && !dto.vehicleId) {
         throw new BadRequestException(
-          `Pengeluaran kas kecil dengan template '${template.name}' wajib mencantumkan Armada Bus terkait.`,
+          `Pengeluaran dengan template '${template.name}' wajib mencantumkan Armada Bus terkait.`,
         );
       }
 
       if (template.requiresTrip && !dto.tripId) {
         throw new BadRequestException(
-          `Pengeluaran kas kecil dengan template '${template.name}' wajib mencantumkan SPJ Perjalanan terkait.`,
+          `Pengeluaran dengan template '${template.name}' wajib mencantumkan SPJ Perjalanan terkait.`,
         );
       }
 
-      if (template.requiresCostCenter && !resolvedCcId) {
+      if (template.requiresCostCenter && !dto.costCenterId) {
         throw new BadRequestException(
-          `Pengeluaran kas kecil dengan template '${template.name}' wajib mencantumkan Cost Center terkait.`,
+          `Pengeluaran dengan template '${template.name}' wajib mencantumkan Cost Center terkait.`,
         );
       }
 
       if (template.requiresRecipientOrVendor && (!dto.recipient || dto.recipient.trim() === '')) {
         throw new BadRequestException(
-          `Pengeluaran kas kecil dengan template '${template.name}' wajib mengisi Penerima Dana.`,
+          `Pengeluaran dengan template '${template.name}' wajib mengisi Penerima Dana.`,
         );
       }
     }
 
     const transaction = this.transactionRepo.create({
       transactionNo,
-      cashAccountId: dto.cashAccountId,
+      paymentMethod,
+      cashAccountId: paymentMethod === FinancePaymentMethod.CASH ? dto.cashAccountId : undefined,
+      bankAccountId: paymentMethod === FinancePaymentMethod.BANK_TRANSFER ? dto.bankAccountId : undefined,
       type: CashTransactionType.DISBURSEMENT,
       transactionDate: dto.transactionDate,
       amount: MoneyHelper.toDecimal(dto.amount).toFixed(2),
@@ -411,7 +477,13 @@ export class PettyCashService {
 
     // Jika langsung diverifikasi, posting jurnal ke GL
     if (isAutoVerified) {
-      await this.postDisbursementJournal(saved, cashAccount, expenseAccount, userId);
+      await this.postDisbursementJournal(
+        saved,
+        creditAccountId,
+        creditAccountDesc,
+        expenseAccount,
+        userId,
+      );
     }
 
     return await this.getTransactionDetail(saved.id);
@@ -535,7 +607,7 @@ export class PettyCashService {
   }
 
   /**
-   * Verifikasi & Approval Pengeluaran Kas Kecil oleh Akuntan (Otomatis Posting Jurnal GL)
+   * Verifikasi & Approval Pengeluaran Kas/Bank Keluar oleh Akuntan (Otomatis Posting Jurnal GL)
    */
   async verifyTransaction(
     id: string,
@@ -544,7 +616,13 @@ export class PettyCashService {
   ): Promise<CashTransactionEntity> {
     const transaction = await this.transactionRepo.findOne({
       where: { id },
-      relations: ['cashAccount', 'expenseAccount'],
+      relations: [
+        'cashAccount',
+        'cashAccount.account',
+        'bankAccount',
+        'bankAccount.account',
+        'expenseAccount',
+      ],
     });
 
     if (!transaction) {
@@ -552,20 +630,48 @@ export class PettyCashService {
     }
 
     if (transaction.status === CashTransactionStatus.VERIFIED) {
-      throw new BadRequestException('Transaksi kas kecil ini sudah diverifikasi sebelumnya.');
-    }
-
-    if (!transaction.cashAccount || !transaction.cashAccount.accountId) {
-      throw new BadRequestException('Rekening kas kecil tidak memiliki akun GL COA.');
+      throw new BadRequestException('Transaksi ini sudah diverifikasi sebelumnya.');
     }
 
     if (!transaction.expenseAccount) {
       throw new BadRequestException('Akun beban belum ditentukan untuk transaksi pengeluaran ini.');
     }
 
+    let creditAccountId: string;
+    let creditAccountDesc: string;
+
+    if (transaction.paymentMethod === FinancePaymentMethod.BANK_TRANSFER) {
+      let bank = transaction.bankAccount;
+      if (!bank && transaction.bankAccountId) {
+        bank = (await this.bankAccountRepo.findOne({
+          where: { id: transaction.bankAccountId },
+          relations: ['account'],
+        })) || undefined;
+      }
+      if (!bank || !bank.accountId) {
+        throw new BadRequestException('Rekening bank kantor terkait belum memiliki tautan Akun GL COA.');
+      }
+      creditAccountId = bank.accountId;
+      creditAccountDesc = `Transfer Bank ${bank.bankName} - ${bank.accountName || ''}`;
+    } else {
+      let cash = transaction.cashAccount;
+      if (!cash && transaction.cashAccountId) {
+        cash = (await this.cashAccountRepo.findOne({
+          where: { id: transaction.cashAccountId },
+          relations: ['account'],
+        })) || undefined;
+      }
+      if (!cash || !cash.accountId) {
+        throw new BadRequestException('Rekening kas kecil terkait belum memiliki tautan Akun GL COA.');
+      }
+      creditAccountId = cash.accountId;
+      creditAccountDesc = `Kas Kecil ${cash.name}`;
+    }
+
     await this.postDisbursementJournal(
       transaction,
-      transaction.cashAccount,
+      creditAccountId,
+      creditAccountDesc,
       transaction.expenseAccount,
       userId,
     );
@@ -634,18 +740,19 @@ export class PettyCashService {
   }
 
   /**
-   * Private Helper: Posting Jurnal Pengeluaran Kas Kecil ke GL via AccountingPostingService
+   * Private Helper: Posting Jurnal Pengeluaran Kas/Bank Keluar (BKK) ke GL via AccountingPostingService
    */
   private async postDisbursementJournal(
     transaction: CashTransactionEntity,
-    cashAccount: CashAccountEntity,
+    creditAccountId: string,
+    creditAccountDesc: string,
     expenseAccount: AccountEntity,
     userId?: string,
   ): Promise<void> {
     const formattedAmount = MoneyHelper.toDecimal(transaction.amount).toFixed(2);
 
     let businessUnitId = transaction.businessUnitId;
-    let costCenterId = transaction.costCenterId || cashAccount.costCenterId;
+    let costCenterId = transaction.costCenterId;
 
     if (!businessUnitId && transaction.tripId) {
       const trip = await this.dataSource.getRepository(SpjEntity).findOne({ where: { id: transaction.tripId } });
@@ -663,12 +770,17 @@ export class PettyCashService {
       }
     }
 
+    const headerDesc =
+      transaction.paymentMethod === FinancePaymentMethod.BANK_TRANSFER
+        ? `[BKK TRANSFER BANK] ${transaction.description} (${transaction.transactionNo})`
+        : `[BKK KAS POOL] ${transaction.description} (${transaction.transactionNo})`;
+
     const journal = await this.postingService.postJournal(
       {
         journalDate: transaction.transactionDate,
         sourceType: JournalSourceType.CASH_TRANSACTION,
         sourceId: transaction.id,
-        description: `[KAS KECIL POOL] ${transaction.description} (${transaction.transactionNo})`,
+        description: headerDesc,
         lines: [
           {
             accountId: expenseAccount.id,
@@ -681,13 +793,13 @@ export class PettyCashService {
             description: `${expenseAccount.name}: ${transaction.description}`,
           },
           {
-            accountId: cashAccount.accountId,
+            accountId: creditAccountId,
             debit: '0.00',
             credit: formattedAmount,
-            costCenterId: cashAccount.costCenterId,
+            costCenterId,
             businessUnitId,
             tripId: transaction.tripId,
-            description: `Pengeluaran Kas Kecil ${cashAccount.name} (${transaction.transactionNo})`,
+            description: `${creditAccountDesc} (${transaction.transactionNo})`,
           },
         ],
         idempotencyKey: `PETTY-DISBURSE-${transaction.id}`,

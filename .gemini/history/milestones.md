@@ -32,6 +32,33 @@
   - E2E Tests: Siklus operasional dan jurnal GL lulus tanpa regresi.
   - Frontend Build: `tsc -b && vite build` sukses 100% tanpa error maupun peringatan tipe.
 
+### 2026-12-10: Modernisasi Direct Disbursement (BKK Transfer Bank), Perbaikan Stacking Modal Radix, dan UAT End-to-End Akuntansi
+- **Modernisasi Pengeluaran BKK Lintas Sumber Dana (Kas Tunai & Transfer Bank)**:
+  - Migrasi skema `1794490000000-AddBankAccountAndPaymentMethodToCashTransactions.ts`: Menambahkan kolom `bank_account_id` dan `payment_method` (`BANK_TRANSFER` / `CASH`) ke tabel `cash_transactions`.
+  - Backend `PettyCashService`:
+    * Memperluas DTO dan query filter untuk mendukung `bankAccountId` dan `paymentMethod`.
+    * Memperbaiki resolusi akun kredit pada `verifyTransaction`: Jika `paymentMethod === 'BANK_TRANSFER'`, kredit ke akun buku besar rekening bank (misal `11121` BCA Ops AKAP). Jika `CASH`, kredit ke akun kas pool (`11101`).
+    * Refactor `getSummary` untuk mendukung metrik global atau spesifik akun.
+  - Migrasi `1794500000000-NormalizeBkkWorkshopTemplateCategories.ts`: Normalisasi enum kategori template transaksi bengkel `WORKSHOP_EMERGENCY`.
+- **Penyempurnaan UX & Eliminasi Bug Tampilan (Portal Radix & Responsive UI)**:
+  - Migrasi seluruh modal Kas Kecil (`CreatePettyCashModal`, `PettyCashDetailModal`, `ReplenishPettyCashModal`) ke standar `Dialog` Portal Radix UI untuk mengeliminasi konflik z-index dan tumpang tindih navbar.
+  - Halaman `/petty-cash`: Unified Listing lintas sumber dana (Kas & Bank) dengan `SelectGroup` ("Laci Kas Fisik Pool" vs "Rekening Bank Kantor") dan badge visual metode pembayaran (`Tunai` vs `Transfer`).
+  - Perbaikan badge kategori tabel agar memprioritaskan akun COA aktual (membedakan Derek Tol `55101` vs Sparepart `55102`).
+- **Penyempurnaan Form Template Transaksi**:
+  - Auto-generate kode unik template uppercase dari nama template dengan tombol *"Auto Generate"*.
+  - Dropdown Select Option untuk Kategori Operasional standar industri bus (kru garasi, langsir, bengkel, derek, cuci bus, lembur mekanik, konsumsi, dinas luar, ATK, dll) dengan toggle kustom.
+  - Smart Preset COA & Cost Center bawaan yang langsung terisi otomatis saat kategori dipilih.
+- **Integrasi Cost Center & Guardrails pada AP Invoice**:
+  - Modal tagihan vendor (`CreateGeneralApBillModal`) memuat master Cost Center aktif dan menyediakan dropdown Cost Center pada setiap baris rincian.
+  - Auto-select default `CC-MNT-GARASI` untuk template bengkel/sparepart.
+  - Real-time validation yang otomatis menonaktifkan tombol simpan (`disabled`) jika dimensi wajib (Cost Center, Armada Bus, SPJ, Vendor) belum terisi.
+  - Modal detail tagihan (`ApInvoiceDetailModal`) transparan menampilkan badge Cost Center dan Armada bus per baris rincian.
+- **Hasil Verifikasi UAT & Pencocokan Akuntansi**:
+  - Transaksi `BKK-TRF/2612/0001` (Rp 100.000): Terposting seimbang ke jurnal `JV/2612/0248` (Debit `52104`, Kredit `11121`, saldo BCA Ops AKAP terupdate ke Rp 101.500).
+  - Transaksi `BKK-TRF/2612/0002` (Rp 450.000): Tersimpan aman dalam status `SUBMITTED` dengan guardrail dual-control menunggu kecukupan saldo bank.
+  - Tagihan Vendor `BILL/2612/0022` (Rp 1.300.000): Disetujui (`APPROVED`) dan terposting seimbang ke jurnal `JV/2612/0249` (Debit `55102` Bus `SS-03` Cost Center `CC-MNT-GARASI`, Kredit `21102` Cost Center `CC-MNT-GARASI`).
+
+
 ## Phase 6: Optimasi Laporan Buku Besar (Lazy Loading), Audit Jam Riil & Peluncuran Website Publik SS Travelink (Completed — 2026-12-09)
 
 ### 2026-12-09: Implementasi GL Lazy Loading, Jam Penginputan Sistem (WIB), dan Peluncuran Next.js Public Website dengan Galeri Armada Dinamis

@@ -20,6 +20,7 @@ import {
   CashTransactionType,
   CashTransactionStatus,
   PettyCashCategory,
+  FinancePaymentMethod,
 } from './finance.enums';
 
 @Entity('cash_transactions')
@@ -33,15 +34,31 @@ export class CashTransactionEntity extends BaseEntity {
 
   @Index()
   @Column({ type: 'varchar', length: 50, unique: true, name: 'transaction_no' })
-  transactionNo!: string; // Misal: BKK-KAS/2610/0001 (Pengeluaran) atau BKM-KAS/2610/0001 (Replenishment)
+  transactionNo!: string; // Misal: BKK-KAS/2610/0001, BKK-TRF/2610/0001, BKM-KAS/2610/0001
+
+  @Column({
+    type: 'varchar',
+    length: 20,
+    name: 'payment_method',
+    default: FinancePaymentMethod.CASH,
+  })
+  paymentMethod!: FinancePaymentMethod;
 
   @Index()
-  @Column({ type: 'uuid', name: 'cash_account_id' })
-  cashAccountId!: string;
+  @Column({ type: 'uuid', name: 'cash_account_id', nullable: true })
+  cashAccountId?: string;
 
-  @ManyToOne(() => CashAccountEntity, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => CashAccountEntity, { onDelete: 'RESTRICT', nullable: true })
   @JoinColumn({ name: 'cash_account_id' })
   cashAccount?: CashAccountEntity;
+
+  @Index()
+  @Column({ type: 'uuid', name: 'bank_account_id', nullable: true })
+  bankAccountId?: string;
+
+  @ManyToOne(() => BankAccountEntity, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'bank_account_id' })
+  bankAccount?: BankAccountEntity;
 
   @Column({
     type: 'enum',

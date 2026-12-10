@@ -35,11 +35,13 @@ import { ApService } from '@/services/ap.service';
 import { AccountService } from '@/services/account.service';
 import { VehicleService } from '@/services/vehicle.service';
 import { SpjService } from '@/services/spj.service';
+import { OrganizationService } from '@/services/organization.service';
 import { TransactionTemplateService } from '@/services/transaction-template.service';
 import type {
   Account,
   Vehicle,
   Spj,
+  CostCenter,
   ApVendorType,
   CreateApInvoiceFormData,
   CreateApInvoiceLineFormData,
@@ -102,6 +104,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
   const [expenseAccounts, setExpenseAccounts] = useState<Account[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [spjs, setSpjs] = useState<Spj[]>([]);
+  const [costCenters, setCostCenters] = useState<CostCenter[]>([]);
 
   // Lines
   const [lines, setLines] = useState<CreateApInvoiceLineFormData[]>([
@@ -112,6 +115,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
       unitPrice: 0,
       vehicleId: '',
       tripId: '',
+      costCenterId: '',
     },
   ]);
 
@@ -167,14 +171,37 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
     template: TransactionTemplate,
     liabAccs: Account[],
     expAccs: Account[],
+    availableCostCenters?: CostCenter[],
   ) => {
     setSelectedTemplateId(template.id);
 
-    // Otomatis pilih vendorType berdasarkan kategori
-    if (template.category === 'WORKSHOP') {
+    const ccSource = (availableCostCenters && availableCostCenters.length > 0)
+      ? availableCostCenters
+      : costCenters;
+
+    // Otomatis pilih vendorType berdasarkan kategori atau akun COA
+    const cat = (template.category || '').toUpperCase();
+    const defaultAccCode =
+      template.defaultAccount?.code ||
+      expAccs.find((a) => a.id === template.defaultAccountId)?.code ||
+      '';
+
+    if (
+      cat === 'WORKSHOP' ||
+      cat === 'WORKSHOP_EMERGENCY' ||
+      cat === 'VENDOR_MAINTENANCE' ||
+      cat === 'VENDOR_SPAREPART' ||
+      cat.includes('WORKSHOP') ||
+      cat.includes('SPAREPART') ||
+      cat.includes('BENGKEL') ||
+      cat.includes('MAINTENANCE') ||
+      defaultAccCode.startsWith('55')
+    ) {
       setVendorType('WORKSHOP');
-    } else if (template.category === 'AGENT') {
+    } else if (cat === 'AGENT' || cat.includes('AGENT') || cat.includes('TIKET')) {
       setVendorType('AGENT');
+    } else if (cat === 'RESTAURANT' || cat.includes('RESTAURANT') || cat.includes('RESTO')) {
+      setVendorType('RESTAURANT');
     } else {
       setVendorType('OTHER');
     }
@@ -193,6 +220,27 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
       expAccs[0]?.id ||
       '';
 
+    // Prioritas Cost Center:
+    // 1. template.defaultCostCenterId
+    // 2. Jika kategori bengkel/sparepart, cari CC-MNT-GARASI
+    // 3. Jika template requiresCostCenter, fallback ke CC pertama
+    let defaultCcId = template.defaultCostCenterId || '';
+    if (!defaultCcId && ccSource.length > 0) {
+      if (
+        cat.includes('WORKSHOP') ||
+        cat.includes('SPAREPART') ||
+        cat.includes('BENGKEL') ||
+        defaultAccCode.startsWith('55')
+      ) {
+        const garasiCc = ccSource.find((c) => c.code === 'CC-MNT-GARASI');
+        if (garasiCc) defaultCcId = garasiCc.id;
+      }
+    }
+    if (!defaultCcId && template.requiresCostCenter && ccSource.length > 0) {
+      const garasiCc = ccSource.find((c) => c.code === 'CC-MNT-GARASI') || ccSource[0];
+      if (garasiCc) defaultCcId = garasiCc.id;
+    }
+
     setLines([
       {
         description: template.lineDescriptionPlaceholder || '',
@@ -201,7 +249,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
         unitPrice: 0,
         vehicleId: '',
         tripId: '',
-        costCenterId: template.defaultCostCenterId || undefined,
+        costCenterId: defaultCcId,
       },
     ]);
   };
@@ -218,8 +266,9 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
         AccountService.findAll({ isPostable: true, tree: false }),
         VehicleService.findAll({ limit: 100 }),
         SpjService.getSpjs({ limit: 50 }),
+        OrganizationService.getCostCenters().catch(() => null),
         TransactionTemplateService.getTemplates({ documentType: 'AP_INVOICE', isActive: true }),
-      ]).then(([resAcc, resVeh, resSpj, resTmpl]) => {
+      ]).then(([resAcc, resVeh, resSpj, resCc, resTmpl]) => {
         const accs = (resAcc.data || []) as Account[];
         const postable = accs.filter((a) => a.isPostable && a.isActive);
         const liabilities = postable.filter((a) => a.type === 'LIABILITY');
@@ -234,25 +283,56 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
         const sList = (resSpj as any)?.data || [];
         setSpjs(sList);
 
+        const ccList = (resCc?.data && Array.isArray(resCc.data))
+          ? resCc.data
+          : (resCc?.data as any)?.data || [];
+        setCostCenters(ccList);
+
         const tmpls = resTmpl.data || [];
         setTemplates(tmpls);
 
         if (tmpls.length > 0) {
           const defaultTmpl = tmpls.find((t) => t.code === 'AP_WORKSHOP') || tmpls[0];
-          applyTemplate(defaultTmpl, liabilities, expenses);
+          applyTemplate(defaultTmpl, liabilities, expenses, ccList);
         }
       });
     }
   }, [open]);
 
-  const handleSelectTemplate = (template: TransactionTemplate) => {
-    applyTemplate(template, liabilityAccounts, expenseAccounts);
-  };
-
   const currentTemplate = templates.find((t) => t.id === selectedTemplateId) || templates[0];
+
+  // Auto-sync lines with costCenters whenever costCenters loads or template changes
+  useEffect(() => {
+    if (costCenters.length > 0) {
+      setLines((prev) =>
+        prev.map((line) => {
+          if (!line.costCenterId) {
+            const resolvedCc =
+              currentTemplate?.defaultCostCenterId ||
+              costCenters.find((c) => c.code === 'CC-MNT-GARASI')?.id ||
+              costCenters[0]?.id ||
+              '';
+            return { ...line, costCenterId: resolvedCc };
+          }
+          return line;
+        }),
+      );
+    }
+  }, [costCenters, currentTemplate]);
+
+  const handleSelectTemplate = (template: TransactionTemplate) => {
+    applyTemplate(template, liabilityAccounts, expenseAccounts, costCenters);
+  };
 
   const addLine = () => {
     const expenseAccountId = currentTemplate?.defaultAccountId || expenseAccounts[0]?.id || '';
+    const defaultCcId =
+      currentTemplate?.defaultCostCenterId ||
+      lines[0]?.costCenterId ||
+      costCenters.find((c) => c.code === 'CC-MNT-GARASI')?.id ||
+      costCenters[0]?.id ||
+      '';
+
     setLines((prev) => [
       ...prev,
       {
@@ -262,7 +342,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
         unitPrice: 0,
         vehicleId: '',
         tripId: '',
-        costCenterId: currentTemplate?.defaultCostCenterId || undefined,
+        costCenterId: defaultCcId,
       },
     ]);
   };
@@ -298,6 +378,33 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
   const groupedExpenseAccounts = groupExpenseAccounts(expenseAccounts);
   const groupedLiabilityAccounts = groupLiabilityAccounts(liabilityAccounts);
 
+  // Validasi Real-Time untuk tombol submit
+  const isCostCenterMissing =
+    !!currentTemplate?.requiresCostCenter &&
+    lines.some((l) => !l.costCenterId || l.costCenterId.trim() === '');
+
+  const isVehicleMissing =
+    !!currentTemplate?.requiresVehicle &&
+    lines.some((l) => !l.vehicleId || l.vehicleId.trim() === '');
+
+  const isTripMissing =
+    !!currentTemplate?.requiresTrip &&
+    lines.some((l) => !l.tripId || l.tripId.trim() === '');
+
+  const isVendorMissing = !vendorName.trim();
+  const isApAccountMissing = !apAccountId;
+  const isLineInvalid = lines.some((l) => !l.description.trim() || !l.accountId || l.unitPrice <= 0);
+
+  const isSubmitDisabled =
+    saving ||
+    totalAmount <= 0 ||
+    isCostCenterMissing ||
+    isVehicleMissing ||
+    isTripMissing ||
+    isVendorMissing ||
+    isApAccountMissing ||
+    isLineInvalid;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!vendorName.trim()) {
@@ -314,6 +421,13 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
     }
 
     // 🛡️ Business Guardrail Validation
+    if (currentTemplate?.requiresCostCenter && lines.some((l) => !l.costCenterId)) {
+      toast.error(
+        `Template '${currentTemplate.name}' mewajibkan pemilihan Pusat Biaya (Cost Center) untuk setiap baris rincian.`,
+      );
+      return;
+    }
+
     if (currentTemplate?.requiresVehicle && lines.some((l) => !l.vehicleId)) {
       toast.error(
         `Template '${currentTemplate.name}' mewajibkan pemilihan Armada Bus untuk setiap baris rincian.`,
@@ -439,6 +553,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                 <span>
                   Template <strong>{currentTemplate.name}</strong> aktif:{' '}
                   Akun Beban (<strong>{currentTemplate.defaultAccount?.code || '-'}</strong>) & Utang (<strong>{currentTemplate.defaultOffsetAccount?.code || '-'}</strong>).
+                  {currentTemplate.requiresCostCenter && ' • Wajib pilih Cost Center.'}
                   {currentTemplate.requiresVehicle && ' • Wajib pilih Bus.'}
                   {currentTemplate.requiresTrip && ' • Wajib pilih SPJ.'}
                 </span>
@@ -580,9 +695,9 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                     key={idx}
                     className="p-4 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl space-y-3 shadow-xs hover:border-slate-300 transition-colors"
                   >
-                    {/* Baris Atas: Deskripsi Barang/Jasa, Armada, dan SPJ Terkait */}
+                    {/* Baris Atas: Deskripsi Barang/Jasa, Cost Center, Armada, dan SPJ Terkait */}
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-                      <div className="md:col-span-6">
+                      <div className="md:col-span-4">
                         <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                           Deskripsi Barang / Jasa <span className="text-red-500">*</span>
                         </Label>
@@ -593,6 +708,34 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                           className="mt-1 h-9 text-xs bg-white dark:bg-slate-950"
                           required
                         />
+                      </div>
+
+                      <div className="md:col-span-3">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Cost Center{' '}
+                          {currentTemplate?.requiresCostCenter ? (
+                            <span className="text-red-500 font-bold">* (Wajib)</span>
+                          ) : (
+                            <span className="text-slate-400 font-normal">(Opsional)</span>
+                          )}
+                        </Label>
+                        <select
+                          className={`mt-1 w-full h-9 px-2.5 rounded-lg border text-xs bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                            currentTemplate?.requiresCostCenter && !line.costCenterId
+                              ? 'border-red-300 ring-1 ring-red-200'
+                              : 'border-slate-300 dark:border-slate-700'
+                          }`}
+                          value={line.costCenterId || ''}
+                          onChange={(e) => updateLine(idx, 'costCenterId', e.target.value)}
+                          required={currentTemplate?.requiresCostCenter}
+                        >
+                          <option value="">- Pilih Cost Center -</option>
+                          {costCenters.map((cc) => (
+                            <option key={cc.id} value={cc.id}>
+                              {cc.code} — {cc.name}
+                            </option>
+                          ))}
+                        </select>
                       </div>
 
                       <div className="md:col-span-3">
@@ -623,7 +766,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                         </select>
                       </div>
 
-                      <div className="md:col-span-3">
+                      <div className="md:col-span-2">
                         <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                           SPJ Terkait{' '}
                           {currentTemplate?.requiresTrip ? (
@@ -742,22 +885,51 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={saving}
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              disabled={saving || totalAmount <= 0}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm"
-            >
-              {saving ? 'Menyimpan Tagihan...' : 'Simpan Tagihan AP (DRAFT)'}
-            </Button>
+          <DialogFooter className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+            <div className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+              {isCostCenterMissing && (
+                <span className="flex items-center gap-1.5">
+                  <Info className="h-4 w-4 shrink-0" />
+                  Wajib memilih Cost Center pada setiap baris rincian sebelum menyimpan.
+                </span>
+              )}
+              {!isCostCenterMissing && isVehicleMissing && (
+                <span className="flex items-center gap-1.5">
+                  <Info className="h-4 w-4 shrink-0" />
+                  Wajib memilih Armada Bus untuk template ini.
+                </span>
+              )}
+              {!isCostCenterMissing && !isVehicleMissing && isTripMissing && (
+                <span className="flex items-center gap-1.5">
+                  <Info className="h-4 w-4 shrink-0" />
+                  Wajib memilih SPJ Perjalanan untuk template ini.
+                </span>
+              )}
+              {!isCostCenterMissing && !isVehicleMissing && !isTripMissing && isVendorMissing && (
+                <span className="flex items-center gap-1.5">
+                  <Info className="h-4 w-4 shrink-0" />
+                  Wajib mengisi Nama Vendor / Rekanan.
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 self-end sm:self-auto">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={saving}
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmitDisabled}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {saving ? 'Menyimpan Tagihan...' : 'Simpan Tagihan AP (DRAFT)'}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

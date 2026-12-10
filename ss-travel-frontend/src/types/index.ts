@@ -1991,6 +1991,8 @@ export interface ApInvoiceLine {
   tripLegId?: string;
   vehicleId?: string;
   vehicle?: Vehicle;
+  costCenterId?: string;
+  costCenter?: CostCenter;
   manifestPaxCount?: number;
   couponCount?: number;
   discrepancyNotes?: string;
@@ -2801,8 +2803,11 @@ export type PettyCashCategory =
 export interface CashTransaction {
   id: string;
   transactionNo: string;
-  cashAccountId: string;
+  paymentMethod?: 'BANK_TRANSFER' | 'CASH';
+  cashAccountId?: string;
   cashAccount?: CashAccount;
+  bankAccountId?: string;
+  bankAccount?: BankAccount;
   type: CashTransactionType;
   transactionDate: string;
   amount: string;
@@ -2851,7 +2856,9 @@ export interface PettyCashSummary {
 }
 
 export interface CreatePettyCashDisbursementFormData {
-  cashAccountId: string;
+  paymentMethod?: 'BANK_TRANSFER' | 'CASH';
+  cashAccountId?: string;
+  bankAccountId?: string;
   transactionDate: string;
   amount: string;
   recipient: string;
@@ -2894,7 +2901,9 @@ export interface PettyCashFilterParams {
   sortDirection?: 'ASC' | 'DESC';
   type?: CashTransactionType;
   status?: CashTransactionStatus;
+  paymentMethod?: 'BANK_TRANSFER' | 'CASH';
   cashAccountId?: string;
+  bankAccountId?: string;
   category?: PettyCashCategory;
   vehicleId?: string;
   search?: string;

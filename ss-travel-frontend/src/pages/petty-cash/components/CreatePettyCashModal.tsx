@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  X,
   Receipt,
   Truck,
   UserCheck,
@@ -14,12 +13,24 @@ import {
   Bus,
   FileText,
   Users,
+  Building2,
+  Scale,
+  ShieldCheck,
 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import type {
   CashAccount,
+  BankAccount,
   Account,
   Vehicle,
   Spj,
+  CostCenter,
   PettyCashCategory,
   CreatePettyCashDisbursementFormData,
   TransactionTemplate,
@@ -27,16 +38,43 @@ import type {
 import { PettyCashService } from '@/services/petty-cash.service';
 import { SpjService } from '@/services/spj.service';
 import { TransactionTemplateService } from '@/services/transaction-template.service';
+import { OrganizationService } from '@/services/organization.service';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/use-auth';
+
+const PETTY_CASH_CATEGORIES: PettyCashCategory[] = [
+  'FACILITY_SNACK',
+  'STANDBY_CREW',
+  'DEADHEAD_INSENTIF',
+  'POOL_SUPPLIES',
+  'OVERTIME_MEKANIK',
+  'OFFICE_CONSUMPTION',
+  'OFFICE_TRAVEL',
+  'WORKSHOP_EMERGENCY',
+  'OTHER',
+];
+
+const categoryForExpenseAccount = (code?: string): PettyCashCategory | undefined => {
+  if (code === '55101' || code === '55102') return 'WORKSHOP_EMERGENCY';
+  if (code === '52104') return 'FACILITY_SNACK';
+  if (code === '53105') return 'STANDBY_CREW';
+  if (code === '53106') return 'DEADHEAD_INSENTIF';
+  if (code === '57102') return 'POOL_SUPPLIES';
+  if (code === '57107') return 'OVERTIME_MEKANIK';
+  if (code === '57108') return 'OFFICE_CONSUMPTION';
+  if (code === '57109') return 'OFFICE_TRAVEL';
+  return undefined;
+};
 
 interface CreatePettyCashModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
   cashAccounts: CashAccount[];
+  bankAccounts?: BankAccount[];
   expenseAccounts: Account[];
   vehicles: Vehicle[];
+  costCenters?: CostCenter[];
   defaultCashAccountId?: string;
 }
 
@@ -54,6 +92,7 @@ const ICON_MAP: Record<string, any> = {
   Receipt,
   FileText,
   Users,
+  Building2,
 };
 
 const getTemplateIcon = (name?: string) => {
@@ -61,21 +100,32 @@ const getTemplateIcon = (name?: string) => {
   return Sliders;
 };
 
+const EMPTY_BANK_ACCOUNTS: BankAccount[] = [];
+const EMPTY_COST_CENTERS: CostCenter[] = [];
+
 export default function CreatePettyCashModal({
   isOpen,
   onClose,
   onSuccess,
   cashAccounts,
+  bankAccounts = EMPTY_BANK_ACCOUNTS,
   expenseAccounts,
   vehicles,
-  defaultCashAccountId,
+  costCenters = EMPTY_COST_CENTERS,
+  defaultCashAccountId: _defaultCashAccountId,
 }: CreatePettyCashModalProps) {
   const { company } = useAuth();
   const companyName = company?.name || 'PT SS Travelink Official';
   const [templates, setTemplates] = useState<TransactionTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
 
+  // Payment Method: Default to BANK_TRANSFER (modern) with fallback to CASH
+  const [paymentMethod, setPaymentMethod] = useState<'BANK_TRANSFER' | 'CASH'>('BANK_TRANSFER');
+  const [bankAccountId, setBankAccountId] = useState('');
   const [cashAccountId, setCashAccountId] = useState('');
+  const [costCenterId, setCostCenterId] = useState('');
+  const [localCostCenters, setLocalCostCenters] = useState<CostCenter[]>(costCenters);
+
   const [transactionDate, setTransactionDate] = useState(
     new Date().toISOString().slice(0, 10),
   );
@@ -88,17 +138,93 @@ export default function CreatePettyCashModal({
   const [spjs, setSpjs] = useState<Spj[]>([]);
   const [description, setDescription] = useState('');
   const [receiptNo, setReceiptNo] = useState('');
-  const [autoVerify, setAutoVerify] = useState(true);
+  const [autoVerify, setAutoVerify] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    if (costCenters && costCenters.length > 0) {
+      setLocalCostCenters(costCenters);
+    }
+  }, [costCenters]);
+
+  const handleExpenseAccountChange = useCallback(
+    (accId: string) => {
+      setExpenseAccountId(accId);
+      const matched = expenseAccounts.find((a) => a.id === accId);
+      if (matched?.code === '55101' || matched?.code === '55102') {
+        setCategory('WORKSHOP_EMERGENCY');
+      } else if (matched?.code === '53105') {
+        setCategory('STANDBY_CREW');
+      } else if (matched?.code === '53106') {
+        setCategory('DEADHEAD_INSENTIF');
+      } else if (matched?.code === '52104') {
+        setCategory('FACILITY_SNACK');
+      } else if (matched?.code === '57102') {
+        setCategory('POOL_SUPPLIES');
+      } else if (matched?.code === '57107') {
+        setCategory('OVERTIME_MEKANIK');
+      } else if (matched?.code === '57108') {
+        setCategory('OFFICE_CONSUMPTION');
+      } else if (matched?.code === '57109') {
+        setCategory('OFFICE_TRAVEL');
+      }
+    },
+    [expenseAccounts],
+  );
+
+  const handleSelectTemplate = useCallback(
+    (tmpl: TransactionTemplate) => {
+      setSelectedTemplateId(tmpl.id);
+      let accountCategory: PettyCashCategory | undefined;
+      if (tmpl.defaultAccountId) {
+        handleExpenseAccountChange(tmpl.defaultAccountId);
+        const defaultAccount = expenseAccounts.find((a) => a.id === tmpl.defaultAccountId);
+        accountCategory = categoryForExpenseAccount(defaultAccount?.code);
+      }
+      const templateCategory = PETTY_CASH_CATEGORIES.includes(tmpl.category as PettyCashCategory)
+        ? (tmpl.category as PettyCashCategory)
+        : undefined;
+      // The COA is the authoritative classification for BKK. Template categories
+      // are free-form for other document types and may be stale or incompatible.
+      setCategory(accountCategory || templateCategory || 'OTHER');
+      if (tmpl.lineDescriptionPlaceholder) {
+        setDescription(tmpl.lineDescriptionPlaceholder);
+      }
+
+      // Pre-fill Cost Center jika template memiliki default
+      if (tmpl.defaultCostCenterId) {
+        setCostCenterId(tmpl.defaultCostCenterId);
+      } else {
+        setCostCenterId('');
+      }
+
+      // Auto-resolve offset account for Bank vs Cash jika template secara spesifik mendefinisikannya
+      if (tmpl.defaultOffsetAccountId) {
+        const matchedBank = bankAccounts.find((b) => b.accountId === tmpl.defaultOffsetAccountId);
+        if (matchedBank) {
+          setPaymentMethod('BANK_TRANSFER');
+          setBankAccountId(matchedBank.id);
+        } else {
+          const matchedCash = cashAccounts.find((c) => c.accountId === tmpl.defaultOffsetAccountId);
+          if (matchedCash) {
+            setPaymentMethod('CASH');
+            setCashAccountId(matchedCash.id);
+          }
+        }
+      }
+    },
+    [bankAccounts, cashAccounts, expenseAccounts, handleExpenseAccountChange],
+  );
+
+  useEffect(() => {
     if (isOpen) {
-      const defaultId =
-        defaultCashAccountId ||
-        cashAccounts.find((c) => c.code === 'CASH-PETTY-GARASI')?.id ||
-        cashAccounts[0]?.id ||
-        '';
-      setCashAccountId(defaultId);
+      setPaymentMethod('BANK_TRANSFER');
+
+      // Rekening sengaja TIDAK dipilih otomatis agar operator menentukan rekening sumber yang benar
+      setBankAccountId('');
+      setCashAccountId('');
+      setCostCenterId('');
+
       setTransactionDate(new Date().toISOString().slice(0, 10));
       setAmountInput('');
       setRecipient('');
@@ -107,7 +233,7 @@ export default function CreatePettyCashModal({
       setTripId('');
       setDescription('');
       setReceiptNo('');
-      setAutoVerify(true);
+      setAutoVerify(false);
 
       // Fetch dynamic templates for BKK
       TransactionTemplateService.getTemplates({
@@ -129,45 +255,21 @@ export default function CreatePettyCashModal({
           setSpjs(res?.data || []);
         })
         .catch(() => {});
-    }
-  }, [isOpen, defaultCashAccountId, cashAccounts]);
 
-  const handleSelectTemplate = (tmpl: TransactionTemplate) => {
-    setSelectedTemplateId(tmpl.id);
-    if (tmpl.defaultAccountId) {
-      setExpenseAccountId(tmpl.defaultAccountId);
+      // Fallback loader untuk Cost Centers jika belum terisi dari parent
+      OrganizationService.getCostCenters()
+        .then((res: any) => {
+          const list = Array.isArray(res?.data) ? res.data : res?.data?.data || [];
+          if (list.length > 0) {
+            setLocalCostCenters(list);
+          }
+        })
+        .catch(() => {});
     }
-    if (tmpl.category) {
-      setCategory(tmpl.category as PettyCashCategory);
-    }
-    if (tmpl.lineDescriptionPlaceholder) {
-      setDescription(tmpl.lineDescriptionPlaceholder);
-    }
-  };
+  }, [isOpen]);
 
   const currentTemplate = templates.find((t) => t.id === selectedTemplateId);
-
-  const handleExpenseAccountChange = (accId: string) => {
-    setExpenseAccountId(accId);
-    const matched = expenseAccounts.find((a) => a.id === accId);
-    if (matched?.code === '55101' || matched?.code === '55102') {
-      setCategory('WORKSHOP_EMERGENCY');
-    } else if (matched?.code === '53105') {
-      setCategory('STANDBY_CREW');
-    } else if (matched?.code === '53106') {
-      setCategory('DEADHEAD_INSENTIF');
-    } else if (matched?.code === '52104') {
-      setCategory('FACILITY_SNACK');
-    } else if (matched?.code === '57102') {
-      setCategory('POOL_SUPPLIES');
-    } else if (matched?.code === '57107') {
-      setCategory('OVERTIME_MEKANIK');
-    } else if (matched?.code === '57108') {
-      setCategory('OFFICE_CONSUMPTION');
-    } else if (matched?.code === '57109') {
-      setCategory('OFFICE_TRAVEL');
-    }
-  };
+  const activeCostCenters = localCostCenters.length > 0 ? localCostCenters : costCenters;
 
   const handleTripChange = (selectedTripId: string) => {
     setTripId(selectedTripId);
@@ -199,13 +301,20 @@ export default function CreatePettyCashModal({
     const numericAmount = parseRawAmount(amountInput);
 
     if (numericAmount <= 0) {
-      toast.error('Nominal pengeluaran kas kecil harus lebih besar dari 0.');
+      toast.error('Nominal pengeluaran harus lebih besar dari 0.');
       return;
     }
-    if (!cashAccountId) {
-      toast.error('Rekening kas kecil wajib dipilih.');
+
+    if (paymentMethod === 'BANK_TRANSFER' && !bankAccountId) {
+      toast.error('Rekening bank kantor sumber dana wajib dipilih.');
       return;
     }
+
+    if (paymentMethod === 'CASH' && !cashAccountId) {
+      toast.error('Laci kas fisik pool sumber dana wajib dipilih.');
+      return;
+    }
+
     if (!recipient.trim()) {
       toast.error('Nama penerima dana wajib diisi.');
       return;
@@ -219,7 +328,14 @@ export default function CreatePettyCashModal({
       return;
     }
 
-    // 🛡️ Business Guardrail Validation
+    // 🛡️ Business Guardrail Validation dari Template
+    if (currentTemplate?.requiresCostCenter && !costCenterId) {
+      toast.error(
+        `Template '${currentTemplate.name}' mewajibkan pemilihan Cost Center (Pusat Biaya).`,
+      );
+      return;
+    }
+
     if (currentTemplate?.requiresVehicle && !vehicleId) {
       toast.error(
         `Template '${currentTemplate.name}' mewajibkan pemilihan Armada Bus terkait.`,
@@ -244,15 +360,22 @@ export default function CreatePettyCashModal({
     try {
       setIsSubmitting(true);
       const payload: CreatePettyCashDisbursementFormData = {
-        cashAccountId,
+        paymentMethod,
+        bankAccountId: paymentMethod === 'BANK_TRANSFER' ? bankAccountId : undefined,
+        cashAccountId: paymentMethod === 'CASH' ? cashAccountId : undefined,
         transactionDate,
         amount: numericAmount.toFixed(2),
         recipient: recipient.trim(),
         expenseAccountId,
-        category,
+        // Do not send free-form template.category values to the enum-backed BKK API.
+        category:
+          categoryForExpenseAccount(
+            expenseAccounts.find((account) => account.id === expenseAccountId)?.code,
+          ) ||
+          (PETTY_CASH_CATEGORIES.includes(category) ? category : 'OTHER'),
         vehicleId: vehicleId || undefined,
         tripId: tripId || undefined,
-        costCenterId: currentTemplate?.defaultCostCenterId || undefined,
+        costCenterId: costCenterId || undefined,
         templateId: selectedTemplateId || undefined,
         description: description.trim(),
         receiptNo: receiptNo.trim() || undefined,
@@ -260,101 +383,208 @@ export default function CreatePettyCashModal({
       };
 
       const res = await PettyCashService.createDisbursement(payload);
-      toast.success(res.message || 'Pengeluaran kas kecil berhasil dicatat!');
+      toast.success(res.message || 'Pengeluaran BKK berhasil dicatat!');
       onSuccess();
       onClose();
     } catch (err: any) {
       toast.error(
         err.response?.data?.message ||
-          'Gagal mencatat pengeluaran kas kecil. Silakan periksa kembali formulir.',
+          'Gagal mencatat pengeluaran. Silakan periksa kembali formulir.',
       );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm">
-      <div className="relative w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl transition-all">
+    <Dialog open={isOpen} onOpenChange={(val) => !val && onClose()}>
+      <DialogContent className="max-w-4xl lg:max-w-5xl max-h-[92vh] overflow-y-auto p-6 sm:p-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+        <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 shrink-0">
               <Receipt className="h-6 w-6" />
             </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
-                Input Pengeluaran Kas Kecil Pool (BKK)
-              </h3>
-              <p className="text-xs text-slate-500">
-                Pencatatan beban operasional non-SPJ garasi {companyName}
-              </p>
+            <div className="text-left">
+              <DialogTitle className="text-lg font-bold text-slate-800 dark:text-slate-100">
+                Input Bukti Kas / Bank Keluar (BKK)
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-500 mt-0.5">
+                Pengeluaran langsung via Transfer Bank atau Kas Pool {companyName}
+              </DialogDescription>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+        </DialogHeader>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          {/* Preset Buttons dari Database */}
-          <div>
-            <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-              Pilih Template Kas Kecil Cepat (SOP Akuntansi Bus)
-            </label>
-            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {templates.map((tmpl) => {
-                const Icon = getTemplateIcon(tmpl.iconName);
-                const isSelected = selectedTemplateId === tmpl.id;
+        <form onSubmit={handleSubmit} className="mt-2 space-y-4">
+          {/* Dynamic Template Selection Pills */}
+          {templates.length > 0 && (
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Sliders className="h-3.5 w-3.5 text-indigo-600" />
+                  <span>Pilih Template Transaksi Otomatis:</span>
+                </label>
+                {currentTemplate && (
+                  <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold font-mono">
+                    {currentTemplate.code}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
+                {templates.map((tmpl) => {
+                  const IconComp = getTemplateIcon(tmpl.iconName);
+                  const isSelected = selectedTemplateId === tmpl.id;
+                  return (
+                    <button
+                      key={tmpl.id}
+                      type="button"
+                      onClick={() => handleSelectTemplate(tmpl)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all ${
+                        isSelected
+                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                          : 'bg-white dark:bg-zinc-900 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      <IconComp className={`h-3.5 w-3.5 ${isSelected ? 'text-white' : 'text-indigo-600'}`} />
+                      <span>{tmpl.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
-                return (
-                  <button
-                    key={tmpl.id}
-                    type="button"
-                    onClick={() => handleSelectTemplate(tmpl)}
-                    className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
-                      isSelected
-                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 font-bold text-indigo-900 dark:text-indigo-200 ring-2 ring-indigo-500/20'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 text-indigo-600 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="truncate font-semibold">{tmpl.name}</div>
-                      <div className="text-[10px] text-slate-400 font-mono">
-                        {tmpl.defaultAccount?.code ? `Akun ${tmpl.defaultAccount.code}` : tmpl.code}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
+              {/* Template Guardrails Badge Indicators */}
+              {currentTemplate && (
+                <div className="flex flex-wrap items-center gap-1.5 mt-2 px-1 text-[11px] text-muted-foreground">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">Aturan Template:</span>
+                  {currentTemplate.requiresCostCenter && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-medium">
+                      <Building2 className="h-3 w-3" /> Wajib Cost Center
+                    </span>
+                  )}
+                  {currentTemplate.requiresVehicle && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-medium">
+                      <Bus className="h-3 w-3" /> Wajib Armada Bus
+                    </span>
+                  )}
+                  {currentTemplate.requiresTrip && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-medium">
+                      <FileText className="h-3 w-3" /> Wajib SPJ Jalan
+                    </span>
+                  )}
+                  {currentTemplate.requiresRecipientOrVendor && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-medium">
+                      <Users className="h-3 w-3" /> Wajib Penerima
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Metode Pembayaran: Transfer Bank (Modern) vs Kas Tunai Pool */}
+          <div>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Metode Pengeluaran / Pembayaran Dana <span className="text-rose-500">*</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setPaymentMethod('BANK_TRANSFER');
+                  setBankAccountId('');
+                }}
+                className={`flex items-center gap-3 p-3.5 rounded-xl border text-xs font-semibold transition-all ${
+                  paymentMethod === 'BANK_TRANSFER'
+                    ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-500 text-blue-700 dark:text-blue-300 shadow-xs ring-1 ring-blue-500'
+                    : 'bg-white dark:bg-zinc-900 border-slate-200 dark:border-white/10 text-muted-foreground hover:bg-slate-50'
+                }`}
+              >
+                <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/50 text-blue-700 shrink-0">
+                  <Building2 className="h-4 w-4" />
+                </div>
+                <div className="text-left">
+                  <div className="font-bold text-slate-900 dark:text-slate-100">
+                    Transfer Bank (M-Banking / Kantor)
+                  </div>
+                  <div className="text-[10px] text-muted-foreground font-normal">
+                    Langsung transfer via rekening bank kantor
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setPaymentMethod('CASH');
+                  setCashAccountId('');
+                }}
+                className={`flex items-center gap-3 p-3.5 rounded-xl border text-xs font-semibold transition-all ${
+                  paymentMethod === 'CASH'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-700 dark:text-emerald-300 shadow-xs ring-1 ring-emerald-500'
+                    : 'bg-white dark:bg-zinc-900 border-slate-200 dark:border-white/10 text-muted-foreground hover:bg-slate-50'
+                }`}
+              >
+                <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 shrink-0">
+                  <Receipt className="h-4 w-4" />
+                </div>
+                <div className="text-left">
+                  <div className="font-bold text-slate-900 dark:text-slate-100">
+                    Kas Tunai Pool (Laci Garasi)
+                  </div>
+                  <div className="text-[10px] text-muted-foreground font-normal">
+                    Uang fisik kas kecil dari laci kasir pool
+                  </div>
+                </div>
+              </button>
             </div>
           </div>
 
-          {/* Baris 1: Rekening Kas Kecil & Tanggal */}
+          {/* Baris 1: Akun Sumber Dana & Tanggal Pengeluaran */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Rekening Kas Kecil <span className="text-rose-500">*</span>
+                {paymentMethod === 'BANK_TRANSFER' ? (
+                  <>
+                    Rekening Bank Kantor Sumber Dana <span className="text-rose-500">*</span>
+                  </>
+                ) : (
+                  <>
+                    Laci Kas Fisik Pool Sumber Dana <span className="text-rose-500">*</span>
+                  </>
+                )}
               </label>
-              <select
-                value={cashAccountId}
-                onChange={(e) => setCashAccountId(e.target.value)}
-                required
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-              >
-                {cashAccounts.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code} - {c.name}
-                  </option>
-                ))}
-              </select>
+
+              {paymentMethod === 'BANK_TRANSFER' ? (
+                <select
+                  value={bankAccountId}
+                  onChange={(e) => setBankAccountId(e.target.value)}
+                  required
+                  className="mt-1 w-full rounded-xl border border-blue-300 dark:border-blue-900 bg-blue-50/30 dark:bg-blue-950/30 px-3.5 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                >
+                  <option value="">- Pilih Rekening Bank Kantor -</option>
+                  {bankAccounts.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.bankName} - {b.accountName} ({b.accountNumberMasked || b.accountNumber})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <select
+                  value={cashAccountId}
+                  onChange={(e) => setCashAccountId(e.target.value)}
+                  required
+                  className="mt-1 w-full rounded-xl border border-emerald-300 dark:border-emerald-900 bg-emerald-50/30 dark:bg-emerald-950/30 px-3.5 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                >
+                  <option value="">- Pilih Laci Kas Fisik Pool -</option>
+                  {cashAccounts.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code} - {c.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div>
@@ -394,11 +624,11 @@ export default function CreatePettyCashModal({
 
             <div>
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Penerima Dana (Orang / Toko) <span className="text-rose-500">*</span>
+                Penerima Dana (Orang / Rekanan) <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
-                placeholder="Contoh: Driver Hendra / Toko Baut Makmur"
+                placeholder="Contoh: Toko Grosir Snack Berkah / Driver Hendra"
                 value={recipient}
                 onChange={(e) => setRecipient(e.target.value)}
                 required
@@ -407,8 +637,8 @@ export default function CreatePettyCashModal({
             </div>
           </div>
 
-          {/* Baris 3: Akun Beban COA, Armada Bus, dan SPJ Terkait */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {/* Baris 3: Akun Beban COA & Pusat Biaya (Cost Center) */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Akun Beban GL (COA) <span className="text-rose-500">*</span>
@@ -419,6 +649,7 @@ export default function CreatePettyCashModal({
                 required
                 className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               >
+                <option value="">- Pilih Akun Beban -</option>
                 <optgroup label="Beban Langsung Fasilitas (52)">
                   {expenseAccounts
                     .filter((a) => a.code.startsWith('52'))
@@ -473,6 +704,39 @@ export default function CreatePettyCashModal({
               </select>
             </div>
 
+            <div>
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Pusat Biaya (Cost Center){' '}
+                  {currentTemplate?.requiresCostCenter ? (
+                    <span className="text-red-500 font-bold">* (Wajib)</span>
+                  ) : (
+                    <span className="text-slate-400 font-normal">(Opsional)</span>
+                  )}
+                </label>
+              </div>
+              <select
+                value={costCenterId}
+                onChange={(e) => setCostCenterId(e.target.value)}
+                required={currentTemplate?.requiresCostCenter}
+                className={`mt-1 w-full rounded-xl border bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 ${
+                  currentTemplate?.requiresCostCenter && !costCenterId
+                    ? 'border-red-300 ring-1 ring-red-200'
+                    : 'border-slate-300 dark:border-slate-700'
+                }`}
+              >
+                <option value="">- Pilih Pusat Biaya (Cost Center) -</option>
+                {activeCostCenters.map((cc) => (
+                  <option key={cc.id} value={cc.id}>
+                    {cc.code} - {cc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Baris 4: Armada Bus, SPJ Perjalanan Terkait, & Nomor Referensi/Nota */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -532,31 +796,18 @@ export default function CreatePettyCashModal({
                 ))}
               </select>
             </div>
-          </div>
-
-          {/* Baris 4: Deskripsi & Nomor Nota */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="sm:col-span-2">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Deskripsi / Keterangan Biaya <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                placeholder={currentTemplate?.lineDescriptionPlaceholder || 'Rincian biaya pengeluaran...'}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                required
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-              />
-            </div>
 
             <div>
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Nomor Nota / Kwitansi Fisik
+                {paymentMethod === 'BANK_TRANSFER' ? 'No. Referensi Transfer' : 'Nomor Nota / Bon Fisik'}
               </label>
               <input
                 type="text"
-                placeholder="Contoh: BON-0912 / STRUK-99"
+                placeholder={
+                  paymentMethod === 'BANK_TRANSFER'
+                    ? 'Ref M-Banking / TRF-xxx'
+                    : 'Bon #1234 / Nota Toko'
+                }
                 value={receiptNo}
                 onChange={(e) => setReceiptNo(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
@@ -564,53 +815,124 @@ export default function CreatePettyCashModal({
             </div>
           </div>
 
-          {/* Checkbox Auto-Verify & Posting */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 dark:border-amber-900/40 p-4">
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={autoVerify}
-                onChange={(e) => setAutoVerify(e.target.checked)}
-                className="h-4 w-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
-              />
-              <div>
-                <span className="text-xs font-bold text-amber-900 dark:text-amber-200">
-                  Langsung Verifikasi & Posting Jurnal ke GL (Buku Besar)
-                </span>
-                <p className="text-[11px] text-amber-700 dark:text-amber-400">
-                  Jika dicentang, transaksi BKK ini akan langsung berstatus VERIFIED dan mendebit akun beban serta mengkredit kas kecil saat disimpan.
-                </p>
-              </div>
-            </label>
+          {/* Baris 5: Deskripsi / Keterangan Biaya (Full Width Textarea) */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Deskripsi / Keterangan Biaya <span className="text-rose-500">*</span>
+              </label>
+              <span className="text-[11px] text-muted-foreground font-normal">
+                Dapat menuliskan rincian beberapa baris belanja
+              </span>
+            </div>
+            <textarea
+              rows={3}
+              placeholder={currentTemplate?.lineDescriptionPlaceholder || 'Rincian biaya pengeluaran...'}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              required
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 resize-y leading-relaxed"
+            />
+            {currentTemplate?.notesPlaceholder && (
+              <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1.5 font-medium">
+                <span>💡</span>
+                <span>Panduan: {currentTemplate.notesPlaceholder}</span>
+              </p>
+            )}
           </div>
 
-          {/* Action Buttons */}
+          {/* Verifikasi Otomatis Checkbox & Penjelasan Interaktif */}
+          <div className="space-y-2">
+            <div
+              className={`rounded-xl border p-3.5 transition-all ${
+                autoVerify
+                  ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 ring-1 ring-emerald-400'
+                  : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 hover:bg-slate-100/50'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  id="autoVerify"
+                  checked={autoVerify}
+                  onChange={(e) => setAutoVerify(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
+                <div className="flex-1">
+                  <label
+                    htmlFor="autoVerify"
+                    className="text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer flex flex-wrap items-center gap-2"
+                  >
+                    <span>Langsung Posting Jurnal ke Buku Besar GL</span>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${
+                        autoVerify
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300'
+                      }`}
+                    >
+                      Status: {autoVerify ? 'VERIFIED (Otomatis)' : 'SUBMITTED (Menunggu Approval)'}
+                    </span>
+                  </label>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                    {autoVerify
+                      ? 'Voucher BKK langsung diposting ke Buku Besar detik ini juga tanpa antrean verifikasi akuntan.'
+                      : 'Direkomendasikan (Dual-Control): Transaksi disimpan sebagai draft bon sampai diperiksa dan disetujui akuntan.'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Detail Info Card saat Centang Aktif */}
+              {autoVerify && (
+                <div className="mt-3 pt-3 border-t border-emerald-200/80 dark:border-emerald-800/80 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                  <div className="flex items-start gap-2 bg-white/80 dark:bg-slate-950/60 p-2.5 rounded-lg border border-emerald-200/60 dark:border-emerald-900">
+                    <Scale className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-semibold text-emerald-950 dark:text-emerald-200">
+                        Otomasi Jurnal Akuntansi (GL)
+                      </div>
+                      <div className="text-slate-600 dark:text-slate-400 mt-0.5">
+                        Sistem langsung menerbitkan nomor jurnal resmi. Saldo rekening kas/bank langsung berkurang di Laporan Keuangan.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2 bg-white/80 dark:bg-slate-950/60 p-2.5 rounded-lg border border-emerald-200/60 dark:border-emerald-900">
+                    <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-semibold text-emerald-950 dark:text-emerald-200">
+                        Bypass Antrean Review Kasir
+                      </div>
+                      <div className="text-slate-600 dark:text-slate-400 mt-0.5">
+                        Gunakan opsi ini jika Anda adalah Bagian Finance/Akuntan atau bukti transfer/nota fisik sudah dipastikan sah.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Footer Actions */}
           <div className="flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800 pt-4">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="rounded-xl border border-slate-200 dark:border-slate-700 px-5 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex items-center gap-2 rounded-xl bg-amber-600 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-amber-500/25 hover:bg-amber-700 disabled:opacity-50"
+              className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white shadow-lg shadow-amber-500/20 hover:bg-amber-600 disabled:opacity-50"
             >
-              {isSubmitting ? (
-                <>
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  <span>Menyimpan...</span>
-                </>
-              ) : (
-                <span>Simpan Pengeluaran Kas</span>
-              )}
+              {isSubmitting ? 'Menyimpan...' : 'Simpan & Terbitkan BKK'}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

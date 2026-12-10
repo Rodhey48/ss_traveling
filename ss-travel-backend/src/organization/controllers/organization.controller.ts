@@ -97,14 +97,44 @@ export class OrganizationController {
 
   // ==================== COST CENTERS ====================
   @Get('cost-centers')
-  @RequireAnyPermissions('organization:read', 'SPJ:read', 'TripProfitability:read', 'TripSchedules:read')
+  @RequireAnyPermissions(
+    'organization:read',
+    'SPJ:read',
+    'TripProfitability:read',
+    'TripSchedules:read',
+    'PettyCash:read',
+    'CashBank:read',
+    'CashTransaction:read',
+    'Cashier:read',
+    'Accounts:read',
+    'Journal:read',
+    'ApInvoices:read',
+    'ArInvoices:read',
+    'TransactionTemplates:read',
+    'FinancialReports:read',
+  )
   @ApiOperation({ summary: 'Get all cost centers' })
   async findAllCostCenters(): Promise<ResponseInterface> {
     return this.orgService.findAllCostCenters();
   }
 
   @Get('cost-centers/:id')
-  @RequireAnyPermissions('organization:read', 'SPJ:read', 'TripProfitability:read', 'TripSchedules:read')
+  @RequireAnyPermissions(
+    'organization:read',
+    'SPJ:read',
+    'TripProfitability:read',
+    'TripSchedules:read',
+    'PettyCash:read',
+    'CashBank:read',
+    'CashTransaction:read',
+    'Cashier:read',
+    'Accounts:read',
+    'Journal:read',
+    'ApInvoices:read',
+    'ArInvoices:read',
+    'TransactionTemplates:read',
+    'FinancialReports:read',
+  )
   @ApiOperation({ summary: 'Get single cost center' })
   async findOneCostCenter(
     @Param('id') id: string,

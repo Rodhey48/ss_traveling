@@ -14,13 +14,29 @@ import {
   CashTransactionType,
   CashTransactionStatus,
   PettyCashCategory,
+  FinancePaymentMethod,
 } from '../../@models/finance/finance.enums';
 
 export class CreatePettyCashDisbursementDto {
-  @ApiProperty({ description: 'ID Rekening Kas Kecil (cash_accounts)' })
+  @ApiPropertyOptional({
+    enum: FinancePaymentMethod,
+    description: 'Metode Pembayaran (BANK_TRANSFER atau CASH)',
+    example: FinancePaymentMethod.BANK_TRANSFER,
+    default: FinancePaymentMethod.CASH,
+  })
+  @IsEnum(FinancePaymentMethod)
+  @IsOptional()
+  paymentMethod?: FinancePaymentMethod;
+
+  @ApiPropertyOptional({ description: 'ID Rekening Kas Kecil (Wajib jika paymentMethod = CASH)' })
   @IsUUID()
-  @IsNotEmpty()
-  cashAccountId!: string;
+  @IsOptional()
+  cashAccountId?: string;
+
+  @ApiPropertyOptional({ description: 'ID Rekening Bank Kantor (Wajib jika paymentMethod = BANK_TRANSFER)' })
+  @IsUUID()
+  @IsOptional()
+  bankAccountId?: string;
 
   @ApiProperty({ description: 'Tanggal Transaksi (YYYY-MM-DD)', example: '2026-10-25' })
   @IsDateString()
@@ -188,6 +204,16 @@ export class PettyCashFilterDto {
   @IsOptional()
   @IsUUID()
   cashAccountId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter per Rekening Bank' })
+  @IsOptional()
+  @IsUUID()
+  bankAccountId?: string;
+
+  @ApiPropertyOptional({ enum: ['BANK_TRANSFER', 'CASH'], description: 'Filter metode pembayaran' })
+  @IsOptional()
+  @IsIn(['BANK_TRANSFER', 'CASH'])
+  paymentMethod?: 'BANK_TRANSFER' | 'CASH';
 
   @ApiPropertyOptional({ enum: PettyCashCategory })
   @IsOptional()

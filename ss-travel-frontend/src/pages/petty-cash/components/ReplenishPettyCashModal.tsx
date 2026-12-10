@@ -1,5 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { X, ArrowDownCircle, Building2, Wallet } from 'lucide-react';
+import { ArrowDownCircle, Building2, Wallet } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import type {
   CashAccount,
   BankAccount,
@@ -58,9 +65,7 @@ export default function ReplenishPettyCashModal({
       setDescription('Pengisian kembali dana kas kecil operasional pool garasi');
       setReceiptNo('');
     }
-  }, [isOpen, defaultCashAccountId, cashAccounts, bankAccounts]);
-
-  if (!isOpen) return null;
+  }, [isOpen]);
 
   const parseRawAmount = (val: string): number => {
     const clean = val.replace(/\./g, '').replace(/,/g, '.');
@@ -126,43 +131,37 @@ export default function ReplenishPettyCashModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm">
-      <div className="relative w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl transition-all">
+    <Dialog open={isOpen} onOpenChange={(val) => !val && onClose()}>
+      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 shrink-0">
               <ArrowDownCircle className="h-6 w-6" />
             </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-800">
+            <div className="text-left">
+              <DialogTitle className="text-lg font-bold text-slate-800 dark:text-slate-100">
                 Pengisian Kembali Kas Kecil (BKM)
-              </h3>
-              <p className="text-xs text-slate-500">
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-500 mt-0.5">
                 Petty Cash Replenishment dari Bank atau Kas Induk Pool
-              </p>
+              </DialogDescription>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+        </DialogHeader>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-2 space-y-4">
           {/* Target Cash Account */}
           <div>
-            <label className="text-xs font-semibold text-slate-700">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Rekening Kas Kecil Tujuan <span className="text-rose-500">*</span>
             </label>
             <select
               value={cashAccountId}
               onChange={(e) => setCashAccountId(e.target.value)}
               required
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-200 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             >
               {cashAccounts.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -175,7 +174,7 @@ export default function ReplenishPettyCashModal({
           {/* Tanggal & Nominal */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Tanggal Pengisian <span className="text-rose-500">*</span>
               </label>
               <input
@@ -183,12 +182,12 @@ export default function ReplenishPettyCashModal({
                 value={transactionDate}
                 onChange={(e) => setTransactionDate(e.target.value)}
                 required
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Nominal Dana (Rp) <span className="text-rose-500">*</span>
               </label>
               <div className="relative mt-1">
@@ -201,7 +200,7 @@ export default function ReplenishPettyCashModal({
                   value={amountInput}
                   onChange={handleAmountChange}
                   required
-                  className="w-full rounded-xl border border-slate-300 pl-11 pr-3.5 py-2.5 text-base font-bold text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-11 pr-3.5 py-2.5 text-base font-bold text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
               </div>
             </div>
@@ -209,7 +208,7 @@ export default function ReplenishPettyCashModal({
 
           {/* Sumber Dana Radio Tabs */}
           <div>
-            <label className="text-xs font-semibold text-slate-700">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Sumber Dana Pencairan <span className="text-rose-500">*</span>
             </label>
             <div className="mt-2 grid grid-cols-2 gap-3">
@@ -218,14 +217,14 @@ export default function ReplenishPettyCashModal({
                 onClick={() => setSourceType('BANK')}
                 className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
                   sourceType === 'BANK'
-                    ? 'border-emerald-500 bg-emerald-50 font-bold text-emerald-900 ring-2 ring-emerald-500/20'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 font-bold text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/20'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
                 }`}
               >
                 <Building2 className="h-5 w-5 text-emerald-600 shrink-0" />
                 <div>
                   <div className="text-sm font-semibold">Rekening Bank</div>
-                  <div className="text-xs text-slate-500">Transfer Bank Perusahaan (11104)</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Transfer Bank Perusahaan (11104)</div>
                 </div>
               </button>
 
@@ -234,14 +233,14 @@ export default function ReplenishPettyCashModal({
                 onClick={() => setSourceType('CASH')}
                 className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
                   sourceType === 'CASH'
-                    ? 'border-emerald-500 bg-emerald-50 font-bold text-emerald-900 ring-2 ring-emerald-500/20'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 font-bold text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/20'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
                 }`}
               >
                 <Wallet className="h-5 w-5 text-emerald-600 shrink-0" />
                 <div>
                   <div className="text-sm font-semibold">Kas Induk Pool</div>
-                  <div className="text-xs text-slate-500">Kas Fisik Pool Ciputat (11101)</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Kas Fisik Pool Ciputat (11101)</div>
                 </div>
               </button>
             </div>
@@ -250,14 +249,14 @@ export default function ReplenishPettyCashModal({
           {/* Selector Sumber Dana */}
           {sourceType === 'BANK' ? (
             <div>
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Pilih Rekening Bank <span className="text-rose-500">*</span>
               </label>
               <select
                 value={sourceBankAccountId}
                 onChange={(e) => setSourceBankAccountId(e.target.value)}
                 required
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               >
                 {bankAccounts.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -268,14 +267,14 @@ export default function ReplenishPettyCashModal({
             </div>
           ) : (
             <div>
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Pilih Kas Asal <span className="text-rose-500">*</span>
               </label>
               <select
                 value={sourceCashAccountId}
                 onChange={(e) => setSourceCashAccountId(e.target.value)}
                 required
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               >
                 {cashAccounts
                   .filter((c) => c.id !== cashAccountId)
@@ -290,7 +289,7 @@ export default function ReplenishPettyCashModal({
 
           {/* Keterangan & Referensi */}
           <div>
-            <label className="text-xs font-semibold text-slate-700">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Keterangan Pengisian <span className="text-rose-500">*</span>
             </label>
             <input
@@ -298,12 +297,12 @@ export default function ReplenishPettyCashModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               required
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-700">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Nomor Referensi Bukti Transfer / Mutasi Bank
             </label>
             <input
@@ -311,17 +310,17 @@ export default function ReplenishPettyCashModal({
               placeholder="Misal: TRF-BCA-98129"
               value={receiptNo}
               onChange={(e) => setReceiptNo(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+          <div className="flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800 pt-4">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               Batal
             </button>
@@ -335,7 +334,7 @@ export default function ReplenishPettyCashModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

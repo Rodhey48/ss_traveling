@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { FileText, BookOpen, AlertTriangle } from 'lucide-react';
+import { FileText, BookOpen, AlertTriangle, Building2, Truck } from 'lucide-react';
 import type { ApInvoice } from '@/types';
 
 interface Props {
@@ -115,7 +115,7 @@ export function ApInvoiceDetailModal({
                   <TableRow>
                     <TableHead className="w-12 text-center">No</TableHead>
                     <TableHead>Deskripsi & Akun</TableHead>
-                    <TableHead>SPJ & Armada</TableHead>
+                    <TableHead>Dimensi Biaya & Armada</TableHead>
                     <TableHead className="w-20 text-center">Qty / Kupon</TableHead>
                     <TableHead className="text-right">Harga Satuan</TableHead>
                     <TableHead className="text-right">Subtotal</TableHead>
@@ -138,14 +138,28 @@ export function ApInvoiceDetailModal({
                         )}
                       </TableCell>
                       <TableCell>
-                        <div className="text-xs font-medium text-slate-700">
-                          {line.trip?.spjNo || line.tripId || '-'}
+                        <div className="flex flex-col gap-1">
+                          {line.costCenter && (
+                            <div className="inline-flex items-center gap-1 w-fit px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                              <Building2 className="h-3 w-3 shrink-0" />
+                              <span>{line.costCenter.code} ({line.costCenter.name})</span>
+                            </div>
+                          )}
+                          {line.vehicle && (
+                            <div className="text-[11px] text-slate-700 dark:text-slate-300 font-medium flex items-center gap-1">
+                              <Truck className="h-3 w-3 text-indigo-600 shrink-0" />
+                              <span>{line.vehicle.code} ({line.vehicle.plateNumber})</span>
+                            </div>
+                          )}
+                          {line.trip && (
+                            <div className="text-[10px] text-slate-500 font-mono">
+                              SPJ: {line.trip.spjNo}
+                            </div>
+                          )}
+                          {!line.costCenter && !line.vehicle && !line.trip && (
+                            <span className="text-slate-400 text-xs">-</span>
+                          )}
                         </div>
-                        {line.vehicle && (
-                          <div className="text-[11px] text-slate-500">
-                            {line.vehicle.plateNumber} ({line.vehicle.code})
-                          </div>
-                        )}
                       </TableCell>
                       <TableCell className="text-center font-semibold text-slate-800">
                         {line.couponCount || line.qty}
