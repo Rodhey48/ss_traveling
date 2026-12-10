@@ -12,6 +12,7 @@ import { AccountEntity } from './account.entity';
 import { JournalEntryEntity } from './journal-entry.entity';
 import { ApInvoiceLineEntity } from './ap-invoice-line.entity';
 import { ApAllocationEntity } from './ap-allocation.entity';
+import { TransactionTemplateEntity } from './transaction-template.entity';
 import {
   ApVendorType,
   ApInvoiceStatus,
@@ -145,6 +146,13 @@ export class ApInvoiceEntity extends BaseEntity {
   @ManyToOne(() => AccountEntity, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'ap_account_id' })
   apAccount?: AccountEntity;
+
+  @Column({ type: 'uuid', nullable: true, name: 'template_id' })
+  templateId?: string;
+
+  @ManyToOne(() => TransactionTemplateEntity, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'template_id' })
+  template?: TransactionTemplateEntity;
 
   @Column({ type: 'text', nullable: true })
   notes?: string;

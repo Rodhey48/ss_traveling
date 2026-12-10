@@ -27,6 +27,7 @@ import {
   SpjMealRecordEntity,
   SpjMealRecordStatus,
   JournalSourceType,
+  TransactionTemplateEntity,
 } from '../../@models';
 import {
   CreateApInvoiceDto,
@@ -355,6 +356,52 @@ export class ApService {
     ).padStart(2, '0')}`;
 
     return await this.dataSource.transaction(async (manager) => {
+      // Validasi guardrails jika menggunakan template transaksi
+      let template: TransactionTemplateEntity | null = null;
+      if (dto.templateId) {
+        template = await manager.findOne(TransactionTemplateEntity, {
+          where: { id: dto.templateId },
+        });
+        if (!template) {
+          throw new NotFoundException(`Template transaksi '${dto.templateId}' tidak ditemukan.`);
+        }
+
+        if (template.requiresVehicle) {
+          const hasMissingVehicle = dto.lines.some((l) => !l.vehicleId);
+          if (hasMissingVehicle) {
+            throw new BadRequestException(
+              `Pengeluaran dengan template '${template.name}' wajib mencantumkan Armada Bus terkait pada setiap baris rincian.`,
+            );
+          }
+        }
+
+        if (template.requiresTrip) {
+          const hasMissingTrip = dto.lines.some((l) => !l.tripId);
+          if (hasMissingTrip) {
+            throw new BadRequestException(
+              `Pengeluaran dengan template '${template.name}' wajib mencantumkan SPJ Perjalanan terkait pada setiap baris rincian.`,
+            );
+          }
+        }
+
+        if (template.requiresCostCenter) {
+          const hasMissingCostCenter = dto.lines.some((l) => !l.costCenterId);
+          if (hasMissingCostCenter) {
+            throw new BadRequestException(
+              `Pengeluaran dengan template '${template.name}' wajib mencantumkan Cost Center terkait pada setiap baris rincian.`,
+            );
+          }
+        }
+
+        if (template.requiresRecipientOrVendor) {
+          if (!dto.vendorName || dto.vendorName.trim() === '') {
+            throw new BadRequestException(
+              `Pengeluaran dengan template '${template.name}' wajib mengisi nama Vendor / Rekanan.`,
+            );
+          }
+        }
+      }
+
       let billNo = await this.documentSequenceService.getNextDocumentNumber(
         'AP_INVOICE',
         yearMonth,
@@ -425,6 +472,7 @@ export class ApService {
         paidAmount: 0,
         sourceType: dto.sourceType || ApSourceType.MANUAL,
         sourceId: dto.sourceId,
+        templateId: dto.templateId,
         apAccountId: dto.apAccountId,
         notes: dto.notes,
         lines,

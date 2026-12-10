@@ -71,6 +71,11 @@ export class CreatePettyCashDisbursementDto {
   @IsOptional()
   businessUnitId?: string;
 
+  @ApiPropertyOptional({ description: 'ID Template Transaksi Keuangan' })
+  @IsUUID()
+  @IsOptional()
+  templateId?: string;
+
   @ApiProperty({ description: 'Keterangan Rinci Pengeluaran' })
   @IsString()
   @IsNotEmpty()

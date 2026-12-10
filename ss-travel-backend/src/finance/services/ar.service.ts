@@ -20,6 +20,7 @@ import {
   CustomerEntity,
   SpjEntity,
   JournalSourceType,
+  TransactionTemplateEntity,
 } from '../../@models';
 import {
   CreateArInvoiceDto,
@@ -434,6 +435,43 @@ export class ArService {
     ).padStart(2, '0')}`;
 
     return await this.dataSource.transaction(async (manager) => {
+      // Validasi guardrails jika menggunakan template transaksi
+      let template: TransactionTemplateEntity | null = null;
+      if (dto.templateId) {
+        template = await manager.findOne(TransactionTemplateEntity, {
+          where: { id: dto.templateId },
+        });
+        if (!template) {
+          throw new NotFoundException(`Template transaksi '${dto.templateId}' tidak ditemukan.`);
+        }
+
+        if (template.requiresVehicle) {
+          const hasMissingVehicle = dto.lines.some((l) => !l.vehicleId);
+          if (hasMissingVehicle) {
+            throw new BadRequestException(
+              `Invoice dengan template '${template.name}' wajib mencantumkan Armada Bus terkait pada setiap baris rincian.`,
+            );
+          }
+        }
+
+        if (template.requiresTrip) {
+          const hasMissingTrip = !dto.tripId && dto.lines.some((l) => !l.tripId);
+          if (hasMissingTrip) {
+            throw new BadRequestException(
+              `Invoice dengan template '${template.name}' wajib mencantumkan SPJ Perjalanan terkait.`,
+            );
+          }
+        }
+
+        if (template.requiresRecipientOrVendor) {
+          if (!dto.customerName || dto.customerName.trim() === '') {
+            throw new BadRequestException(
+              `Invoice dengan template '${template.name}' wajib mengisi nama Pelanggan / Klien.`,
+            );
+          }
+        }
+      }
+
       const isCharter = dto.sourceType === ArSourceType.CHARTER_CONTRACT;
       const prefix = isCharter ? 'INV/WIS' : 'INV/AR';
       const docType = isCharter ? 'AR_INVOICE_CHARTER' : 'AR_INVOICE';
@@ -501,6 +539,7 @@ export class ArService {
         paidAmount: 0,
         sourceType: dto.sourceType || ArSourceType.MANUAL,
         sourceId: dto.sourceId,
+        templateId: dto.templateId,
         tripId: dto.tripId,
         arAccountId,
         isDownPayment: dto.isDownPayment || false,

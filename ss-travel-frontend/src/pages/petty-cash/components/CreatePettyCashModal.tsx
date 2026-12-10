@@ -10,6 +10,10 @@ import {
   Car,
   Sparkles,
   ShieldAlert,
+  Sliders,
+  Bus,
+  FileText,
+  Users,
 } from 'lucide-react';
 import type {
   CashAccount,
@@ -18,9 +22,11 @@ import type {
   Spj,
   PettyCashCategory,
   CreatePettyCashDisbursementFormData,
+  TransactionTemplate,
 } from '@/types';
 import { PettyCashService } from '@/services/petty-cash.service';
 import { SpjService } from '@/services/spj.service';
+import { TransactionTemplateService } from '@/services/transaction-template.service';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/use-auth';
 
@@ -34,6 +40,27 @@ interface CreatePettyCashModalProps {
   defaultCashAccountId?: string;
 }
 
+const ICON_MAP: Record<string, any> = {
+  Truck,
+  UserCheck,
+  Package,
+  Wrench,
+  Coffee,
+  Car,
+  Sparkles,
+  ShieldAlert,
+  Sliders,
+  Bus,
+  Receipt,
+  FileText,
+  Users,
+};
+
+const getTemplateIcon = (name?: string) => {
+  if (name && ICON_MAP[name]) return ICON_MAP[name];
+  return Sliders;
+};
+
 export default function CreatePettyCashModal({
   isOpen,
   onClose,
@@ -45,6 +72,9 @@ export default function CreatePettyCashModal({
 }: CreatePettyCashModalProps) {
   const { company } = useAuth();
   const companyName = company?.name || 'PT SS Travelink Official';
+  const [templates, setTemplates] = useState<TransactionTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
+
   const [cashAccountId, setCashAccountId] = useState('');
   const [transactionDate, setTransactionDate] = useState(
     new Date().toISOString().slice(0, 10),
@@ -79,10 +109,20 @@ export default function CreatePettyCashModal({
       setReceiptNo('');
       setAutoVerify(true);
 
-      // Pre-select 53105
-      const standbyAcc = expenseAccounts.find((a) => a.code === '53105');
-      if (standbyAcc) setExpenseAccountId(standbyAcc.id);
-      else if (expenseAccounts.length > 0) setExpenseAccountId(expenseAccounts[0].id);
+      // Fetch dynamic templates for BKK
+      TransactionTemplateService.getTemplates({
+        documentType: 'BKK_DISBURSEMENT',
+        isActive: true,
+      })
+        .then((res) => {
+          const tmpls = res.data || [];
+          setTemplates(tmpls);
+          if (tmpls.length > 0) {
+            const initialTmpl = tmpls.find((t) => t.code === 'BKK_STANDBY_CREW') || tmpls[0];
+            handleSelectTemplate(initialTmpl);
+          }
+        })
+        .catch(() => {});
 
       SpjService.getSpjs({ limit: 50 })
         .then((res: any) => {
@@ -90,37 +130,22 @@ export default function CreatePettyCashModal({
         })
         .catch(() => {});
     }
-  }, [isOpen, defaultCashAccountId, cashAccounts, expenseAccounts]);
+  }, [isOpen, defaultCashAccountId, cashAccounts]);
 
-  if (!isOpen) return null;
-
-  // Handle Preset Fast Categories
-  const handleSelectPreset = (cat: PettyCashCategory, targetCode: string) => {
-    setCategory(cat);
-    const matched = expenseAccounts.find((a) => a.code === targetCode);
-    if (matched) {
-      setExpenseAccountId(matched.id);
+  const handleSelectTemplate = (tmpl: TransactionTemplate) => {
+    setSelectedTemplateId(tmpl.id);
+    if (tmpl.defaultAccountId) {
+      setExpenseAccountId(tmpl.defaultAccountId);
     }
-    if (cat === 'STANDBY_CREW') {
-      setDescription('Uang makan standby kru piket pool garasi');
-    } else if (cat === 'FACILITY_SNACK') {
-      setDescription('Pembelian grosir snack, kopi, & amenity kabin bus');
-    } else if (cat === 'DEADHEAD_INSENTIF') {
-      setDescription('Uang saku insentif langsir armada kosongan ke bengkel/karoseri');
-    } else if (cat === 'POOL_SUPPLIES') {
-      setDescription('Pembelian sabun cuci bus, kuas spon, dan perlengkapan pool');
-    } else if (cat === 'OVERTIME_MEKANIK') {
-      setDescription('Upah lembur teknisi bengkel servis armada malam');
-    } else if (cat === 'OFFICE_CONSUMPTION') {
-      setDescription('Konsumsi galon air minum & kopi piket staf kantor/pool');
-    } else if (cat === 'OFFICE_TRAVEL') {
-      setDescription('Uang transport dinas luar kota staf ke Dishub / Bank');
-    } else if (cat === 'WORKSHOP_EMERGENCY' && targetCode === '55101') {
-      setDescription('Biaya derek resmi tol KM 214 & evakuasi darurat armada');
-    } else if (cat === 'WORKSHOP_EMERGENCY') {
-      setDescription('Pembelian sparepart/baut darurat bengkel garasi');
+    if (tmpl.category) {
+      setCategory(tmpl.category as PettyCashCategory);
+    }
+    if (tmpl.lineDescriptionPlaceholder) {
+      setDescription(tmpl.lineDescriptionPlaceholder);
     }
   };
+
+  const currentTemplate = templates.find((t) => t.id === selectedTemplateId);
 
   const handleExpenseAccountChange = (accId: string) => {
     setExpenseAccountId(accId);
@@ -194,6 +219,28 @@ export default function CreatePettyCashModal({
       return;
     }
 
+    // 🛡️ Business Guardrail Validation
+    if (currentTemplate?.requiresVehicle && !vehicleId) {
+      toast.error(
+        `Template '${currentTemplate.name}' mewajibkan pemilihan Armada Bus terkait.`,
+      );
+      return;
+    }
+
+    if (currentTemplate?.requiresTrip && !tripId) {
+      toast.error(
+        `Template '${currentTemplate.name}' mewajibkan pemilihan SPJ Perjalanan terkait.`,
+      );
+      return;
+    }
+
+    if (currentTemplate?.requiresRecipientOrVendor && !recipient.trim()) {
+      toast.error(
+        `Template '${currentTemplate.name}' mewajibkan pengisian Penerima Dana.`,
+      );
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       const payload: CreatePettyCashDisbursementFormData = {
@@ -205,6 +252,8 @@ export default function CreatePettyCashModal({
         category,
         vehicleId: vehicleId || undefined,
         tripId: tripId || undefined,
+        costCenterId: currentTemplate?.defaultCostCenterId || undefined,
+        templateId: selectedTemplateId || undefined,
         description: description.trim(),
         receiptNo: receiptNo.trim() || undefined,
         autoVerify,
@@ -224,17 +273,19 @@ export default function CreatePettyCashModal({
     }
   };
 
+  if (!isOpen) return null;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm">
-      <div className="relative w-full max-w-3xl rounded-2xl bg-white p-6 shadow-2xl transition-all">
+      <div className="relative w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl transition-all">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600">
               <Receipt className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-slate-800">
+              <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
                 Input Pengeluaran Kas Kecil Pool (BKK)
               </h3>
               <p className="text-xs text-slate-500">
@@ -244,7 +295,7 @@ export default function CreatePettyCashModal({
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600"
           >
             <X className="h-5 w-5" />
           </button>
@@ -252,171 +303,51 @@ export default function CreatePettyCashModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          {/* Preset Buttons */}
+          {/* Preset Buttons dari Database */}
           <div>
-            <label className="text-xs font-semibold text-slate-600">
-              Pilih Kategori Cepat (SOP Akuntansi Bus)
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+              Pilih Template Kas Kecil Cepat (SOP Akuntansi Bus)
             </label>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('STANDBY_CREW', '53105')}
-                className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
-                  category === 'STANDBY_CREW'
-                    ? 'border-amber-500 bg-amber-50 font-bold text-amber-800 ring-2 ring-amber-500/20'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <UserCheck className="h-4 w-4 text-amber-600 shrink-0" />
-                <div>
-                  <div className="truncate">Standby Driver</div>
-                  <div className="text-[10px] text-slate-400">Akun 53105</div>
-                </div>
-              </button>
+              {templates.map((tmpl) => {
+                const Icon = getTemplateIcon(tmpl.iconName);
+                const isSelected = selectedTemplateId === tmpl.id;
 
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('DEADHEAD_INSENTIF', '53106')}
-                className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
-                  category === 'DEADHEAD_INSENTIF'
-                    ? 'border-indigo-500 bg-indigo-50 font-bold text-indigo-800 ring-2 ring-indigo-500/20'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <Truck className="h-4 w-4 text-indigo-600 shrink-0" />
-                <div>
-                  <div className="truncate">Langsir Armada</div>
-                  <div className="text-[10px] text-slate-400">Akun 53106</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('WORKSHOP_EMERGENCY', '55101')}
-                className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
-                  category === 'WORKSHOP_EMERGENCY' &&
-                  expenseAccountId === expenseAccounts.find((a) => a.code === '55101')?.id
-                    ? 'border-rose-500 bg-rose-50 font-bold text-rose-800 ring-2 ring-rose-500/20'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <ShieldAlert className="h-4 w-4 text-rose-600 shrink-0" />
-                <div>
-                  <div className="truncate">Derek Tol & Evakuasi</div>
-                  <div className="text-[10px] text-slate-400">Akun 55101</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('FACILITY_SNACK', '52104')}
-                className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
-                  category === 'FACILITY_SNACK'
-                    ? 'border-emerald-500 bg-emerald-50 font-bold text-emerald-800 ring-2 ring-emerald-500/20'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <Package className="h-4 w-4 text-emerald-600 shrink-0" />
-                <div>
-                  <div className="truncate">Snack Onboard</div>
-                  <div className="text-[10px] text-slate-400">Akun 52104</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('POOL_SUPPLIES', '57102')}
-                className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
-                  category === 'POOL_SUPPLIES'
-                    ? 'border-blue-500 bg-blue-50 font-bold text-blue-800 ring-2 ring-blue-500/20'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <Sparkles className="h-4 w-4 text-blue-600 shrink-0" />
-                <div>
-                  <div className="truncate">Cuci Bus & ATK</div>
-                  <div className="text-[10px] text-slate-400">Akun 57102</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('OVERTIME_MEKANIK', '57107')}
-                className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
-                  category === 'OVERTIME_MEKANIK'
-                    ? 'border-purple-500 bg-purple-50 font-bold text-purple-800 ring-2 ring-purple-500/20'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <Wrench className="h-4 w-4 text-purple-600 shrink-0" />
-                <div>
-                  <div className="truncate">Lembur Mekanik</div>
-                  <div className="text-[10px] text-slate-400">Akun 57107</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('OFFICE_CONSUMPTION', '57108')}
-                className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
-                  category === 'OFFICE_CONSUMPTION'
-                    ? 'border-rose-500 bg-rose-50 font-bold text-rose-800 ring-2 ring-rose-500/20'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <Coffee className="h-4 w-4 text-rose-600 shrink-0" />
-                <div>
-                  <div className="truncate">Kopi & Piket</div>
-                  <div className="text-[10px] text-slate-400">Akun 57108</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('OFFICE_TRAVEL', '57109')}
-                className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
-                  category === 'OFFICE_TRAVEL'
-                    ? 'border-cyan-500 bg-cyan-50 font-bold text-cyan-800 ring-2 ring-cyan-500/20'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <Car className="h-4 w-4 text-cyan-600 shrink-0" />
-                <div>
-                  <div className="truncate">Transport Dinas</div>
-                  <div className="text-[10px] text-slate-400">Akun 57109</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('WORKSHOP_EMERGENCY', '55102')}
-                className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
-                  category === 'WORKSHOP_EMERGENCY' &&
-                  expenseAccountId === expenseAccounts.find((a) => a.code === '55102')?.id
-                    ? 'border-orange-500 bg-orange-50 font-bold text-orange-800 ring-2 ring-orange-500/20'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <Wrench className="h-4 w-4 text-orange-600 shrink-0" />
-                <div>
-                  <div className="truncate">Sparepart Garasi</div>
-                  <div className="text-[10px] text-slate-400">Akun 55102</div>
-                </div>
-              </button>
+                return (
+                  <button
+                    key={tmpl.id}
+                    type="button"
+                    onClick={() => handleSelectTemplate(tmpl)}
+                    className={`flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-medium transition-all ${
+                      isSelected
+                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 font-bold text-indigo-900 dark:text-indigo-200 ring-2 ring-indigo-500/20'
+                        : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 text-indigo-600 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold">{tmpl.name}</div>
+                      <div className="text-[10px] text-slate-400 font-mono">
+                        {tmpl.defaultAccount?.code ? `Akun ${tmpl.defaultAccount.code}` : tmpl.code}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Baris 1: Rekening Kas Kecil & Tanggal */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Rekening Kas Kecil <span className="text-rose-500">*</span>
               </label>
               <select
                 value={cashAccountId}
                 onChange={(e) => setCashAccountId(e.target.value)}
                 required
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               >
                 {cashAccounts.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -427,7 +358,7 @@ export default function CreatePettyCashModal({
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Tanggal Pengeluaran <span className="text-rose-500">*</span>
               </label>
               <input
@@ -435,7 +366,7 @@ export default function CreatePettyCashModal({
                 value={transactionDate}
                 onChange={(e) => setTransactionDate(e.target.value)}
                 required
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               />
             </div>
           </div>
@@ -443,7 +374,7 @@ export default function CreatePettyCashModal({
           {/* Baris 2: Nominal & Penerima */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Nominal (Rp) <span className="text-rose-500">*</span>
               </label>
               <div className="relative mt-1">
@@ -456,13 +387,13 @@ export default function CreatePettyCashModal({
                   value={amountInput}
                   onChange={handleAmountChange}
                   required
-                  className="w-full rounded-xl border border-slate-300 pl-11 pr-3.5 py-2.5 text-base font-bold text-slate-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-11 pr-3.5 py-2.5 text-base font-bold text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                 />
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Penerima Dana (Orang / Toko) <span className="text-rose-500">*</span>
               </label>
               <input
@@ -471,7 +402,7 @@ export default function CreatePettyCashModal({
                 value={recipient}
                 onChange={(e) => setRecipient(e.target.value)}
                 required
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               />
             </div>
           </div>
@@ -479,14 +410,14 @@ export default function CreatePettyCashModal({
           {/* Baris 3: Akun Beban COA, Armada Bus, dan SPJ Terkait */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Akun Beban GL (COA) <span className="text-rose-500">*</span>
               </label>
               <select
                 value={expenseAccountId}
                 onChange={(e) => handleExpenseAccountChange(e.target.value)}
                 required
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               >
                 <optgroup label="Beban Langsung Fasilitas (52)">
                   {expenseAccounts
@@ -544,113 +475,138 @@ export default function CreatePettyCashModal({
 
             <div>
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-slate-700">
-                  Armada Bus (Dimensi Biaya)
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Armada Bus{' '}
+                  {currentTemplate?.requiresVehicle ? (
+                    <span className="text-red-500 font-bold">* (Wajib)</span>
+                  ) : (
+                    <span className="text-slate-400 font-normal">(Opsional)</span>
+                  )}
                 </label>
-                {(category === 'DEADHEAD_INSENTIF' ||
-                  category === 'WORKSHOP_EMERGENCY') && (
-                  <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
-                    ★ Dianjurkan
-                  </span>
-                )}
               </div>
               <select
                 value={vehicleId}
                 onChange={(e) => setVehicleId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                required={currentTemplate?.requiresVehicle}
+                className={`mt-1 w-full rounded-xl border bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 ${
+                  currentTemplate?.requiresVehicle && !vehicleId
+                    ? 'border-red-300 ring-1 ring-red-200'
+                    : 'border-slate-300 dark:border-slate-700'
+                }`}
               >
-                <option value="">-- Beban Umum Pool --</option>
+                <option value="">- Tidak Terkait Bus Tertentu -</option>
                 {vehicles.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.code} - {v.plateNumber} ({v.nickname || 'Armada'})
+                    {v.plateNumber} ({v.code} - {v.nickname || 'Bus'})
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700">
-                SPJ Terkait (Dimensi Trip)
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  SPJ Perjalanan Terkait{' '}
+                  {currentTemplate?.requiresTrip ? (
+                    <span className="text-red-500 font-bold">* (Wajib)</span>
+                  ) : (
+                    <span className="text-slate-400 font-normal">(Opsional)</span>
+                  )}
+                </label>
+              </div>
               <select
                 value={tripId}
                 onChange={(e) => handleTripChange(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                required={currentTemplate?.requiresTrip}
+                className={`mt-1 w-full rounded-xl border bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 ${
+                  currentTemplate?.requiresTrip && !tripId
+                    ? 'border-red-300 ring-1 ring-red-200'
+                    : 'border-slate-300 dark:border-slate-700'
+                }`}
               >
-                <option value="">-- Non-SPJ (Kas Murni Pool) --</option>
+                <option value="">- Pengeluaran Non-SPJ (Pool/Garasi) -</option>
                 {spjs.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.spjNo} ({s.vehicle?.code || 'Bus'} - {s.serviceType})
+                    {s.spjNo} ({s.vehicle?.code || 'Bus'})
                   </option>
                 ))}
               </select>
             </div>
           </div>
 
-          {/* Baris 4: Keterangan & Nomor Nota */}
+          {/* Baris 4: Deskripsi & Nomor Nota */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <label className="text-xs font-semibold text-slate-700">
-                Keterangan Rinci Pengeluaran <span className="text-rose-500">*</span>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Deskripsi / Keterangan Biaya <span className="text-rose-500">*</span>
               </label>
-              <textarea
-                rows={2}
-                placeholder="Rincian tujuan pengeluaran uang kas kecil..."
+              <input
+                type="text"
+                placeholder={currentTemplate?.lineDescriptionPlaceholder || 'Rincian biaya pengeluaran...'}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 required
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700">
-                Nomor Nota / Struk Fisik
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Nomor Nota / Kwitansi Fisik
               </label>
               <input
                 type="text"
-                placeholder="Misal: STRUK-882"
+                placeholder="Contoh: BON-0912 / STRUK-99"
                 value={receiptNo}
                 onChange={(e) => setReceiptNo(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               />
-              <p className="mt-1 text-[11px] text-slate-400">
-                Opsional jika ada bukti kuitansi toko
-              </p>
             </div>
           </div>
 
-          {/* Auto-verify toggle info */}
-          <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 border border-slate-200">
-            <input
-              type="checkbox"
-              id="autoVerify"
-              checked={autoVerify}
-              onChange={(e) => setAutoVerify(e.target.checked)}
-              className="h-4 w-4 rounded text-amber-600 focus:ring-amber-500"
-            />
-            <label htmlFor="autoVerify" className="text-xs text-slate-700 cursor-pointer">
-              <strong>Langsung Verifikasi & Posting Jurnal (VERIFIED)</strong> — Rekening Kas Kecil akan langsung berkurang dan akun beban akan otomatis terjurnal di Buku Besar.
+          {/* Checkbox Auto-Verify & Posting */}
+          <div className="rounded-xl border border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 dark:border-amber-900/40 p-4">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoVerify}
+                onChange={(e) => setAutoVerify(e.target.checked)}
+                className="h-4 w-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+              />
+              <div>
+                <span className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                  Langsung Verifikasi & Posting Jurnal ke GL (Buku Besar)
+                </span>
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  Jika dicentang, transaksi BKK ini akan langsung berstatus VERIFIED dan mendebit akun beban serta mengkredit kas kecil saat disimpan.
+                </p>
+              </div>
             </label>
           </div>
 
-          {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+          {/* Action Buttons */}
+          <div className="flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800 pt-4">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 px-5 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex items-center gap-2 rounded-xl bg-amber-600 px-5 py-2 text-sm font-bold text-white shadow-md shadow-amber-600/20 hover:bg-amber-700 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-xl bg-amber-600 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-amber-500/25 hover:bg-amber-700 disabled:opacity-50"
             >
-              <Receipt className="h-4 w-4" />
-              {isSubmitting ? 'Menyimpan...' : 'Terbitkan BKK Kas Kecil'}
+              {isSubmitting ? (
+                <>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <span>Simpan Pengeluaran Kas</span>
+              )}
             </button>
           </div>
         </form>

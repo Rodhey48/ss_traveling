@@ -14,6 +14,7 @@ import { JournalEntryEntity } from './journal-entry.entity';
 import { SpjEntity } from '../trips/spj.entity';
 import { ArInvoiceLineEntity } from './ar-invoice-line.entity';
 import { ArAllocationEntity } from './ar-allocation.entity';
+import { TransactionTemplateEntity } from './transaction-template.entity';
 import {
   ArInvoiceStatus,
   ArSourceType,
@@ -144,6 +145,13 @@ export class ArInvoiceEntity extends BaseEntity {
   @ManyToOne(() => AccountEntity, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'ar_account_id' })
   arAccount?: AccountEntity;
+
+  @Column({ type: 'uuid', nullable: true, name: 'template_id' })
+  templateId?: string;
+
+  @ManyToOne(() => TransactionTemplateEntity, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'template_id' })
+  template?: TransactionTemplateEntity;
 
   @Column({ type: 'boolean', default: false, name: 'is_down_payment' })
   isDownPayment!: boolean;

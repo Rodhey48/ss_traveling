@@ -28,11 +28,12 @@ Transformasi operasional manual (Excel/kertas) menjadi sistem ERP berbasis web y
 9.  **Kas Kecil Pool (`/petty-cash`) & Treasury (`/treasury`):** 8 preset SOP pengeluaran non-SPJ garasi, mutasi dropping antar-rekening ber-approval Maker-Checker, rekening koran digital GL.
 10. **Layanan Gelondongan Mitra:** Uang koordinasi lapangan per leg (`/finance/coordination-fees`) dan servis makan restoran gelondongan (`/finance/restaurant-settlements`) dengan bulk bank transfer dan generator pesan WhatsApp.
 11. **Laporan & Tutup Buku:** Trip Profitability dual-view (Per Bus vs Per Kelompok Perjalanan Skenario 3), General Ledger 4-Tab (GL, Neraca Saldo, Laba Rugi Komprehensif, Neraca Keuangan), Meja Tutup Buku Bulanan 6-point audit checklist.
+12. **Template Transaksi Dinamis & Guardrails Dimensi (`/finance/transaction-templates`):** Engine template transaksi untuk AP, AR, dan Kas Kecil dengan seeding 16 template standar operasional bus, penegakan dimensi akuntansi wajib (`vehicleId`, `tripId`, `costCenterId`, `recipient/vendor`), auto-populate COA, dan integrasi modal input.
 
 ---
 
 ## 5. Status Verifikasi Kualitas
-*   **Backend Unit Tests:** 36 Test Suites, 297 Tests Passing 100%.
+*   **Backend Unit Tests:** 38 Test Suites, 312 Tests Passing 100%.
 *   **Backend E2E Tests:** 6 Test Suites, 44 Tests Passing 100%.
 *   **Backend Build:** `yarn build` NestJS sukses 100%.
 *   **Frontend Build:** `yarn build` Vite React sukses 100% (0 errors, 0 warnings).
@@ -40,6 +41,7 @@ Transformasi operasional manual (Excel/kertas) menjadi sistem ERP berbasis web y
 ---
 
 ## 6. Langkah Eksekusi Berikutnya (Next Steps)
-1.  **Verifikasi Alur Jurnal Otomatis Penjualan Tiket Agen & Kargo**: Audit transaksi tiket agen langsung ke pembukuan GL.
-2.  **Pengujian Skenario 4**: Simulasi Rekonsiliasi Discrepancy Kasir Pool & Kemerdekaan Tutup Buku unblocked via akun 11999.
+1.  **Pengujian User / QA Terhadap Modul Template Transaksi**: Verifikasi penginputan tagihan AP, faktur AR, dan Kas Kecil menggunakan template dinamis di browser.
+2.  **Formula Parser Service**: Evaluasi parser rumus/formula matematika dinamis pada template transaksi untuk kalkulasi variabel nominal otomatis.
+3.  **Simulasi End-to-End Lanjutan**: Pengujian komprehensif skenario lanjutan operasional bus & pelaporan akuntansi.
 

@@ -1,5 +1,37 @@
 # Project Milestones: SS Traveling
 
+## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
+
+### 2026-12-10: Pembangunan Engine Template Transaksi Dinamis & Penegakan Dimensi Akuntansi (AP, AR, Kas Kecil)
+- **Fondasi Skema Database & Migrasi TypeORM (`1794480000000-CreateTransactionTemplatesAndSeedMenuPermissions.ts`)**:
+  - Membuat tabel `transaction_templates` untuk menyimpan metadata template, tipe dokumen (`AP_INVOICE`, `AR_INVOICE`, `BKK_DISBURSEMENT`, `BKM_RECEIPT`), COA default (`default_account_id`, `default_offset_account_id`), dan guardrails validasi (`requires_vehicle`, `requires_trip`, `requires_cost_center`, `requires_recipient_or_vendor`).
+  - Menambahkan relasi foreign key nullable `template_id` pada tabel `ap_invoices`, `ar_invoices`, dan `cash_transactions`.
+  - Seeding 16 template standar operasional bus:
+    * AP Tagihan Vendor: AP Bengkel/Perbaikan Armada (`AP_WORKSHOP`), AP Premi Asuransi Armada (`AP_INSURANCE`), AP Pembelian Sparepart (`AP_SPAREPARTS`), AP Bahan Bakar Solar Vendor (`AP_FUEL_DISTRIBUTOR`), AP Perizinan & Uji KIR Trayek (`AP_LEGAL_KIR`).
+    * AR Faktur Pelanggan: AR Kontrak Sewa Wisata / Charter (`AR_CHARTER`), AR Penagihan Tiket Mitra Agen (`AR_TICKET_AGENT`), AR Pengiriman Paket Kargo / Bagasi (`AR_CARGO`), AR Pemasangan Reklame / Iklan Bus (`AR_BILLBOARD_AD`).
+    * BKK Pengeluaran Kas Kecil: BKK Uang Tunggu / Standby Kru di Garasi (`BKK_STANDBY_CREW`), BKK Retribusi Parkir / Terminal Garasi (`BKK_PARKING`), BKK Cuci Bersih & Salon Armada (`BKK_WASH`), BKK Operasional & ATK Kantor Pool (`BKK_OPS_ADMIN`).
+    * BKM Penerimaan Kas Kecil: BKM Penjualan Limbah / Oli Bekas / Sparepart Afkir (`BKM_SCRAP_SALE`), BKM Deposit Jaminan Mitra Agen Tiket (`BKM_AGENT_DEPOSIT`), BKM Pengembalian Kelebihan Biaya Operasional (`BKM_REFUND_OPS`).
+  - Mendaftarkan entitas menu navigasi sidebar *"Template Transaksi"* (`/finance/transaction-templates`) di bawah grup Keuangan & Akuntansi, serta menyemai izin akses peran RBAC (`SUPER_ADMIN`, `DIRECTOR`, `FINANCE_MANAGER`).
+- **Implementasi Vertikal Backend NestJS (`ss-travel-backend`)**:
+  - Entitas `TransactionTemplate` (`@models/finance/transaction-template.entity.ts`) dengan relasi akun COA, unit bisnis, dan pencatat user.
+  - DTO `CreateTransactionTemplateDto`, `UpdateTransactionTemplateDto`, `QueryTransactionTemplateDto` (`@dto/finance/transaction-template.dto.ts`).
+  - `TransactionTemplatesService` & `TransactionTemplatesController` (`src/finance/`) untuk CRUD, filtering dokumen/unit bisnis, toggle status aktif, dan unit test lengkap (100% lulus).
+  - Penegakan Guardrails Dimensi Akuntansi:
+    * `ApService.createApInvoice`: Validasi wajib armada (`vehicleId`), perjalanan (`tripId`), pusat biaya (`costCenterId`), dan vendor (`vendorId`/`vendorName`) sesuai flag aturan template.
+    * `ArService.createArInvoice`: Validasi wajib armada, perjalanan, pusat biaya, dan pelanggan (`customerId`/`customerName`).
+    * `PettyCashService.createDisbursement` & `createReceipt`: Validasi wajib armada, pusat biaya, dan penerima (`recipient`).
+- **Antarmuka Frontend Modern & Integrasi Modal (`ss-travel-frontend`)**:
+  - Halaman Manajemen Template Transaksi (`/finance/transaction-templates`): Grid/tabel interaktif Glassmorphism dengan badge tipe dokumen, indikator dimensi wajib (Armada, Trip, CC, Rekanan), switch status aktif, dan modal CRUD (`TemplateModal.tsx`).
+  - Refactoring Modal Input Transaksi dengan Template Dinamis:
+    * `CreateGeneralApBillModal.tsx`: Memuat template `AP_INVOICE` aktif, auto-populate deskripsi dan akun beban default (`expenseAccountId`), serta menandai dimensi armada/trip/CC sebagai `(Wajib)` secara reaktif sesuai aturan template.
+    * `CreateGeneralArInvoiceModal.tsx`: Memuat template `AR_INVOICE` aktif, auto-populate deskripsi dan akun pendapatan default (`incomeAccountId`), serta validasi dimensi visual.
+    * `CreatePettyCashModal.tsx`: Memuat template kas kecil (`BKK_DISBURSEMENT` / `BKM_RECEIPT`), auto-populate akun lawan (`expenseAccountCode`), dan memandu kasir/staf keuangan dalam penginputan dimensi buku besar.
+  - Routing & Service Layer: Menambahkan `transaction-template.service.ts` dan mendaftarkan route di `src/routes/index.tsx`.
+- **Tolok Ukur Kualitas & Integritas Teknis**:
+  - Unit Tests Backend: 38 test suites / 312 unit tests lulus 100%.
+  - E2E Tests: Siklus operasional dan jurnal GL lulus tanpa regresi.
+  - Frontend Build: `tsc -b && vite build` sukses 100% tanpa error maupun peringatan tipe.
+
 ## Phase 6: Optimasi Laporan Buku Besar (Lazy Loading), Audit Jam Riil & Peluncuran Website Publik SS Travelink (Completed — 2026-12-09)
 
 ### 2026-12-09: Implementasi GL Lazy Loading, Jam Penginputan Sistem (WIB), dan Peluncuran Next.js Public Website dengan Galeri Armada Dinamis

@@ -67,6 +67,7 @@ export * from './finance/coordination-fee-batch.entity';
 export * from './trips/spj-coordination-fee.entity';
 export * from './finance/restaurant-settlement-batch.entity';
 export * from './trips/spj-meal-record.entity';
+export * from './finance/transaction-template.entity';
 
 
 

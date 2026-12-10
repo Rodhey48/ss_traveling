@@ -91,3 +91,11 @@ export enum FundTransferType {
   OTHER = 'OTHER',
 }
 
+export enum TemplateDocumentType {
+  AP_INVOICE = 'AP_INVOICE',
+  AR_INVOICE = 'AR_INVOICE',
+  BKK_DISBURSEMENT = 'BKK_DISBURSEMENT',
+  BKM_RECEIPT = 'BKM_RECEIPT',
+}
+
+

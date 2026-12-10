@@ -112,6 +112,11 @@ export class CreateArInvoiceDto {
   @IsOptional()
   isDownPayment?: boolean;
 
+  @ApiPropertyOptional({ example: 'uuid-template' })
+  @IsString()
+  @IsOptional()
+  templateId?: string;
+
   @ApiPropertyOptional({ example: 'Pelunasan sisa kontrak sewa bus 5 hari tour Jawa Tengah' })
   @IsString()
   @IsOptional()

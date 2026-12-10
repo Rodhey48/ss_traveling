@@ -127,6 +127,11 @@ export class CreateApInvoiceDto {
   @IsOptional()
   sourceId?: string;
 
+  @ApiPropertyOptional({ example: 'uuid-template' })
+  @IsString()
+  @IsOptional()
+  templateId?: string;
+
   @ApiPropertyOptional({ example: 'Tagihan servis makan periode 15-21 Okt 2026' })
   @IsString()
   @IsOptional()

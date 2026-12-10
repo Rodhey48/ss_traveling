@@ -12,6 +12,7 @@ import { AccountEntity } from '../../@models/finance/account.entity';
 import { CostCenterEntity } from '../../@models/organization/cost-center.entity';
 import { BusinessUnitEntity } from '../../@models/organization/business-unit.entity';
 import { SpjEntity } from '../../@models/trips/spj.entity';
+import { TransactionTemplateEntity } from '../../@models/finance/transaction-template.entity';
 import {
   JournalEntryEntity,
   JournalSourceType,
@@ -349,6 +350,40 @@ export class PettyCashService {
       }
     }
 
+    // Validasi guardrails jika menggunakan template transaksi
+    if (dto.templateId) {
+      const template = await this.dataSource.getRepository(TransactionTemplateEntity).findOne({
+        where: { id: dto.templateId },
+      });
+      if (!template) {
+        throw new NotFoundException(`Template transaksi '${dto.templateId}' tidak ditemukan.`);
+      }
+
+      if (template.requiresVehicle && !dto.vehicleId) {
+        throw new BadRequestException(
+          `Pengeluaran kas kecil dengan template '${template.name}' wajib mencantumkan Armada Bus terkait.`,
+        );
+      }
+
+      if (template.requiresTrip && !dto.tripId) {
+        throw new BadRequestException(
+          `Pengeluaran kas kecil dengan template '${template.name}' wajib mencantumkan SPJ Perjalanan terkait.`,
+        );
+      }
+
+      if (template.requiresCostCenter && !resolvedCcId) {
+        throw new BadRequestException(
+          `Pengeluaran kas kecil dengan template '${template.name}' wajib mencantumkan Cost Center terkait.`,
+        );
+      }
+
+      if (template.requiresRecipientOrVendor && (!dto.recipient || dto.recipient.trim() === '')) {
+        throw new BadRequestException(
+          `Pengeluaran kas kecil dengan template '${template.name}' wajib mengisi Penerima Dana.`,
+        );
+      }
+    }
+
     const transaction = this.transactionRepo.create({
       transactionNo,
       cashAccountId: dto.cashAccountId,
@@ -361,6 +396,7 @@ export class PettyCashService {
       tripId: dto.tripId || undefined,
       costCenterId: resolvedCcId || undefined,
       businessUnitId: resolvedBuId || undefined,
+      templateId: dto.templateId,
       category: dto.category,
       description: dto.description,
       receiptNo: dto.receiptNo,

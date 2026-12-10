@@ -24,11 +24,18 @@ import {
   CheckCircle2,
   Sparkles,
   Info,
+  Bus,
+  Store,
+  Receipt,
+  Truck,
+  Coffee,
+  Car,
 } from 'lucide-react';
 import { ApService } from '@/services/ap.service';
 import { AccountService } from '@/services/account.service';
 import { VehicleService } from '@/services/vehicle.service';
 import { SpjService } from '@/services/spj.service';
+import { TransactionTemplateService } from '@/services/transaction-template.service';
 import type {
   Account,
   Vehicle,
@@ -36,6 +43,7 @@ import type {
   ApVendorType,
   CreateApInvoiceFormData,
   CreateApInvoiceLineFormData,
+  TransactionTemplate,
 } from '@/types';
 import { toast } from 'sonner';
 
@@ -45,144 +53,28 @@ interface Props {
   onSuccess: () => void;
 }
 
-interface ApTemplatePreset {
-  id: string;
-  title: string;
-  subtitle: string;
-  icon: any;
-  badgeColor: string;
-  vendorType: ApVendorType;
-  defaultVendorName?: string;
-  vendorNamePlaceholder: string;
-  recommendedLiabilityCode: string;
-  recommendedExpenseCode: string;
-  lineDescriptionPlaceholder: string;
-  notesPlaceholder: string;
-  requiresVehicle: boolean;
-}
+const ICON_MAP: Record<string, any> = {
+  Wrench,
+  Users,
+  Zap,
+  FileText,
+  Shield,
+  Package,
+  Ticket,
+  Sliders,
+  Bus,
+  Store,
+  Receipt,
+  Truck,
+  Coffee,
+  Car,
+  Sparkles,
+};
 
-const AP_TEMPLATES: ApTemplatePreset[] = [
-  {
-    id: 'GAJI',
-    title: 'Gaji & Personalia',
-    subtitle: 'Gaji staf, mekanik, uang lembur pool',
-    icon: Users,
-    badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    vendorType: 'OTHER',
-    defaultVendorName: 'Daftar Gaji Karyawan SS Travelink',
-    vendorNamePlaceholder: 'Contoh: Payroll Karyawan Periode Oktober 2026',
-    recommendedLiabilityCode: '21201', // Utang Gaji & Upah Karyawan
-    recommendedExpenseCode: '57105',   // Beban Gaji Karyawan Kantor & Manajemen
-    lineDescriptionPlaceholder: 'Gaji pokok staf kantor & operasional pool bulan ini',
-    notesPlaceholder: 'Rincian transfer payroll rekening karyawan kantor dan garasi...',
-    requiresVehicle: false,
-  },
-  {
-    id: 'UTILITAS',
-    title: 'Listrik, Air & WiFi',
-    subtitle: 'Tagihan bulanan PLN, PDAM, Internet',
-    icon: Zap,
-    badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
-    vendorType: 'OTHER',
-    defaultVendorName: 'PLN / Telkom / Provider Internet',
-    vendorNamePlaceholder: 'Contoh: PT PLN (Persero) / Biznet Networks',
-    recommendedLiabilityCode: '21202', // Utang Beban Akrual Operasional
-    recommendedExpenseCode: '57104',   // Beban Listrik, Air, & Internet Pool/Kantor
-    lineDescriptionPlaceholder: 'Tagihan listrik pool & internet kantor cabang',
-    notesPlaceholder: 'ID Pelanggan PLN / No. Tagihan Internet kantor...',
-    requiresVehicle: false,
-  },
-  {
-    id: 'BENGKEL',
-    title: 'Bengkel & Sparepart',
-    subtitle: 'Servis mesin, oli drum, aki, ban bus',
-    icon: Wrench,
-    badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
-    vendorType: 'WORKSHOP',
-    defaultVendorName: '',
-    vendorNamePlaceholder: 'Contoh: Cirebon Diesel Motor / Toko Ban Sahabat',
-    recommendedLiabilityCode: '21102', // Utang Vendor Bengkel Rekanan
-    recommendedExpenseCode: '55101',   // Beban Servis & Perawatan Rutin Armada
-    lineDescriptionPlaceholder: 'Overhaul pendingin radiator & servis mesin tol Cipali',
-    notesPlaceholder: 'No. Surat Perintah Kerja (SPK) bengkel atau rincian nota...',
-    requiresVehicle: true,
-  },
-  {
-    id: 'LEGALITAS',
-    title: 'Pajak STNK & KIR',
-    subtitle: 'Perpanjangan STNK, KIR, izin trayek',
-    icon: FileText,
-    badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    vendorType: 'OTHER',
-    defaultVendorName: 'Samsat / Dishub / Biro Jasa',
-    vendorNamePlaceholder: 'Contoh: Samsat Ciputat / Dishub Tangerang',
-    recommendedLiabilityCode: '21101', // Utang Vendor Umum
-    recommendedExpenseCode: '57101',   // Beban Legalitas, Pajak STNK, & KIR Armada
-    lineDescriptionPlaceholder: 'Biaya perpanjangan pajak STNK 1 tahun & uji berkala KIR',
-    notesPlaceholder: 'Nomor berkas STNK / masa berlaku uji KIR armada...',
-    requiresVehicle: true,
-  },
-  {
-    id: 'ASURANSI',
-    title: 'Asuransi Jasa Raharja',
-    subtitle: 'Iuran wajib perlindungan penumpang & bus',
-    icon: Shield,
-    badgeColor: 'bg-cyan-50 text-cyan-700 border-cyan-200',
-    vendorType: 'OTHER',
-    defaultVendorName: 'PT Jasa Raharja (Persero)',
-    vendorNamePlaceholder: 'Contoh: PT Asuransi Jasa Raharja',
-    recommendedLiabilityCode: '21101', // Utang Usaha
-    recommendedExpenseCode: '57102',   // Beban Asuransi Kendaraan & Jasa Raharja
-    lineDescriptionPlaceholder: 'Iuran Wajib Dana Pertanggungan Kecelakaan Penumpang (IWKBU)',
-    notesPlaceholder: 'Nomor polis asuransi / kwitansi resmi Jasa Raharja...',
-    requiresVehicle: true,
-  },
-  {
-    id: 'OPERASIONAL_POOL',
-    title: 'Perlengkapan Pool & ATK',
-    subtitle: 'Sabun cuci bus, ATK kantor, cetak tiket',
-    icon: Package,
-    badgeColor: 'bg-slate-50 text-slate-700 border-slate-200',
-    vendorType: 'OTHER',
-    defaultVendorName: '',
-    vendorNamePlaceholder: 'Contoh: Toko ATK Makmur / Supplier Kimia Cuci',
-    recommendedLiabilityCode: '21101', // Utang Usaha
-    recommendedExpenseCode: '57103',   // Beban Perlengkapan & Kebersihan Pool
-    lineDescriptionPlaceholder: 'Shampoo salju cuci bus, kain majun, dan kertas kasir',
-    notesPlaceholder: 'Pengadaan perlengkapan operasional pool & garasi...',
-    requiresVehicle: false,
-  },
-  {
-    id: 'KOMISI_AGEN',
-    title: 'Komisi Agen Tiket',
-    subtitle: 'Rekap tagihan hak komisi agen bulanan',
-    icon: Ticket,
-    badgeColor: 'bg-purple-50 text-purple-700 border-purple-200',
-    vendorType: 'AGENT',
-    defaultVendorName: '',
-    vendorNamePlaceholder: 'Contoh: Agen Tiket Pondok Pinang / Agen Yogya',
-    recommendedLiabilityCode: '22101', // Utang Komisi Agen Penjualan Tiket
-    recommendedExpenseCode: '54101',   // Beban Komisi Agen Penjualan Tiket
-    lineDescriptionPlaceholder: 'Hak komisi penjualan tiket bus AKAP periode bulanan',
-    notesPlaceholder: 'Rekap total lembar tiket agen yang terjual...',
-    requiresVehicle: false,
-  },
-  {
-    id: 'CUSTOM',
-    title: 'Tagihan Kustom / Bebas',
-    subtitle: 'Pilihan manual seluruh akun COA',
-    icon: Sliders,
-    badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
-    vendorType: 'OTHER',
-    defaultVendorName: '',
-    vendorNamePlaceholder: 'Nama Vendor / Rekanan...',
-    recommendedLiabilityCode: '21101',
-    recommendedExpenseCode: '57104',
-    lineDescriptionPlaceholder: 'Rincian deskripsi barang atau jasa...',
-    notesPlaceholder: 'Catatan tambahan faktur...',
-    requiresVehicle: false,
-  },
-];
+const getTemplateIcon = (name?: string) => {
+  if (name && ICON_MAP[name]) return ICON_MAP[name];
+  return Sliders;
+};
 
 interface GroupedAccounts {
   groupName: string;
@@ -190,7 +82,8 @@ interface GroupedAccounts {
 }
 
 export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Props) {
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('BENGKEL');
+  const [templates, setTemplates] = useState<TransactionTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
 
   const [vendorType, setVendorType] = useState<ApVendorType>('WORKSHOP');
   const [vendorName, setVendorName] = useState<string>('');
@@ -234,7 +127,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
       '55': { groupName: '55 — Beban Perawatan, Bengkel & Sparepart Armada', accounts: [] },
       '57': { groupName: '57 — Beban Umum, Administrasi, Fasilitas & Pool', accounts: [] },
       '59': { groupName: '59 — Beban Bunga & Administrasi Bank', accounts: [] },
-      'other': { groupName: 'Beban Operasional Lainnya', accounts: [] },
+      other: { groupName: 'Beban Operasional Lainnya', accounts: [] },
     };
 
     accounts.forEach((acc) => {
@@ -255,7 +148,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
       '211': { groupName: '211 — Utang Usaha Vendor (Bengkel, Restoran, Sparepart, ATK)', accounts: [] },
       '212': { groupName: '212 — Utang Beban Akrual & Gaji Karyawan (Gaji, Listrik, Internet)', accounts: [] },
       '221': { groupName: '221 — Utang Komisi Agen Penjualan Tiket', accounts: [] },
-      'other': { groupName: 'Kewajiban & Utang Usaha Lainnya', accounts: [] },
+      other: { groupName: 'Kewajiban & Utang Usaha Lainnya', accounts: [] },
     };
 
     accounts.forEach((acc) => {
@@ -271,37 +164,44 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
   };
 
   const applyTemplate = (
-    templateId: string,
+    template: TransactionTemplate,
     liabAccs: Account[],
     expAccs: Account[],
   ) => {
-    setSelectedTemplateId(templateId);
-    const tmpl = AP_TEMPLATES.find((t) => t.id === templateId);
-    if (!tmpl) return;
+    setSelectedTemplateId(template.id);
 
-    setVendorType(tmpl.vendorType);
-    setVendorName(tmpl.defaultVendorName || '');
+    // Otomatis pilih vendorType berdasarkan kategori
+    if (template.category === 'WORKSHOP') {
+      setVendorType('WORKSHOP');
+    } else if (template.category === 'AGENT') {
+      setVendorType('AGENT');
+    } else {
+      setVendorType('OTHER');
+    }
 
-    // Cari akun utang rekomendasi
-    const liabMatch =
-      liabAccs.find((a) => a.code === tmpl.recommendedLiabilityCode) ||
-      liabAccs.find((a) => a.code === '21101') ||
-      liabAccs[0];
-    if (liabMatch) setApAccountId(liabMatch.id);
+    // Set Akun Utang (Offset) Default
+    if (template.defaultOffsetAccountId) {
+      setApAccountId(template.defaultOffsetAccountId);
+    } else {
+      const fallbackLiab = liabAccs.find((a) => a.code === '21101') || liabAccs[0];
+      if (fallbackLiab) setApAccountId(fallbackLiab.id);
+    }
 
-    // Cari akun beban rekomendasi
-    const expMatch =
-      expAccs.find((a) => a.code === tmpl.recommendedExpenseCode) ||
-      expAccs[0];
+    // Set Akun Beban Utama
+    const expenseAccountId =
+      template.defaultAccountId ||
+      expAccs[0]?.id ||
+      '';
 
-    // Reset lines dengan akun beban rekomendasi
     setLines([
       {
-        description: '',
-        accountId: expMatch ? expMatch.id : '',
+        description: template.lineDescriptionPlaceholder || '',
+        accountId: expenseAccountId,
         qty: 1,
         unitPrice: 0,
         vehicleId: '',
+        tripId: '',
+        costCenterId: template.defaultCostCenterId || undefined,
       },
     ]);
   };
@@ -318,7 +218,8 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
         AccountService.findAll({ isPostable: true, tree: false }),
         VehicleService.findAll({ limit: 100 }),
         SpjService.getSpjs({ limit: 50 }),
-      ]).then(([resAcc, resVeh, resSpj]) => {
+        TransactionTemplateService.getTemplates({ documentType: 'AP_INVOICE', isActive: true }),
+      ]).then(([resAcc, resVeh, resSpj, resTmpl]) => {
         const accs = (resAcc.data || []) as Account[];
         const postable = accs.filter((a) => a.isPostable && a.isActive);
         const liabilities = postable.filter((a) => a.type === 'LIABILITY');
@@ -333,30 +234,35 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
         const sList = (resSpj as any)?.data || [];
         setSpjs(sList);
 
-        applyTemplate('BENGKEL', liabilities, expenses);
+        const tmpls = resTmpl.data || [];
+        setTemplates(tmpls);
+
+        if (tmpls.length > 0) {
+          const defaultTmpl = tmpls.find((t) => t.code === 'AP_WORKSHOP') || tmpls[0];
+          applyTemplate(defaultTmpl, liabilities, expenses);
+        }
       });
     }
   }, [open]);
 
-  const handleSelectTemplate = (tmplId: string) => {
-    applyTemplate(tmplId, liabilityAccounts, expenseAccounts);
+  const handleSelectTemplate = (template: TransactionTemplate) => {
+    applyTemplate(template, liabilityAccounts, expenseAccounts);
   };
 
-  const addLine = () => {
-    const activeTmpl = AP_TEMPLATES.find((t) => t.id === selectedTemplateId);
-    const expMatch =
-      expenseAccounts.find((a) => a.code === activeTmpl?.recommendedExpenseCode) ||
-      expenseAccounts[0];
+  const currentTemplate = templates.find((t) => t.id === selectedTemplateId) || templates[0];
 
+  const addLine = () => {
+    const expenseAccountId = currentTemplate?.defaultAccountId || expenseAccounts[0]?.id || '';
     setLines((prev) => [
       ...prev,
       {
-        description: '',
-        accountId: expMatch ? expMatch.id : '',
+        description: currentTemplate?.lineDescriptionPlaceholder || '',
+        accountId: expenseAccountId,
         qty: 1,
         unitPrice: 0,
         vehicleId: '',
         tripId: '',
+        costCenterId: currentTemplate?.defaultCostCenterId || undefined,
       },
     ]);
   };
@@ -387,7 +293,6 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
   };
 
   const totalAmount = lines.reduce((acc, curr) => acc + (curr.qty * curr.unitPrice || 0), 0);
-  const currentTemplate = AP_TEMPLATES.find((t) => t.id === selectedTemplateId) || AP_TEMPLATES[0];
   const activeLiabilityAccount = liabilityAccounts.find((a) => a.id === apAccountId);
 
   const groupedExpenseAccounts = groupExpenseAccounts(expenseAccounts);
@@ -408,6 +313,28 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
       return;
     }
 
+    // 🛡️ Business Guardrail Validation
+    if (currentTemplate?.requiresVehicle && lines.some((l) => !l.vehicleId)) {
+      toast.error(
+        `Template '${currentTemplate.name}' mewajibkan pemilihan Armada Bus untuk setiap baris rincian.`,
+      );
+      return;
+    }
+
+    if (currentTemplate?.requiresTrip && lines.some((l) => !l.tripId)) {
+      toast.error(
+        `Template '${currentTemplate.name}' mewajibkan pemilihan SPJ Perjalanan untuk setiap baris rincian.`,
+      );
+      return;
+    }
+
+    if (currentTemplate?.requiresRecipientOrVendor && !vendorName.trim()) {
+      toast.error(
+        `Template '${currentTemplate.name}' mewajibkan pengisian nama Vendor / Rekanan.`,
+      );
+      return;
+    }
+
     try {
       setSaving(true);
       const payload: CreateApInvoiceFormData = {
@@ -419,6 +346,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
         apAccountId,
         notes: notes || undefined,
         sourceType: vendorType === 'WORKSHOP' ? 'WORKSHOP_REPAIR' : 'MANUAL',
+        templateId: selectedTemplateId || undefined,
         lines: lines.map((l) => ({
           description: l.description,
           accountId: l.accountId,
@@ -426,6 +354,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
           unitPrice: l.unitPrice,
           vehicleId: l.vehicleId || undefined,
           tripId: l.tripId || undefined,
+          costCenterId: l.costCenterId || currentTemplate?.defaultCostCenterId || undefined,
         })),
       };
 
@@ -444,45 +373,45 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl sm:max-w-5xl w-full max-h-[92vh] overflow-y-auto p-6 sm:p-7">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2.5 text-xl font-bold text-slate-900">
+          <DialogTitle className="flex items-center gap-2.5 text-xl font-bold text-slate-900 dark:text-slate-100">
             <Sparkles className="h-6 w-6 text-indigo-600" />
             Pencatatan Tagihan Vendor & Beban Operasional (AP)
           </DialogTitle>
           <p className="text-sm text-slate-500">
             Pintu masuk resmi seluruh tagihan Non-SPJ (gaji, listrik, internet, servis bengkel, sparepart, pajak STNK/KIR, perlengkapan pool).
-            Pilih template rekomendasi di bawah untuk kemudahan pengisian akun akuntansi.
+            Pilih template cerdas di bawah untuk kemudahan pengisian akun dan aturan akuntansi.
           </p>
         </DialogHeader>
 
-        {/* SECTION 1: TEMPLATE CARDS PRESET (LEGA & MUDAH DIPILIH) */}
+        {/* SECTION 1: TEMPLATE CARDS PRESET DARI DATABASE */}
         <div className="space-y-2.5 pt-1">
           <div className="flex items-center justify-between">
-            <Label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            <Label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
               <Sparkles className="h-4 w-4 text-indigo-600" />
               Pilih Rekomendasi Template Tagihan:
             </Label>
             <span className="text-xs text-slate-500">
-              Klik kartu untuk memasang akun COA yang direkomendasikan
+              Pilihan template mengunci akun COA & aturan dimensi akuntansi wajib
             </span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {AP_TEMPLATES.map((tmpl) => {
-              const IconComp = tmpl.icon;
+            {templates.map((tmpl) => {
+              const IconComp = getTemplateIcon(tmpl.iconName);
               const isSelected = selectedTemplateId === tmpl.id;
               return (
                 <button
                   key={tmpl.id}
                   type="button"
-                  onClick={() => handleSelectTemplate(tmpl.id)}
+                  onClick={() => handleSelectTemplate(tmpl)}
                   className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all relative ${
                     isSelected
-                      ? 'border-indigo-600 bg-indigo-50/90 ring-2 ring-indigo-500/25 shadow-sm'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                      ? 'border-indigo-600 bg-indigo-50/90 dark:bg-indigo-950/40 ring-2 ring-indigo-500/25 shadow-sm'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 hover:bg-slate-50'
                   }`}
                 >
                   <div className="flex items-start justify-between w-full">
-                    <div className={`p-2 rounded-lg border ${tmpl.badgeColor}`}>
+                    <div className={`p-2 rounded-lg border ${tmpl.badgeColor || 'bg-blue-50 text-blue-700 border-blue-200'}`}>
                       <IconComp className="h-4 w-4" />
                     </div>
                     {isSelected && (
@@ -490,11 +419,11 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                     )}
                   </div>
                   <div className="mt-2.5">
-                    <div className="text-xs font-bold text-slate-800 leading-tight">
-                      {tmpl.title}
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight">
+                      {tmpl.name}
                     </div>
                     <div className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
-                      {tmpl.subtitle}
+                      {tmpl.description || tmpl.code}
                     </div>
                   </div>
                 </button>
@@ -503,25 +432,28 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
           </div>
 
           {/* Banner Informasi Rekomendasi Aktif */}
-          <div className="p-3 bg-indigo-50/70 border border-indigo-100 rounded-xl flex items-center justify-between gap-3 text-xs text-indigo-950">
-            <div className="flex items-center gap-2.5">
-              <Info className="h-4 w-4 text-indigo-600 shrink-0" />
-              <span>
-                Template <strong>{currentTemplate.title}</strong> aktif:{' '}
-                Rekomendasi Akun Utang (<strong>{currentTemplate.recommendedLiabilityCode}</strong>) & Beban (<strong>{currentTemplate.recommendedExpenseCode}</strong>).
-                Semua pilihan akun tetap dapat Anda sesuaikan bebas di formulir bawah.
-              </span>
+          {currentTemplate && (
+            <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900 rounded-xl flex items-center justify-between gap-3 text-xs text-indigo-950 dark:text-indigo-200">
+              <div className="flex items-center gap-2.5">
+                <Info className="h-4 w-4 text-indigo-600 shrink-0" />
+                <span>
+                  Template <strong>{currentTemplate.name}</strong> aktif:{' '}
+                  Akun Beban (<strong>{currentTemplate.defaultAccount?.code || '-'}</strong>) & Utang (<strong>{currentTemplate.defaultOffsetAccount?.code || '-'}</strong>).
+                  {currentTemplate.requiresVehicle && ' • Wajib pilih Bus.'}
+                  {currentTemplate.requiresTrip && ' • Wajib pilih SPJ.'}
+                </span>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5 pt-1">
           {/* Header Tagihan */}
-          <div className="p-4 bg-slate-50/80 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <Label className="text-xs font-semibold text-slate-700">Jenis Vendor</Label>
+              <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Jenis Vendor</Label>
               <select
-                className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
                 value={vendorType}
                 onChange={(e) => setVendorType(e.target.value as ApVendorType)}
               >
@@ -533,41 +465,41 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
             </div>
 
             <div>
-              <Label className="text-xs font-semibold text-slate-700">
+              <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Nama Vendor / Instansi / Subjek <span className="text-red-500">*</span>
               </Label>
               <Input
-                placeholder={currentTemplate.vendorNamePlaceholder}
+                placeholder="Nama vendor, toko onderdil, atau personalia..."
                 value={vendorName}
                 onChange={(e) => setVendorName(e.target.value)}
-                className="mt-1 h-10 bg-white text-xs"
+                className="mt-1 h-10 bg-white dark:bg-slate-950 text-xs"
                 required
               />
             </div>
 
             <div>
-              <Label className="text-xs font-semibold text-slate-700">No. Faktur / Nota / Bukti</Label>
+              <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">No. Faktur / Nota / Bukti</Label>
               <Input
                 placeholder="Contoh: NOTA-1029 / BUKTI-PLN-01"
                 value={vendorInvoiceNo}
                 onChange={(e) => setVendorInvoiceNo(e.target.value)}
-                className="mt-1 h-10 bg-white text-xs"
+                className="mt-1 h-10 bg-white dark:bg-slate-950 text-xs"
               />
             </div>
 
             <div>
               <div className="flex justify-between items-center mb-1">
-                <Label className="text-xs font-semibold text-slate-700">
+                <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Akun Utang (Kredit) <span className="text-red-500">*</span>
                 </Label>
                 {activeLiabilityAccount && (
                   <span className="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded font-bold border border-indigo-200">
-                    {activeLiabilityAccount.code === currentTemplate.recommendedLiabilityCode ? '★ Sesuai Template' : 'Kustom'}
+                    {activeLiabilityAccount.id === currentTemplate?.defaultOffsetAccountId ? '★ Sesuai Template' : 'Kustom'}
                   </span>
                 )}
               </div>
               <select
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800"
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800 dark:text-slate-200"
                 value={apAccountId}
                 onChange={(e) => setApAccountId(e.target.value)}
                 required
@@ -585,34 +517,34 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
             </div>
 
             <div>
-              <Label className="text-xs font-semibold text-slate-700">Tanggal Tagihan</Label>
+              <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Tanggal Tagihan</Label>
               <Input
                 type="date"
                 value={invoiceDate}
                 onChange={(e) => setInvoiceDate(e.target.value)}
-                className="mt-1 h-10 bg-white text-xs"
+                className="mt-1 h-10 bg-white dark:bg-slate-950 text-xs"
                 required
               />
             </div>
 
             <div>
-              <Label className="text-xs font-semibold text-slate-700">Jatuh Tempo Pembayaran</Label>
+              <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Jatuh Tempo Pembayaran</Label>
               <Input
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="mt-1 h-10 bg-white text-xs"
+                className="mt-1 h-10 bg-white dark:bg-slate-950 text-xs"
                 required
               />
             </div>
 
             <div className="md:col-span-3">
-              <Label className="text-xs font-semibold text-slate-700">Catatan / Keterangan Tagihan</Label>
+              <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Catatan / Keterangan Tagihan</Label>
               <Textarea
-                placeholder={currentTemplate.notesPlaceholder}
+                placeholder={currentTemplate?.notesPlaceholder || 'Catatan tambahan faktur...'}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="mt-1 bg-white h-14 text-xs"
+                className="mt-1 bg-white dark:bg-slate-950 h-14 text-xs"
               />
             </div>
           </div>
@@ -621,7 +553,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-slate-800 text-sm">
+                <h3 className="font-bold text-slate-800 dark:text-slate-100 text-sm">
                   Rincian Biaya & Beban Tagihan ({lines.length} Baris)
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -646,31 +578,41 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                 return (
                   <div
                     key={idx}
-                    className="p-4 bg-white border border-slate-200 rounded-xl space-y-3 shadow-xs hover:border-slate-300 transition-colors"
+                    className="p-4 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl space-y-3 shadow-xs hover:border-slate-300 transition-colors"
                   >
                     {/* Baris Atas: Deskripsi Barang/Jasa, Armada, dan SPJ Terkait */}
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
                       <div className="md:col-span-6">
-                        <Label className="text-xs font-semibold text-slate-700">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                           Deskripsi Barang / Jasa <span className="text-red-500">*</span>
                         </Label>
                         <Input
-                          placeholder={currentTemplate.lineDescriptionPlaceholder}
+                          placeholder={currentTemplate?.lineDescriptionPlaceholder || 'Deskripsi pengeluaran...'}
                           value={line.description}
                           onChange={(e) => updateLine(idx, 'description', e.target.value)}
-                          className="mt-1 h-9 text-xs bg-white"
+                          className="mt-1 h-9 text-xs bg-white dark:bg-slate-950"
                           required
                         />
                       </div>
 
                       <div className="md:col-span-3">
-                        <Label className="text-xs font-semibold text-slate-700">
-                          Armada Bus {currentTemplate.requiresVehicle && <span className="text-amber-600 font-semibold">(Disarankan)</span>}
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Armada Bus{' '}
+                          {currentTemplate?.requiresVehicle ? (
+                            <span className="text-red-500 font-bold">* (Wajib)</span>
+                          ) : (
+                            <span className="text-slate-400 font-normal">(Opsional)</span>
+                          )}
                         </Label>
                         <select
-                          className="mt-1 w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          className={`mt-1 w-full h-9 px-2.5 rounded-lg border text-xs bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                            currentTemplate?.requiresVehicle && !line.vehicleId
+                              ? 'border-red-300 ring-1 ring-red-200'
+                              : 'border-slate-300 dark:border-slate-700'
+                          }`}
                           value={line.vehicleId || ''}
                           onChange={(e) => updateLine(idx, 'vehicleId', e.target.value)}
+                          required={currentTemplate?.requiresVehicle}
                         >
                           <option value="">- Tanpa Bus (Beban Umum) -</option>
                           {vehicles.map((v) => (
@@ -682,13 +624,23 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                       </div>
 
                       <div className="md:col-span-3">
-                        <Label className="text-xs font-semibold text-slate-700">
-                          SPJ Terkait (Opsional)
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          SPJ Terkait{' '}
+                          {currentTemplate?.requiresTrip ? (
+                            <span className="text-red-500 font-bold">* (Wajib)</span>
+                          ) : (
+                            <span className="text-slate-400 font-normal">(Opsional)</span>
+                          )}
                         </Label>
                         <select
-                          className="mt-1 w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          className={`mt-1 w-full h-9 px-2.5 rounded-lg border text-xs bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                            currentTemplate?.requiresTrip && !line.tripId
+                              ? 'border-red-300 ring-1 ring-red-200'
+                              : 'border-slate-300 dark:border-slate-700'
+                          }`}
                           value={line.tripId || ''}
                           onChange={(e) => handleLineTripChange(idx, e.target.value)}
+                          required={currentTemplate?.requiresTrip}
                         >
                           <option value="">- Non-SPJ (Operasional Rutin) -</option>
                           {spjs.map((s) => (
@@ -701,20 +653,20 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                     </div>
 
                     {/* Baris Bawah: Akun Beban (Lega), Qty, Harga Satuan, Hapus */}
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end pt-2 border-t border-slate-100">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end pt-2 border-t border-slate-100 dark:border-slate-800">
                       <div className="md:col-span-6">
                         <div className="flex justify-between items-center mb-1">
-                          <Label className="text-xs font-semibold text-slate-700">
+                          <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                             Akun Beban COA (Debit) <span className="text-red-500">*</span>
                           </Label>
-                          {lineAccount?.code === currentTemplate.recommendedExpenseCode && (
+                          {lineAccount?.id === currentTemplate?.defaultAccountId && (
                             <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold border border-emerald-200">
                               ★ Rekomendasi Template
                             </span>
                           )}
                         </div>
                         <select
-                          className="w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800"
+                          className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800 dark:text-slate-200"
                           value={line.accountId}
                           onChange={(e) => updateLine(idx, 'accountId', e.target.value)}
                           required
@@ -732,7 +684,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                       </div>
 
                       <div className="md:col-span-2">
-                        <Label className="text-xs font-semibold text-slate-700 mb-1 block">Qty</Label>
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 block">Qty</Label>
                         <Input
                           type="number"
                           min={0.01}
@@ -745,50 +697,31 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                       </div>
 
                       <div className="md:col-span-3">
-                        <Label className="text-xs font-semibold text-slate-700 mb-1 block">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 block">
                           Harga Satuan (Rp) <span className="text-red-500">*</span>
                         </Label>
-                        <div className="relative">
-                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">Rp</span>
-                          <Input
-                            type="text"
-                            inputMode="numeric"
-                            placeholder="0"
-                            value={line.unitPrice > 0 ? line.unitPrice.toLocaleString('id-ID') : ''}
-                            onChange={(e) => {
-                              const raw = e.target.value.replace(/\D/g, '');
-                              updateLine(idx, 'unitPrice', raw ? parseInt(raw, 10) : 0);
-                            }}
-                            className="pl-8 h-9 text-xs text-right font-bold text-slate-900"
-                            required
-                          />
-                        </div>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={line.unitPrice}
+                          onChange={(e) => updateLine(idx, 'unitPrice', parseFloat(e.target.value) || 0)}
+                          className="h-9 text-xs font-mono font-semibold"
+                          required
+                        />
                       </div>
 
                       <div className="md:col-span-1 flex justify-end">
-                        {lines.length > 1 ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => removeLine(idx)}
-                            className="h-9 w-9 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg"
-                            title="Hapus baris ini"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        ) : (
-                          <div className="w-9 h-9" />
-                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeLine(idx)}
+                          disabled={lines.length <= 1}
+                          className="h-9 w-9 p-0 text-slate-400 hover:text-red-600 disabled:opacity-30"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
-                    </div>
-
-                    {/* Subtotal baris */}
-                    <div className="flex justify-end items-center gap-2 pt-1 text-xs text-slate-500">
-                      <span>Subtotal Baris {idx + 1}:</span>
-                      <span className="font-extrabold text-slate-900">
-                        Rp {(line.qty * line.unitPrice).toLocaleString('id-ID')}
-                      </span>
                     </div>
                   </div>
                 );
@@ -796,20 +729,20 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
             </div>
           </div>
 
-          {/* Footer Total */}
-          <div className="p-4 bg-slate-100 rounded-xl border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-4">
-            <div>
-              <div className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                Total Tagihan Vendor
-              </div>
-              <div className="text-xs text-slate-500">Termasuk {lines.length} baris rincian</div>
+          {/* Ringkasan Subtotal & Total */}
+          <div className="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="text-xs text-slate-500">
+              Posting otomatis GL buku besar terjadi setelah tagihan ini diverifikasi / disetujui (Status APPROVED).
             </div>
-            <div className="text-2xl font-black text-slate-900">
-              Rp {totalAmount.toLocaleString('id-ID')}
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Total Tagihan:</span>
+              <span className="text-lg font-bold font-mono text-indigo-700 dark:text-indigo-400">
+                Rp {totalAmount.toLocaleString('id-ID')}
+              </span>
             </div>
           </div>
 
-          <DialogFooter className="gap-2 pt-2">
+          <DialogFooter className="gap-2 sm:gap-0 pt-2">
             <Button
               type="button"
               variant="outline"
@@ -821,9 +754,9 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
             <Button
               type="submit"
               disabled={saving || totalAmount <= 0}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm"
             >
-              {saving ? 'Menyimpan...' : 'Simpan Tagihan AP (Draft)'}
+              {saving ? 'Menyimpan Tagihan...' : 'Simpan Tagihan AP (DRAFT)'}
             </Button>
           </DialogFooter>
         </form>

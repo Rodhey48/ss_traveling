@@ -2023,6 +2023,7 @@ export interface ApInvoice {
   paidAmount: number;
   sourceType: string;
   sourceId?: string;
+  templateId?: string;
   apAccountId: string;
   apAccount?: Account;
   notes?: string;
@@ -2107,6 +2108,7 @@ export interface CreateApInvoiceFormData {
   dueDate: string;
   apAccountId: string;
   sourceType?: string;
+  templateId?: string;
   notes?: string;
   lines: CreateApInvoiceLineFormData[];
 }
@@ -2194,6 +2196,7 @@ export interface ArInvoice {
   paidAmount: number;
   sourceType: string;
   sourceId?: string;
+  templateId?: string;
   settlementType?: 'BANK_TRANSFER' | 'CASH_TO_OFFICE' | 'CASH_TO_CREW' | string;
   tripId?: string;
   trip?: Spj;
@@ -2324,6 +2327,7 @@ export interface CreateArInvoiceFormData {
   dueDate: string;
   arAccountId?: string;
   tripId?: string;
+  templateId?: string;
   isDownPayment?: boolean;
   notes?: string;
   lines: CreateArInvoiceLineFormData[];
@@ -2813,6 +2817,7 @@ export interface CashTransaction {
   vehicle?: Vehicle;
   costCenterId?: string;
   costCenter?: CostCenter;
+  templateId?: string;
   category: PettyCashCategory;
   description: string;
   receiptNo?: string;
@@ -2856,6 +2861,7 @@ export interface CreatePettyCashDisbursementFormData {
   tripId?: string;
   costCenterId?: string;
   businessUnitId?: string;
+  templateId?: string;
   description: string;
   receiptNo?: string;
   receiptImageUrl?: string;
@@ -3029,6 +3035,65 @@ export interface StatementReport {
   totalCredit: string;
   endingBalance: string;
   lines: StatementLine[];
+}
+
+/**
+ * --- TRANSACTION TEMPLATES & DOCUMENT RULES ---
+ */
+export type TemplateDocumentType =
+  | 'AP_INVOICE'
+  | 'AR_INVOICE'
+  | 'BKK_DISBURSEMENT'
+  | 'BKM_RECEIPT';
+
+export interface TransactionTemplate {
+  id: string;
+  companyId?: string;
+  code: string;
+  name: string;
+  documentType: TemplateDocumentType;
+  category?: string;
+  description?: string;
+  iconName?: string;
+  badgeColor?: string;
+  defaultAccountId?: string;
+  defaultAccount?: Account;
+  defaultOffsetAccountId?: string;
+  defaultOffsetAccount?: Account;
+  defaultCostCenterId?: string;
+  defaultCostCenter?: CostCenter;
+  requiresVehicle: boolean;
+  requiresTrip: boolean;
+  requiresCostCenter: boolean;
+  requiresRecipientOrVendor: boolean;
+  lineDescriptionPlaceholder?: string;
+  notesPlaceholder?: string;
+  isSystem: boolean;
+  isActive: boolean;
+  sequence: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TransactionTemplateFormData {
+  code: string;
+  name: string;
+  documentType: TemplateDocumentType;
+  category?: string;
+  description?: string;
+  iconName?: string;
+  badgeColor?: string;
+  defaultAccountId?: string;
+  defaultOffsetAccountId?: string;
+  defaultCostCenterId?: string;
+  requiresVehicle: boolean;
+  requiresTrip: boolean;
+  requiresCostCenter: boolean;
+  requiresRecipientOrVendor: boolean;
+  lineDescriptionPlaceholder?: string;
+  notesPlaceholder?: string;
+  sequence?: number;
+  isActive?: boolean;
 }
 
 export * from '@/constants/cities';

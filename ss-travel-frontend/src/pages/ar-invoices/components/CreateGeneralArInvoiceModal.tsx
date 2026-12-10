@@ -9,7 +9,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import {
   Plus,
   Trash2,
@@ -21,17 +20,30 @@ import {
   CheckCircle2,
   Sparkles,
   Info,
+  Wrench,
+  Users,
+  Zap,
+  FileText,
+  Shield,
+  Receipt,
+  Truck,
+  Coffee,
+  Car,
 } from 'lucide-react';
 import { ArService } from '@/services/ar.service';
 import { AccountService } from '@/services/account.service';
 import { CustomerService } from '@/services/customer.service';
 import { VehicleService } from '@/services/vehicle.service';
+import { SpjService } from '@/services/spj.service';
+import { TransactionTemplateService } from '@/services/transaction-template.service';
 import type {
   Account,
   Customer,
   Vehicle,
+  Spj,
   CreateArInvoiceFormData,
   CreateArInvoiceLineFormData,
+  TransactionTemplate,
 } from '@/types';
 import { toast } from 'sonner';
 
@@ -41,82 +53,28 @@ interface Props {
   onSuccess: () => void;
 }
 
-interface ArTemplatePreset {
-  id: string;
-  title: string;
-  subtitle: string;
-  icon: any;
-  badgeColor: string;
-  defaultCustomerName?: string;
-  customerNamePlaceholder: string;
-  recommendedArCode: string;      // Akun Piutang (Debit)
-  recommendedRevenueCode: string; // Akun Pendapatan (Kredit)
-  lineDescriptionPlaceholder: string;
-  notesPlaceholder: string;
-}
+const ICON_MAP: Record<string, any> = {
+  Sliders,
+  Bus,
+  Ticket,
+  Package,
+  Store,
+  Wrench,
+  Users,
+  Zap,
+  FileText,
+  Shield,
+  Receipt,
+  Truck,
+  Coffee,
+  Car,
+  Sparkles,
+};
 
-const AR_TEMPLATES: ArTemplatePreset[] = [
-  {
-    id: 'CHARTER_NON_SPJ',
-    title: 'Sewa Wisata / Dropping',
-    subtitle: 'Kontrak carter bus rombongan',
-    icon: Bus,
-    badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    customerNamePlaceholder: 'Contoh: PT Telkom Akses / SMAN 1 Ciputat',
-    recommendedArCode: '12101',      // Piutang Sewa Charter Bus Wisata
-    recommendedRevenueCode: '42101', // Pendapatan Sewa Bus Wisata
-    lineDescriptionPlaceholder: 'Sewa bus pariwisata 3 hari drop-off bandara & tour',
-    notesPlaceholder: 'Kontrak sewa charter bus rombongan...',
-  },
-  {
-    id: 'AGEN_TIKET',
-    title: 'Piutang Tiket Agen',
-    subtitle: 'Tagihan penjualan tiket mitra agen',
-    icon: Ticket,
-    badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    customerNamePlaceholder: 'Contoh: Agen Tiket Terminal Giwangan / Pondok Pinang',
-    recommendedArCode: '12101',      // Piutang Usaha
-    recommendedRevenueCode: '41101', // Pendapatan Tiket Bus AKAP
-    lineDescriptionPlaceholder: 'Setoran penjualan tiket penumpang bus AKAP periode berjalan',
-    notesPlaceholder: 'Rekap nomor seri tiket agen yang belum disetor ke rekening kantor...',
-  },
-  {
-    id: 'KARGO_PAKET',
-    title: 'Pengiriman Kargo Rutin',
-    subtitle: 'Piutang ekspedisi paket & motor',
-    icon: Package,
-    badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
-    customerNamePlaceholder: 'Contoh: CV Ekspedisi Mandiri / Kargo Logistik',
-    recommendedArCode: '12101',      // Piutang Usaha
-    recommendedRevenueCode: '43101', // Pendapatan Paket & Kargo Bus
-    lineDescriptionPlaceholder: 'Tagihan pengiriman kargo paket bulanan via bagasi bus',
-    notesPlaceholder: 'No. Resi pengiriman kargo / nota penagihan...',
-  },
-  {
-    id: 'SEWA_LAHAN_IKLAN',
-    title: 'Sewa Kios & Iklan Bodi',
-    subtitle: 'Sewa kantin pool, billboard bus',
-    icon: Store,
-    badgeColor: 'bg-cyan-50 text-cyan-700 border-cyan-200',
-    customerNamePlaceholder: 'Contoh: Pengelola Kantin Garasi / PT Media Iklan',
-    recommendedArCode: '12101',      // Piutang Usaha
-    recommendedRevenueCode: '81101', // Pendapatan Non-Operasional / Sewa Lahan
-    lineDescriptionPlaceholder: 'Sewa kios garasi Ciputat & pemasangan stiker iklan bodi',
-    notesPlaceholder: 'Perjanjian sewa lahan atau kontrak promosi...',
-  },
-  {
-    id: 'CUSTOM',
-    title: 'Invoice AR Kustom',
-    subtitle: 'Pilihan manual seluruh akun COA',
-    icon: Sliders,
-    badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
-    customerNamePlaceholder: 'Nama Klien / Pembayar...',
-    recommendedArCode: '12101',
-    recommendedRevenueCode: '42101',
-    lineDescriptionPlaceholder: 'Deskripsi rincian piutang usaha...',
-    notesPlaceholder: 'Catatan tambahan invoice...',
-  },
-];
+const getTemplateIcon = (name?: string) => {
+  if (name && ICON_MAP[name]) return ICON_MAP[name];
+  return Sliders;
+};
 
 interface GroupedAccounts {
   groupName: string;
@@ -124,7 +82,8 @@ interface GroupedAccounts {
 }
 
 export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: Props) {
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('CHARTER_NON_SPJ');
+  const [templates, setTemplates] = useState<TransactionTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
 
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
@@ -142,6 +101,7 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
   const [receivableAccounts, setReceivableAccounts] = useState<Account[]>([]);
   const [revenueAccounts, setRevenueAccounts] = useState<Account[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [spjs, setSpjs] = useState<Spj[]>([]);
 
   // Lines
   const [lines, setLines] = useState<CreateArInvoiceLineFormData[]>([
@@ -151,6 +111,7 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
       qty: 1,
       unitPrice: 0,
       vehicleId: '',
+      tripId: '',
     },
   ]);
 
@@ -163,7 +124,7 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
       '42': { groupName: '42 — Pendapatan Sewa Bus Wisata (Charter)', accounts: [] },
       '43': { groupName: '43 — Pendapatan Paket & Kargo Bus', accounts: [] },
       '81': { groupName: '81 — Pendapatan Non-Operasional (Sewa Lahan & Iklan)', accounts: [] },
-      'other': { groupName: 'Pendapatan Lainnya', accounts: [] },
+      other: { groupName: 'Pendapatan Lainnya', accounts: [] },
     };
 
     accounts.forEach((acc) => {
@@ -184,7 +145,7 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
       '121': { groupName: '121 — Piutang Usaha Sewa Bus Wisata & Charter', accounts: [] },
       '122': { groupName: '122 — Piutang Setoran Tiket Agen Bus AKAP', accounts: [] },
       '123': { groupName: '123 — Piutang Ekspedisi Kargo & Paket', accounts: [] },
-      'other': { groupName: 'Aset Lancar & Piutang Lainnya', accounts: [] },
+      other: { groupName: 'Aset Lancar & Piutang Lainnya', accounts: [] },
     };
 
     accounts.forEach((acc) => {
@@ -200,34 +161,37 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
   };
 
   const applyTemplate = (
-    templateId: string,
+    template: TransactionTemplate,
     recAccs: Account[],
     revAccs: Account[],
   ) => {
-    setSelectedTemplateId(templateId);
-    const tmpl = AR_TEMPLATES.find((t) => t.id === templateId);
-    if (!tmpl) return;
+    setSelectedTemplateId(template.id);
 
     // Cari akun piutang rekomendasi
-    const recMatch =
-      recAccs.find((a) => a.code === tmpl.recommendedArCode) ||
-      recAccs.find((a) => a.code === '12101') ||
-      recAccs[0];
-    if (recMatch) setArAccountId(recMatch.id);
+    if (template.defaultOffsetAccountId) {
+      setArAccountId(template.defaultOffsetAccountId);
+    } else {
+      const recMatch =
+        recAccs.find((a) => a.code === '12101') ||
+        recAccs[0];
+      if (recMatch) setArAccountId(recMatch.id);
+    }
 
     // Cari akun pendapatan rekomendasi
     const revMatch =
-      revAccs.find((a) => a.code === tmpl.recommendedRevenueCode) ||
-      revAccs[0];
+      template.defaultAccountId ||
+      revAccs[0]?.id ||
+      '';
 
     // Reset lines dengan akun pendapatan rekomendasi
     setLines([
       {
-        description: '',
-        accountId: revMatch ? revMatch.id : '',
+        description: template.lineDescriptionPlaceholder || '',
+        accountId: revMatch,
         qty: 1,
         unitPrice: 0,
         vehicleId: '',
+        tripId: '',
       },
     ]);
   };
@@ -244,7 +208,9 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
         AccountService.findAll({ isPostable: true, tree: false }),
         CustomerService.findAll({ limit: 100 }),
         VehicleService.findAll({ limit: 100 }),
-      ]).then(([resAcc, resCust, resVeh]) => {
+        SpjService.getSpjs({ limit: 50 }),
+        TransactionTemplateService.getTemplates({ documentType: 'AR_INVOICE', isActive: true }),
+      ]).then(([resAcc, resCust, resVeh, resSpj, resTmpl]) => {
         const accs = (resAcc.data || []) as Account[];
         const postable = accs.filter((a) => a.isPostable && a.isActive);
         const assets = postable.filter((a) => a.type === 'ASSET');
@@ -255,14 +221,21 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
 
         setCustomers(resCust.data?.data || []);
         setVehicles(resVeh.data?.data || []);
+        setSpjs((resSpj as any)?.data || []);
 
-        applyTemplate('CHARTER_NON_SPJ', assets, revenues);
+        const tmpls = resTmpl.data || [];
+        setTemplates(tmpls);
+
+        if (tmpls.length > 0) {
+          const defaultTmpl = tmpls.find((t) => t.code === 'AR_CHARTER') || tmpls[0];
+          applyTemplate(defaultTmpl, assets, revenues);
+        }
       });
     }
   }, [open]);
 
-  const handleSelectTemplate = (tmplId: string) => {
-    applyTemplate(tmplId, receivableAccounts, revenueAccounts);
+  const handleSelectTemplate = (template: TransactionTemplate) => {
+    applyTemplate(template, receivableAccounts, revenueAccounts);
   };
 
   const handleCustomerChange = (id: string) => {
@@ -275,20 +248,23 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
     }
   };
 
+  const currentTemplate = templates.find((t) => t.id === selectedTemplateId) || templates[0];
+
   const addLine = () => {
-    const activeTmpl = AR_TEMPLATES.find((t) => t.id === selectedTemplateId);
     const revMatch =
-      revenueAccounts.find((a) => a.code === activeTmpl?.recommendedRevenueCode) ||
-      revenueAccounts[0];
+      currentTemplate?.defaultAccountId ||
+      revenueAccounts[0]?.id ||
+      '';
 
     setLines((prev) => [
       ...prev,
       {
-        description: '',
-        accountId: revMatch ? revMatch.id : '',
+        description: currentTemplate?.lineDescriptionPlaceholder || '',
+        accountId: revMatch,
         qty: 1,
         unitPrice: 0,
         vehicleId: '',
+        tripId: '',
       },
     ]);
   };
@@ -305,7 +281,6 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
   };
 
   const totalAmount = lines.reduce((acc, curr) => acc + (curr.qty * curr.unitPrice || 0), 0);
-  const currentTemplate = AR_TEMPLATES.find((t) => t.id === selectedTemplateId) || AR_TEMPLATES[0];
   const activeArAccount = receivableAccounts.find((a) => a.id === arAccountId);
 
   const groupedRevenueAccounts = groupRevenueAccounts(revenueAccounts);
@@ -326,6 +301,28 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
       return;
     }
 
+    // 🛡️ Business Guardrail Validation
+    if (currentTemplate?.requiresVehicle && lines.some((l) => !l.vehicleId)) {
+      toast.error(
+        `Template '${currentTemplate.name}' mewajibkan pemilihan Armada Bus untuk setiap baris rincian.`,
+      );
+      return;
+    }
+
+    if (currentTemplate?.requiresTrip && lines.some((l) => !l.tripId)) {
+      toast.error(
+        `Template '${currentTemplate.name}' mewajibkan pemilihan SPJ Perjalanan terkait.`,
+      );
+      return;
+    }
+
+    if (currentTemplate?.requiresRecipientOrVendor && !customerName.trim()) {
+      toast.error(
+        `Template '${currentTemplate.name}' mewajibkan pengisian nama Pelanggan / Klien.`,
+      );
+      return;
+    }
+
     try {
       setSaving(true);
       const payload: CreateArInvoiceFormData = {
@@ -334,6 +331,7 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
         invoiceDate,
         dueDate,
         arAccountId,
+        templateId: selectedTemplateId || undefined,
         notes: notes || undefined,
         lines: lines.map((l) => ({
           description: l.description,
@@ -341,6 +339,7 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
           qty: l.qty,
           unitPrice: l.unitPrice,
           vehicleId: l.vehicleId || undefined,
+          tripId: l.tripId || undefined,
         })),
       };
 
@@ -359,45 +358,45 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl sm:max-w-5xl w-full max-h-[92vh] overflow-y-auto p-6 sm:p-7">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2.5 text-xl font-bold text-slate-900">
+          <DialogTitle className="flex items-center gap-2.5 text-xl font-bold text-slate-900 dark:text-slate-100">
             <Sparkles className="h-6 w-6 text-indigo-600" />
             Penerbitan Invoice Piutang Usaha Umum (AR)
           </DialogTitle>
           <p className="text-sm text-slate-500">
             Menerbitkan tagihan piutang resmi ke pelanggan atau mitra pihak ketiga (Sewa bus non-SPJ, piutang tiket agen, kargo, sewa lahan pool).
-            Pilih template di bawah untuk otomatisasi rekomendasi akun akuntansi.
+            Pilih template di bawah untuk otomatisasi rekomendasi akun akuntansi dan dimensi wajib.
           </p>
         </DialogHeader>
 
         {/* SECTION 1: TEMPLATE CARDS PRESET */}
         <div className="space-y-2.5 pt-1">
           <div className="flex items-center justify-between">
-            <Label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            <Label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
               <Sparkles className="h-4 w-4 text-indigo-600" />
               Pilih Rekomendasi Template Piutang & Pendapatan:
             </Label>
             <span className="text-xs text-slate-500">
-              Otomatis mengisi rekomendasi akun COA
+              Otomatis mengisi rekomendasi akun COA & mengunci aturan dimensi
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-            {AR_TEMPLATES.map((tmpl) => {
-              const IconComp = tmpl.icon;
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {templates.map((tmpl) => {
+              const IconComp = getTemplateIcon(tmpl.iconName);
               const isSelected = selectedTemplateId === tmpl.id;
               return (
                 <button
                   key={tmpl.id}
                   type="button"
-                  onClick={() => handleSelectTemplate(tmpl.id)}
+                  onClick={() => handleSelectTemplate(tmpl)}
                   className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all relative ${
                     isSelected
-                      ? 'border-indigo-600 bg-indigo-50/90 ring-2 ring-indigo-500/25 shadow-sm'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                      ? 'border-indigo-600 bg-indigo-50/90 dark:bg-indigo-950/40 ring-2 ring-indigo-500/25 shadow-sm'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 hover:bg-slate-50'
                   }`}
                 >
                   <div className="flex items-start justify-between w-full">
-                    <div className={`p-2 rounded-lg border ${tmpl.badgeColor}`}>
+                    <div className={`p-2 rounded-lg border ${tmpl.badgeColor || 'bg-indigo-50 text-indigo-700 border-indigo-200'}`}>
                       <IconComp className="h-4 w-4" />
                     </div>
                     {isSelected && (
@@ -405,11 +404,11 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
                     )}
                   </div>
                   <div className="mt-2.5">
-                    <div className="text-xs font-bold text-slate-800 leading-tight">
-                      {tmpl.title}
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight">
+                      {tmpl.name}
                     </div>
                     <div className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
-                      {tmpl.subtitle}
+                      {tmpl.description || tmpl.code}
                     </div>
                   </div>
                 </button>
@@ -417,63 +416,67 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
             })}
           </div>
 
-          {/* Banner Informasi Rekomendasi */}
-          <div className="p-3 bg-indigo-50/70 border border-indigo-100 rounded-xl flex items-center justify-between gap-3 text-xs text-indigo-950">
-            <div className="flex items-center gap-2.5">
-              <Info className="h-4 w-4 text-indigo-600 shrink-0" />
-              <span>
-                Template <strong>{currentTemplate.title}</strong> aktif:{' '}
-                Rekomendasi Piutang (<strong>{currentTemplate.recommendedArCode}</strong>) & Pendapatan (<strong>{currentTemplate.recommendedRevenueCode}</strong>).
-                Semua pilihan akun tetap dapat Anda sesuaikan bebas di formulir bawah.
-              </span>
+          {/* Banner Informasi Rekomendasi Aktif */}
+          {currentTemplate && (
+            <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900 rounded-xl flex items-center justify-between gap-3 text-xs text-indigo-950 dark:text-indigo-200">
+              <div className="flex items-center gap-2.5">
+                <Info className="h-4 w-4 text-indigo-600 shrink-0" />
+                <span>
+                  Template <strong>{currentTemplate.name}</strong> aktif:{' '}
+                  Akun Piutang (<strong>{currentTemplate.defaultOffsetAccount?.code || '-'}</strong>) & Pendapatan (<strong>{currentTemplate.defaultAccount?.code || '-'}</strong>).
+                  {currentTemplate.requiresVehicle && ' • Wajib pilih Bus.'}
+                  {currentTemplate.requiresTrip && ' • Wajib pilih SPJ.'}
+                </span>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5 pt-1">
-          <div className="p-4 bg-slate-50/80 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="md:col-span-2">
-              <Label className="text-xs font-semibold text-slate-700">Pelanggan / Klien Terdaftar</Label>
+          {/* Header Invoice */}
+          <div className="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Pilih dari Master Klien / Pelanggan</Label>
               <select
-                className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
                 value={selectedCustomerId}
                 onChange={(e) => handleCustomerChange(e.target.value)}
               >
-                <option value="">-- Pilih dari Database Pelanggan (Opsional) --</option>
+                <option value="">- Klien Baru / Non-Master -</option>
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.institutionName || c.picName} ({c.code})
+                    {c.institutionName ? `${c.institutionName} (${c.picName})` : c.picName}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <Label className="text-xs font-semibold text-slate-700">
-                Nama Tagihan Pelanggan <span className="text-red-500">*</span>
+              <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Nama Pelanggan / Ditagihkan Kepada <span className="text-red-500">*</span>
               </Label>
               <Input
-                placeholder={currentTemplate.customerNamePlaceholder}
+                placeholder="Nama instansi atau pihak pemesan..."
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
-                className="mt-1 h-10 bg-white text-xs"
+                className="mt-1 h-10 bg-white dark:bg-slate-950 text-xs"
                 required
               />
             </div>
 
             <div>
               <div className="flex justify-between items-center mb-1">
-                <Label className="text-xs font-semibold text-slate-700">
-                  Akun Piutang (Debit) <span className="text-red-500">*</span>
+                <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Akun Piutang Usaha (Debit) <span className="text-red-500">*</span>
                 </Label>
                 {activeArAccount && (
                   <span className="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded font-bold border border-indigo-200">
-                    {activeArAccount.code === currentTemplate.recommendedArCode ? '★ Sesuai Template' : 'Kustom'}
+                    {activeArAccount.id === currentTemplate?.defaultOffsetAccountId ? '★ Sesuai Template' : 'Kustom'}
                   </span>
                 )}
               </div>
               <select
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800"
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800 dark:text-slate-200"
                 value={arAccountId}
                 onChange={(e) => setArAccountId(e.target.value)}
                 required
@@ -491,47 +494,47 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
             </div>
 
             <div>
-              <Label className="text-xs font-semibold text-slate-700">Tanggal Faktur Tagihan</Label>
+              <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Tanggal Invoice</Label>
               <Input
                 type="date"
                 value={invoiceDate}
                 onChange={(e) => setInvoiceDate(e.target.value)}
-                className="mt-1 h-10 bg-white text-xs"
+                className="mt-1 h-10 bg-white dark:bg-slate-950 text-xs"
                 required
               />
             </div>
 
             <div>
-              <Label className="text-xs font-semibold text-slate-700">Jatuh Tempo Pembayaran</Label>
+              <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Jatuh Tempo Pembayaran</Label>
               <Input
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="mt-1 h-10 bg-white text-xs"
+                className="mt-1 h-10 bg-white dark:bg-slate-950 text-xs"
                 required
               />
             </div>
 
-            <div className="md:col-span-3">
-              <Label className="text-xs font-semibold text-slate-700">Catatan Tagihan</Label>
-              <Textarea
-                placeholder={currentTemplate.notesPlaceholder}
+            <div className="md:col-span-1">
+              <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Catatan / Keterangan Tagihan</Label>
+              <Input
+                placeholder={currentTemplate?.notesPlaceholder || 'Keterangan kontrak...'}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="mt-1 bg-white h-14 text-xs"
+                className="mt-1 h-10 bg-white dark:bg-slate-950 text-xs"
               />
             </div>
           </div>
 
-          {/* Rincian Baris */}
+          {/* Rincian Baris Invoice */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-slate-800 text-sm">
-                  Rincian Pendapatan Tagihan ({lines.length} Baris)
+                <h3 className="font-bold text-slate-800 dark:text-slate-100 text-sm">
+                  Rincian Piutang & Pendapatan ({lines.length} Baris)
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Pilih akun pendapatan COA (Kredit) untuk masing-masing baris item.
+                  Akun pendapatan dikelompokkan berdasarkan kategori COA resmi agar tertib akuntansi.
                 </p>
               </div>
               <Button
@@ -552,55 +555,93 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
                 return (
                   <div
                     key={idx}
-                    className="p-4 bg-white border border-slate-200 rounded-xl space-y-3 shadow-xs hover:border-slate-300 transition-colors"
+                    className="p-4 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl space-y-3 shadow-xs hover:border-slate-300 transition-colors"
                   >
-                    {/* Baris Atas: Deskripsi & Armada */}
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-                      <div className="md:col-span-8">
-                        <Label className="text-xs font-semibold text-slate-700">
-                          Deskripsi Barang / Jasa <span className="text-red-500">*</span>
+                      <div className="md:col-span-6">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Deskripsi Tagihan / Layanan <span className="text-red-500">*</span>
                         </Label>
                         <Input
-                          placeholder={currentTemplate.lineDescriptionPlaceholder}
+                          placeholder={currentTemplate?.lineDescriptionPlaceholder || 'Deskripsi penagihan...'}
                           value={line.description}
                           onChange={(e) => updateLine(idx, 'description', e.target.value)}
-                          className="mt-1 h-9 text-xs bg-white"
+                          className="mt-1 h-9 text-xs bg-white dark:bg-slate-950"
                           required
                         />
                       </div>
 
-                      <div className="md:col-span-4">
-                        <Label className="text-xs font-semibold text-slate-700">Armada Bus Terkait</Label>
+                      <div className="md:col-span-3">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Armada Bus{' '}
+                          {currentTemplate?.requiresVehicle ? (
+                            <span className="text-red-500 font-bold">* (Wajib)</span>
+                          ) : (
+                            <span className="text-slate-400 font-normal">(Opsional)</span>
+                          )}
+                        </Label>
                         <select
-                          className="mt-1 w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          className={`mt-1 w-full h-9 px-2.5 rounded-lg border text-xs bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                            currentTemplate?.requiresVehicle && !line.vehicleId
+                              ? 'border-red-300 ring-1 ring-red-200'
+                              : 'border-slate-300 dark:border-slate-700'
+                          }`}
                           value={line.vehicleId || ''}
                           onChange={(e) => updateLine(idx, 'vehicleId', e.target.value)}
+                          required={currentTemplate?.requiresVehicle}
                         >
-                          <option value="">- Tanpa Bus -</option>
+                          <option value="">- Tanpa Armada Tertentu -</option>
                           {vehicles.map((v) => (
                             <option key={v.id} value={v.id}>
-                              {v.plateNumber} ({v.code}) — {v.nickname || v.vehicleType}
+                              {v.plateNumber} ({v.code})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="md:col-span-3">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          SPJ Terkait{' '}
+                          {currentTemplate?.requiresTrip ? (
+                            <span className="text-red-500 font-bold">* (Wajib)</span>
+                          ) : (
+                            <span className="text-slate-400 font-normal">(Opsional)</span>
+                          )}
+                        </Label>
+                        <select
+                          className={`mt-1 w-full h-9 px-2.5 rounded-lg border text-xs bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                            currentTemplate?.requiresTrip && !line.tripId
+                              ? 'border-red-300 ring-1 ring-red-200'
+                              : 'border-slate-300 dark:border-slate-700'
+                          }`}
+                          value={line.tripId || ''}
+                          onChange={(e) => updateLine(idx, 'tripId', e.target.value)}
+                          required={currentTemplate?.requiresTrip}
+                        >
+                          <option value="">- Non-SPJ (Piutang Bebas) -</option>
+                          {spjs.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.spjNo} ({s.vehicle?.code || 'Bus'})
                             </option>
                           ))}
                         </select>
                       </div>
                     </div>
 
-                    {/* Baris Bawah: Akun Pendapatan, Qty, Harga Satuan, Hapus */}
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end pt-2 border-t border-slate-100">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end pt-2 border-t border-slate-100 dark:border-slate-800">
                       <div className="md:col-span-6">
                         <div className="flex justify-between items-center mb-1">
-                          <Label className="text-xs font-semibold text-slate-700">
-                            Akun Pendapatan (Kredit) <span className="text-red-500">*</span>
+                          <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Akun Pendapatan COA (Kredit) <span className="text-red-500">*</span>
                           </Label>
-                          {lineAccount?.code === currentTemplate.recommendedRevenueCode && (
+                          {lineAccount?.id === currentTemplate?.defaultAccountId && (
                             <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold border border-emerald-200">
                               ★ Rekomendasi Template
                             </span>
                           )}
                         </div>
                         <select
-                          className="w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800"
+                          className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800 dark:text-slate-200"
                           value={line.accountId}
                           onChange={(e) => updateLine(idx, 'accountId', e.target.value)}
                           required
@@ -618,7 +659,7 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
                       </div>
 
                       <div className="md:col-span-2">
-                        <Label className="text-xs font-semibold text-slate-700 mb-1 block">Qty</Label>
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 block">Qty</Label>
                         <Input
                           type="number"
                           min={0.01}
@@ -631,50 +672,31 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
                       </div>
 
                       <div className="md:col-span-3">
-                        <Label className="text-xs font-semibold text-slate-700 mb-1 block">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 block">
                           Harga Satuan (Rp) <span className="text-red-500">*</span>
                         </Label>
-                        <div className="relative">
-                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">Rp</span>
-                          <Input
-                            type="text"
-                            inputMode="numeric"
-                            placeholder="0"
-                            value={line.unitPrice > 0 ? line.unitPrice.toLocaleString('id-ID') : ''}
-                            onChange={(e) => {
-                              const raw = e.target.value.replace(/\D/g, '');
-                              updateLine(idx, 'unitPrice', raw ? parseInt(raw, 10) : 0);
-                            }}
-                            className="pl-8 h-9 text-xs text-right font-bold text-slate-900"
-                            required
-                          />
-                        </div>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={line.unitPrice}
+                          onChange={(e) => updateLine(idx, 'unitPrice', parseFloat(e.target.value) || 0)}
+                          className="h-9 text-xs font-mono font-semibold"
+                          required
+                        />
                       </div>
 
                       <div className="md:col-span-1 flex justify-end">
-                        {lines.length > 1 ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => removeLine(idx)}
-                            className="h-9 w-9 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg"
-                            title="Hapus baris ini"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        ) : (
-                          <div className="w-9 h-9" />
-                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeLine(idx)}
+                          disabled={lines.length <= 1}
+                          className="h-9 w-9 p-0 text-slate-400 hover:text-red-600 disabled:opacity-30"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
-                    </div>
-
-                    {/* Subtotal baris */}
-                    <div className="flex justify-end items-center gap-2 pt-1 text-xs text-slate-500">
-                      <span>Subtotal Baris {idx + 1}:</span>
-                      <span className="font-extrabold text-slate-900">
-                        Rp {(line.qty * line.unitPrice).toLocaleString('id-ID')}
-                      </span>
                     </div>
                   </div>
                 );
@@ -682,20 +704,20 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
             </div>
           </div>
 
-          {/* Footer Total */}
-          <div className="p-4 bg-slate-100 rounded-xl border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-4">
-            <div>
-              <div className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                Total Tagihan Piutang
-              </div>
-              <div className="text-xs text-slate-500">Termasuk {lines.length} baris rincian</div>
+          {/* Ringkasan Total Tagihan */}
+          <div className="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="text-xs text-slate-500">
+              Invoice ini akan diterbitkan dalam status DRAFT untuk ditinjau sebelum disetujui dan ditagihkan ke klien.
             </div>
-            <div className="text-2xl font-black text-slate-900">
-              Rp {totalAmount.toLocaleString('id-ID')}
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Total Piutang:</span>
+              <span className="text-lg font-bold font-mono text-indigo-700 dark:text-indigo-400">
+                Rp {totalAmount.toLocaleString('id-ID')}
+              </span>
             </div>
           </div>
 
-          <DialogFooter className="gap-2 pt-2">
+          <DialogFooter className="gap-2 sm:gap-0 pt-2">
             <Button
               type="button"
               variant="outline"
@@ -707,9 +729,9 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
             <Button
               type="submit"
               disabled={saving || totalAmount <= 0}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm"
             >
-              {saving ? 'Menerbitkan...' : 'Terbitkan Invoice AR (Draft)'}
+              {saving ? 'Menerbitkan Invoice...' : 'Terbitkan Invoice AR (DRAFT)'}
             </Button>
           </DialogFooter>
         </form>

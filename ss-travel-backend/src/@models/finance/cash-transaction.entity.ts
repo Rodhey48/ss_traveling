@@ -15,6 +15,7 @@ import { BusinessUnitEntity } from '../organization/business-unit.entity';
 import { SpjEntity } from '../trips/spj.entity';
 import { JournalEntryEntity } from './journal-entry.entity';
 import { UsersEntity } from '../user/user.entity';
+import { TransactionTemplateEntity } from './transaction-template.entity';
 import {
   CashTransactionType,
   CashTransactionStatus,
@@ -131,6 +132,13 @@ export class CashTransactionEntity extends BaseEntity {
     default: CashTransactionStatus.SUBMITTED,
   })
   status!: CashTransactionStatus;
+
+  @Column({ type: 'uuid', name: 'template_id', nullable: true })
+  templateId?: string;
+
+  @ManyToOne(() => TransactionTemplateEntity, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'template_id' })
+  template?: TransactionTemplateEntity;
 
   @Column({ type: 'uuid', name: 'journal_entry_id', nullable: true })
   journalEntryId?: string;
