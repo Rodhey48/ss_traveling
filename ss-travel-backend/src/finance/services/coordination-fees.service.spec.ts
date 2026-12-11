@@ -232,6 +232,56 @@ describe('CoordinationFeesService', () => {
       expect(accountingPostingService.postJournal).not.toHaveBeenCalled();
       expect(result[0].totalFee).toBe(60000);
     });
+
+    it('harus memposting jurnal akrual dengan explicitJournalDate atau tanggal operasional SPJ', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-date-01',
+        spjNo: 'SPJ-202611-009',
+        companyId: 'comp-1',
+        operationalStatus: SpjOperationalStatus.COMPLETED,
+        operationallyCompletedAt: new Date('2026-11-29T20:00:00Z'),
+        legs: [
+          {
+            id: 'leg-1',
+            origin: 'JAKARTA',
+            destination: 'YOGYAKARTA',
+            passengerCount: 10,
+          },
+        ],
+        revenueDeclarations: [
+          { spjLegId: 'leg-1', ticketCount: 10 },
+        ],
+      });
+
+      ruleRepo.find.mockResolvedValue([
+        { origin: 'JAKARTA', destination: 'YOGYAKARTA', feePerPax: 10000, isActive: true },
+      ]);
+
+      accountRepo.find.mockResolvedValue([
+        { id: 'acc-exp', code: '52105', name: 'Beban Koordinasi' },
+        { id: 'acc-pay', code: '22102', name: 'Utang Koordinasi' },
+      ]);
+
+      spjFeeRepo.findOne.mockResolvedValue(null);
+      spjFeeRepo.find.mockResolvedValue([
+        {
+          id: 'fee-1',
+          spjId: 'spj-date-01',
+          origin: 'JAKARTA',
+          destination: 'YOGYAKARTA',
+          ticketCount: 10,
+          feePerPax: 10000,
+          totalFee: 100000,
+          status: SpjCoordinationFeeStatus.UNPAID,
+        },
+      ]);
+
+      await service.syncSpjCoordinationFees('spj-date-01', 'user-1', '2026-11-30');
+
+      expect(accountingPostingService.postJournal).toHaveBeenCalled();
+      const lastCall = accountingPostingService.postJournal.mock.calls.slice(-1)[0][0];
+      expect(lastCall.journalDate).toBe('2026-11-30');
+    });
   });
 
   describe('createBatchSettlement', () => {

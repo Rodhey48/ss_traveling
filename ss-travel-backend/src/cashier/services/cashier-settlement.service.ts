@@ -773,6 +773,14 @@ export class CashierSettlementService {
         }
 
         // 7. Posting Jurnal Rekonsiliasi SPJ Otomatis via AccountingPostingService
+        const effectiveJournalDate =
+          dto.journalDate ||
+          (spj.operationallyCompletedAt
+            ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
+            : spj.issuedAt
+              ? new Date(spj.issuedAt).toISOString().split('T')[0]
+              : new Date().toISOString().split('T')[0]);
+
         const journal = await this.postSettlementReconciliationJournal(
           savedSettlement,
           spj,
@@ -780,6 +788,7 @@ export class CashierSettlementService {
           summary,
           cashierId,
           manager,
+          effectiveJournalDate,
         );
 
         savedSettlement.journalEntryId = journal.id;
@@ -804,7 +813,14 @@ export class CashierSettlementService {
     // Otomasi pembekuan & posting jurnal akrual Uang Koordinasi Lapangan saat kasir menyelesaikan SPJ (SETTLED)
     if (this.coordinationFeesService && result.status === CrewCashSettlementStatus.VERIFIED) {
       try {
-        await this.coordinationFeesService.syncSpjCoordinationFees(dto.spjId, cashierId);
+        const effectiveJournalDate =
+          dto.journalDate ||
+          (result.spj?.operationallyCompletedAt
+            ? new Date(result.spj.operationallyCompletedAt).toISOString().split('T')[0]
+            : result.spj?.issuedAt
+              ? new Date(result.spj.issuedAt).toISOString().split('T')[0]
+              : new Date().toISOString().split('T')[0]);
+        await this.coordinationFeesService.syncSpjCoordinationFees(dto.spjId, cashierId, effectiveJournalDate, true);
       } catch (korErr) {
         console.error('Error syncing coordination fees on cashier settlement:', korErr);
       }
@@ -823,6 +839,7 @@ export class CashierSettlementService {
     summary: SettlementSummaryResult,
     actorId: string,
     manager: any,
+    explicitJournalDate?: string,
   ) {
     const accounts = await this.accountRepo.find({
       where: {
@@ -1157,9 +1174,17 @@ export class CashierSettlementService {
       });
     }
 
+    const effectiveJournalDate =
+      explicitJournalDate ||
+      (spj.operationallyCompletedAt
+        ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
+        : spj.issuedAt
+          ? new Date(spj.issuedAt).toISOString().split('T')[0]
+          : new Date().toISOString().split('T')[0]);
+
     return this.accountingPostingService.postJournal(
       {
-        journalDate: new Date().toISOString().split('T')[0],
+        journalDate: effectiveJournalDate,
         sourceType: JournalSourceType.SETTLEMENT,
         sourceId: settlement.id,
         description: `Rekonsiliasi Kasir & Settlement SPJ ${spj.spjNo} (${settlement.settlementNo})`,

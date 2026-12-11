@@ -51,4 +51,12 @@ export class CreateSettlementDto {
   @ValidateNested({ each: true })
   @Type(() => CreateRemittanceDto)
   remittances?: CreateRemittanceDto[];
+
+  @ApiPropertyOptional({
+    description: 'Tanggal pembukuan jurnal akuntansi SPJ (YYYY-MM-DD). Default: tanggal operasional selesai SPJ / hari ini',
+    example: '2026-11-30',
+  })
+  @IsOptional()
+  @IsString()
+  journalDate?: string;
 }

@@ -22,6 +22,7 @@ import {
   Info,
   RotateCcw,
   Building2,
+  Calendar,
 } from 'lucide-react';
 import { CashierService } from '@/services/cashier.service';
 import { CashBankService } from '@/services/cash-bank.service';
@@ -52,6 +53,7 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
   const [summary, setSummary] = useState<SettlementSummary | null>(null);
   const [cashAccounts, setCashAccounts] = useState<CashAccount[]>([]);
   const [selectedCashAccountId, setSelectedCashAccountId] = useState<string>('');
+  const [journalDate, setJournalDate] = useState<string>('');
 
   // Input pengembalian fisik sisa UJ (Kantong 1)
   const [ujReturnAmount, setUjReturnAmount] = useState<number>(0);
@@ -128,6 +130,14 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
       if (resSummary.kantong2Revenue.balance > 0) {
         setRemittanceAmount(resSummary.kantong2Revenue.balance);
       }
+
+      // Default tanggal pembukuan akuntansi: tanggal selesai operasional SPJ atau tanggal issued atau hari ini
+      const defaultDate = resSummary.spj.operationallyCompletedAt
+        ? new Date(resSummary.spj.operationallyCompletedAt).toISOString().split('T')[0]
+        : resSummary.spj.issuedAt
+          ? new Date(resSummary.spj.issuedAt).toISOString().split('T')[0]
+          : new Date().toISOString().split('T')[0];
+      setJournalDate(defaultDate);
     } catch (err: any) {
       toast.error('Gagal memuat ringkasan meja kasir: ' + (err.response?.data?.message || err.message));
     }
@@ -172,9 +182,10 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
       const payload: CreateSettlementFormData = {
         spjId,
         cashAccountId: selectedCashAccountId,
-        notes: notes || undefined,
+        notes: notes.trim() || undefined,
         cashPaidToCrew,
         ujReturnAmount: ujReturnAmount > 0 ? ujReturnAmount : undefined,
+        journalDate: journalDate || undefined,
       };
 
       // Jika ada setoran baru yang diinput
@@ -290,18 +301,13 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
         )}
 
         <div className="space-y-6 pt-2">
-          {/* PEMILIHAN KAS OPERASIONAL POOL KASIR */}
-          <div className="p-3 bg-slate-100/70 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <div className="space-y-0.5">
+          {/* PEMILIHAN KAS OPERASIONAL POOL & TANGGAL PEMBUKUAN (MATCHING PRINCIPLE) */}
+          <div className="p-3.5 bg-slate-100/80 border border-slate-200 rounded-xl grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="space-y-1">
               <Label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <Building2 className="w-4 h-4 text-emerald-600" />
                 Laci Kasir / Kas Operasional Penerima <span className="text-red-500">*</span>
               </Label>
-              <p className="text-[11px] text-muted-foreground">
-                Rekening kas pool yang menampung fisik uang masuk BKM (pengembalian UJ/setoran) atau mengeluarkan BKK.
-              </p>
-            </div>
-            <div className="w-full sm:w-72">
               <select
                 className="w-full h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 value={selectedCashAccountId}
@@ -313,6 +319,25 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                   </option>
                 ))}
               </select>
+              <p className="text-[10px] text-muted-foreground leading-tight">
+                Rekening kas pool yang menampung fisik uang masuk BKM atau mengeluarkan BKK.
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-blue-600" />
+                Tanggal Pembukuan Akuntansi (Matching Date) <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                type="date"
+                value={journalDate}
+                onChange={(e) => setJournalDate(e.target.value)}
+                className="h-8 text-xs bg-white font-medium border-slate-300"
+              />
+              <p className="text-[10px] text-slate-500 leading-tight">
+                Default: Tanggal operasional SPJ. Seluruh omzet &amp; beban diakui pada tanggal ini untuk penandingan Laba Rugi yang presisi.
+              </p>
             </div>
           </div>
 
@@ -753,6 +778,10 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                   <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-300 font-bold">
                     COMPLETED (Tiba di Pool) ✅
                   </Badge>
+                </div>
+                <div className="flex justify-between items-center text-slate-700">
+                  <span className="font-semibold">Tanggal Pembukuan GL:</span>
+                  <span className="font-mono font-bold text-blue-800">{journalDate || 'Default Tanggal SPJ'}</span>
                 </div>
               </div>
 

@@ -52,6 +52,14 @@ export class RecordSpjMealDto {
   @IsOptional()
   @IsString()
   discrepancyNotes?: string;
+
+  @ApiPropertyOptional({
+    description: 'Tanggal pembukuan jurnal akrual beban servis makan (YYYY-MM-DD). Default: tanggal operasional SPJ',
+    example: '2026-11-30',
+  })
+  @IsOptional()
+  @IsString()
+  journalDate?: string;
 }
 
 export class CreateRestaurantSettlementBatchDto {

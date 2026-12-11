@@ -339,9 +339,16 @@ export class SpjRevenueService {
             );
           }
 
+          const effectiveJournalDate =
+            spj.operationallyCompletedAt
+              ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
+              : spj.issuedAt
+                ? new Date(spj.issuedAt).toISOString().split('T')[0]
+                : new Date().toISOString().split('T')[0];
+
           const jv = await this.accountingPostingService.postJournal(
             {
-              journalDate: new Date().toISOString().split('T')[0],
+              journalDate: effectiveJournalDate,
               sourceType: JournalSourceType.SPJ,
               sourceId: savedDeclaration.id,
               description: `Penjualan Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} SPJ ${spj.spjNo}`,

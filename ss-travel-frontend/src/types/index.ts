@@ -1926,6 +1926,7 @@ export interface CreateSettlementFormData {
   cashPaidToCrew?: boolean;
   ujReturnAmount?: number;
   remittances?: CreateRemittanceFormData[];
+  journalDate?: string;
 }
 
 export interface CreateDiscrepancyFormData {

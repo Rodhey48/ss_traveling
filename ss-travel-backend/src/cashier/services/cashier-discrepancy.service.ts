@@ -424,9 +424,16 @@ export class CashierDiscrepancyService {
       });
     }
 
+    const effectiveJournalDate =
+      spj.operationallyCompletedAt
+        ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
+        : spj.issuedAt
+          ? new Date(spj.issuedAt).toISOString().split('T')[0]
+          : new Date().toISOString().split('T')[0];
+
     return this.accountingPostingService.postJournal(
       {
-        journalDate: new Date().toISOString().split('T')[0],
+        journalDate: effectiveJournalDate,
         sourceType: JournalSourceType.SETTLEMENT,
         sourceId: settlement.id,
         description: `Jurnal Rekonsiliasi SPJ ${spj.spjNo} (Resolusi Selisih FM: ${discrepancy.resolutionDecision})`,

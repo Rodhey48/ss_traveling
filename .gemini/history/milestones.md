@@ -2,6 +2,33 @@
 
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
+### 2026-12-11: Penyelarasan Tanggal Pengakuan Jurnal SPJ (Matching Principle Alignment & Cut-Off Hardening)
+- **Fondasi Akuntansi & Prinsip Penandingan (*Matching Principle*)**:
+  - Mengatasi risiko *cut-off error* pada pergantian bulan/hari di mana kasir pool baru menyelesaikan rekonsiliasi SPJ di tanggal berbeda dari tanggal kedatangan armada bus.
+  - Menetapkan aturan emas: **Seluruh jurnal pengakuan pendapatan dan beban SPJ (tiket, kargo, BBM solar, tol, kompensasi kru, servis makan restoran mitra, dan fee korlap) memiliki tanggal pembukuan yang SAMA**, yaitu tanggal operasional dinas selesai (`operationallyCompletedAt` atau `issuedAt`) atau tanggal pembukuan eksplisit yang ditetapkan kasir pool.
+  - Mutasi fisik kas/bank (pencairan UJ awal atau pelunasan batch transfer bank ke mitra restoran/korlap di kemudian hari) tetap mengikuti tanggal riil kas berpindah (`paymentDate`), sehingga hanya mempengaruhi neraca tanpa mendistorsi Laba Rugi periode sebelumnya.
+- **Implementasi Backend NestJS (`ss-travel-backend`)**:
+  - `CreateSettlementDto` (`@dto/cashier/create-settlement.dto.ts`): Menambahkan properti opsional `journalDate?: string` (format YYYY-MM-DD) yang tervalidasi.
+  - `CashierSettlementService` (`src/cashier/services/cashier-settlement.service.ts`):
+    * Menghitung `effectiveJournalDate` berdasarkan `dto.journalDate || (spj.operationallyCompletedAt ? format(spj.operationallyCompletedAt) : (spj.issuedAt ? format(spj.issuedAt) : today))`.
+    * Memposting jurnal rekonsiliasi kasir dengan `effectiveJournalDate` ke `AccountingPostingService`.
+    * Meneruskan `effectiveJournalDate` ke `coordinationFeesService.syncSpjCoordinationFees(..., allowSettled = true)` agar akrual beban koordinasi lapangan (`52105` vs `22102`) memiliki tanggal pengakuan yang persis sama.
+  - `RecordSpjMealDto` & `RestaurantSettlementsService` (`src/finance/services/restaurant-settlements.service.ts`):
+    * Menambahkan properti `journalDate?: string` pada DTO.
+    * Akrual servis makan mitra (`51102` vs `21101`) menggunakan `dto.journalDate || spj.operationallyCompletedAt || spj.issuedAt || today`.
+  - `SpjRevenueService` (`src/trips/services/spj-revenue.service.ts`): Jurnal akrual penjualan tiket agen otomatis mewarisi tanggal operasional SPJ.
+  - `CashierDiscrepancyService` (`src/cashier/services/cashier-discrepancy.service.ts`): Jurnal penyelesaian selisih investigasi FM mewarisi tanggal operasional SPJ.
+- **Implementasi Frontend React 19 (`ss-travel-frontend`)**:
+  - Menambahkan `journalDate?: string` ke antarmuka TypeScript `CreateSettlementFormData` di `src/types/index.ts`.
+  - Memperbarui `CashierSettlementModal.tsx`:
+    * Panel atas modal mengadopsi grid 2-kolom: Pilihan Laci Kas Pool Kasir & Input Tanggal Pembukuan Akuntansi (*Matching Date*).
+    * `journalDate` otomatis terisi tanggal kedatangan/selesai SPJ (`resSummary.spj.operationallyCompletedAt` atau `resSummary.spj.issuedAt`), namun tetap fleksibel diubah oleh kasir jika diperlukan.
+    * Modal konfirmasi penyelesaian kasir & BKM secara eksplisit menampilkan baris *"Tanggal Pembukuan GL"* sebelum data dikunci.
+- **Verifikasi Kualitas & Integritas Menyeluruh**:
+  - 38 unit test suites (316 tests) backend lulus 100%, termasuk unit test baru untuk `journalDate` pada `cashier-settlement`, `coordination-fees`, dan `restaurant-settlements`.
+  - 6 E2E test suites (44 tests) backend lulus 100% tanpa kendala.
+  - Frontend `yarn build` (`tsc -b && vite build`) sukses 100% bebas error dan warning tipe.
+
 ### 2026-12-10: Pembangunan Engine Template Transaksi Dinamis & Penegakan Dimensi Akuntansi (AP, AR, Kas Kecil)
 - **Fondasi Skema Database & Migrasi TypeORM (`1794480000000-CreateTransactionTemplatesAndSeedMenuPermissions.ts`)**:
   - Membuat tabel `transaction_templates` untuk menyimpan metadata template, tipe dokumen (`AP_INVOICE`, `AR_INVOICE`, `BKK_DISBURSEMENT`, `BKM_RECEIPT`), COA default (`default_account_id`, `default_offset_account_id`), dan guardrails validasi (`requires_vehicle`, `requires_trip`, `requires_cost_center`, `requires_recipient_or_vendor`).

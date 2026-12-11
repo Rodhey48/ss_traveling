@@ -174,10 +174,18 @@ export class RestaurantSettlementsService {
 
     // Jurnal Akrual Beban Servis Makan (51102 vs 21101) jika belum pernah dijurnal
     if (totalAmount > 0 && !record.journalId && expenseAcc && payableAcc) {
+      const effectiveJournalDate =
+        dto.journalDate ||
+        (spj.operationallyCompletedAt
+          ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
+          : spj.issuedAt
+            ? new Date(spj.issuedAt).toISOString().split('T')[0]
+            : new Date().toISOString().split('T')[0]);
+
       try {
         const jv = await this.accountingPostingService.postJournal(
           {
-            journalDate: new Date().toISOString().split('T')[0],
+            journalDate: effectiveJournalDate,
             sourceType: JournalSourceType.SPJ,
             sourceId: spj.id,
             description: `Akrual Beban Servis Makan Penumpang (${actualPax} Pax @ Rp ${ratePerPax.toLocaleString('id-ID')}) - ${restaurant.name} SPJ ${spj.spjNo}`,

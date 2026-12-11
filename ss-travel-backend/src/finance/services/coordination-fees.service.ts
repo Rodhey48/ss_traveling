@@ -84,6 +84,8 @@ export class CoordinationFeesService {
   async syncSpjCoordinationFees(
     spjId: string,
     userId?: string,
+    explicitJournalDate?: string,
+    allowSettled = false,
   ): Promise<SpjCoordinationFeeEntity[]> {
     const spj = await this.spjRepo.findOne({
       where: { id: spjId },
@@ -94,7 +96,7 @@ export class CoordinationFeesService {
       throw new NotFoundException(`SPJ ID '${spjId}' tidak ditemukan.`);
     }
 
-    if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
+    if (!allowSettled && spj.financialStatus === SpjFinancialStatus.SETTLED) {
       throw new BadRequestException('Tidak dapat menyinkronkan fee koordinasi pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
     }
 
@@ -119,6 +121,14 @@ export class CoordinationFeesService {
 
     const expenseAcc = accMap.get('52105');
     const payableAcc = accMap.get('22102');
+
+    const effectiveJournalDate =
+      explicitJournalDate ||
+      (spj.operationallyCompletedAt
+        ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
+        : spj.issuedAt
+          ? new Date(spj.issuedAt).toISOString().split('T')[0]
+          : new Date().toISOString().split('T')[0]);
 
     const result: SpjCoordinationFeeEntity[] = [];
 
@@ -329,7 +339,7 @@ export class CoordinationFeesService {
         try {
           const jv = await this.accountingPostingService.postJournal(
             {
-              journalDate: new Date().toISOString().split('T')[0],
+              journalDate: effectiveJournalDate,
               sourceType: JournalSourceType.SPJ,
               sourceId: spj.id,
               description: `Akrual Beban Koordinasi Lapangan (${ticketCount} Pax @ Rp ${feePerPax.toLocaleString('id-ID')}) SPJ ${spj.spjNo}`,

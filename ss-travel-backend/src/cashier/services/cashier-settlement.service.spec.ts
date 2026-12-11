@@ -571,6 +571,125 @@ describe('CashierSettlementService', () => {
       expect(charterLine.credit).toBe(12000000);
     });
 
+    it('harus menggunakan journalDate dari DTO jika diberikan oleh kasir (Matching Principle)', async () => {
+      const mockSpj: any = {
+        id: 'spj-date-01',
+        spjNo: 'SPJ/AKP/2611/0001',
+        financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT,
+        operationalStatus: SpjOperationalStatus.COMPLETED,
+        companyId: 'comp-01',
+        operationallyCompletedAt: new Date('2026-11-29T23:00:00Z'),
+        ujs: [
+          {
+            disbursements: [{ amount: 500000 }],
+            returns: [{ amount: 500000 }],
+          },
+        ],
+        expenses: [],
+        revenueDeclarations: [],
+        crewMealPayments: [],
+      };
+
+      const mockCashAccount: any = {
+        id: 'cash-acc-id',
+        code: 'CASH-POOL-CIPUTAT',
+        accountId: 'acc-kas-id',
+      };
+
+      dataSource.transaction.mockImplementation(async (cb: any) => {
+        const mockManager = {
+          findOne: jest.fn().mockImplementation((entityClass) => {
+            if (entityClass === SpjEntity) return Promise.resolve(mockSpj);
+            if (entityClass === CashAccountEntity) return Promise.resolve(mockCashAccount);
+            if (entityClass === CrewCashSettlementEntity) return Promise.resolve(null);
+            return Promise.resolve(null);
+          }),
+          find: jest.fn().mockResolvedValue([]),
+          create: jest.fn((_, dto) => ({ id: 'mock-settle-id', ...dto })),
+          save: jest.fn((e) => Promise.resolve({ id: e.id || 'mock-settle-id', ...e })),
+          createQueryBuilder: jest.fn(() => ({
+            update: jest.fn().mockReturnThis(),
+            set: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({ affected: 1 }),
+          })),
+        };
+        return cb(mockManager);
+      });
+
+      await service.processSettlement(
+        {
+          spjId: 'spj-date-01',
+          cashAccountId: 'cash-acc-id',
+          journalDate: '2026-11-30',
+        },
+        'cashier-user-id',
+      );
+
+      expect(accountingPostingService.postJournal).toHaveBeenCalled();
+      const lastCall = accountingPostingService.postJournal.mock.calls.slice(-1)[0][0];
+      expect(lastCall.journalDate).toBe('2026-11-30');
+    });
+
+    it('harus fallback ke tanggal operasional selesai SPJ jika journalDate tidak diisi', async () => {
+      const mockSpj: any = {
+        id: 'spj-date-02',
+        spjNo: 'SPJ/AKP/2611/0002',
+        financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT,
+        operationalStatus: SpjOperationalStatus.COMPLETED,
+        companyId: 'comp-01',
+        operationallyCompletedAt: new Date('2026-11-28T22:00:00Z'),
+        ujs: [
+          {
+            disbursements: [{ amount: 500000 }],
+            returns: [{ amount: 500000 }],
+          },
+        ],
+        expenses: [],
+        revenueDeclarations: [],
+        crewMealPayments: [],
+      };
+
+      const mockCashAccount: any = {
+        id: 'cash-acc-id',
+        code: 'CASH-POOL-CIPUTAT',
+        accountId: 'acc-kas-id',
+      };
+
+      dataSource.transaction.mockImplementation(async (cb: any) => {
+        const mockManager = {
+          findOne: jest.fn().mockImplementation((entityClass) => {
+            if (entityClass === SpjEntity) return Promise.resolve(mockSpj);
+            if (entityClass === CashAccountEntity) return Promise.resolve(mockCashAccount);
+            if (entityClass === CrewCashSettlementEntity) return Promise.resolve(null);
+            return Promise.resolve(null);
+          }),
+          find: jest.fn().mockResolvedValue([]),
+          create: jest.fn((_, dto) => ({ id: 'mock-settle-id', ...dto })),
+          save: jest.fn((e) => Promise.resolve({ id: e.id || 'mock-settle-id', ...e })),
+          createQueryBuilder: jest.fn(() => ({
+            update: jest.fn().mockReturnThis(),
+            set: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({ affected: 1 }),
+          })),
+        };
+        return cb(mockManager);
+      });
+
+      await service.processSettlement(
+        {
+          spjId: 'spj-date-02',
+          cashAccountId: 'cash-acc-id',
+        },
+        'cashier-user-id',
+      );
+
+      expect(accountingPostingService.postJournal).toHaveBeenCalled();
+      const lastCall = accountingPostingService.postJournal.mock.calls.slice(-1)[0][0];
+      expect(lastCall.journalDate).toBe('2026-11-28');
+    });
+
     it('harus menolak jika SPJ sudah berstatus SETTLED', async () => {
       const mockSpj: any = {
         id: 'spj-01',
