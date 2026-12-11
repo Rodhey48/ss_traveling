@@ -2,6 +2,19 @@
 
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
+### 2026-12-11: Modularisasi Frontend — Dekomposisi Modul Uang Koordinasi Lapangan (Tahap 3)
+- **Dekomposisi Modul Fee Korlap (`src/pages/finance/coordination-fees/index.tsx`)**:
+  - Memecah file monolitik **1.593 baris** menjadi file container ringkas **404 baris** (-74%) dengan 6 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.ts`:
+    * `components/pending-fees-tab.tsx` (655 baris): Filter dinamis rute/korlap, tabel tagihan SPJ siap bayar dengan checkbox multi-select, sticky SPJ & armada info, badge akrual GL, breakdown tiket tunai vs bank, dan sticky bottom bar ringkasan transfer.
+    * `components/bulk-transfer-modal.tsx` (434 baris): Modal eksekusi pembayaran gelondongan via transfer bank (Jurnal Pelunasan Utang `22102`), callout data rekening koordinator penerima + 1-klik Salin No. Rek & Salin Nominal, pemilih rekening bank kantor (BCA/Mandiri), dan ringkasan dampak akuntansi.
+    * `components/batch-detail-modal.tsx` (305 baris): Modal rincian batch pembayaran, badge nomor jurnal pelunasan GL (`JV/...`), direct WhatsApp button, kotak format teks konfirmasi WhatsApp siap kirim, dan tabel item SPJ.
+    * `components/batches-tab.tsx` (267 baris): Tab riwayat batch transfer bank dengan filter rentang tanggal, urutan, dan tombol rincian.
+    * `components/edit-rule-modal.tsx` (162 baris): Modal pengubahan aturan tarif per tiket dan penugasan koordinator rute.
+    * `components/rules-tab.tsx` (98 baris): Tab grid kartu master aturan tarif & koordinator lapangan.
+    * `utils.ts` (7 baris): Helper terpusat `formatRupiah`.
+  - Zero Business Logic Mutation: Seluruh mekanisme validasi koordinator tunggal per batch, pemisahan rute, kalkulasi tiket, integrasi API, dan posting jurnal pelunasan 100% utuh dan identik.
+  - Verifikasi: `yarn build` sukses 100% (`built in 1.30s`), seluruh 38 test suites backend (316 unit tests) lulus 100%.
+
 ### 2026-12-11: Modularisasi Frontend — Pembersihan Dead-Code SPJ & Dekomposisi Modal Audit Margin (Tahap 1 & 2)
 - **Pembersihan Dead-Code Monolitik SPJ (`ss-travel-frontend`)**:
   - Menghapus file modal lama `src/pages/spjs/components/spj-finance-modal.tsx` (**2.573 baris**) yang telah sepenuhnya digantikan oleh halaman mandiri terdedikasi `/spjs/:id/finance`.
