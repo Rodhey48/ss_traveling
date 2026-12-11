@@ -2,6 +2,17 @@
 
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
+### 2026-12-11: Modularisasi Frontend — Dekomposisi Halaman Matriks Tarif & Kalender Musim Tiket (Tahap 9)
+- **Dekomposisi Modul Tarif Tiket (`src/pages/fares/index.tsx`)**:
+  - Memecah file monolitik **1.162 baris** menjadi file container ringkas **552 baris** (-52%) dengan 4 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.ts`:
+    * `components/fare-metrics.tsx` (122 baris): 4 KPI Summary Cards (Kalender Musim Tarif, Matriks Terkonfigurasi, Rata-Rata Tarif Reguler, dan Rata-Rata Tarif Peak/Tuslah) lengkap dengan skeleton loading state.
+    * `components/pricing-simulator.tsx` (238 baris): Widget Simulator Engine Dynamic Pricing untuk menguji perhitungan tarif tiket real-time $f(\text{Rute}, \text{Tanggal Musim}, \text{Kelas Kursi})$ dengan input rute trayek, kota asal/tujuan, kelas kursi, tanggal perjalanan, dan boks rincian hasil kalkulasi.
+    * `components/fare-matrix-tab.tsx` (513 baris): Tab 1 Matriks Tarif Tiket yang mengintegrasikan Simulator Engine, toolbar filter kaya (debounced search 300ms, filter musim, filter kelas kabin, filter status aktif, reset filter), tabel matriks tarif (trayek rute, nama rute/kode, musim, kelas kabin, harga format Rupiah, tanggal mulai berlaku, badge status, aksi edit/hapus), paginasi server-side lengkap (10, 25, 50, 100 baris per halaman), dan empty state responsif.
+    * `components/fare-seasons-tab.tsx` (174 baris): Tab 2 Kalender Musim Tarif berformat Card Grid dinamis menampilkan kode musim, badge status keaktifan, nama, deskripsi, tanggal mulai/selesai, jumlah matriks terkait, aksi edit/hapus (dengan proteksi musim `REGULER`), skeleton loading, dan empty state.
+    * `utils.ts` (7 baris): Helper terpusat `formatCurrency`.
+  - Zero Business Logic Mutation: Seluruh rumus dynamic seasonal pricing, snapshot tarif tiket, validasi anti-hapus musim `REGULER`, dan modal CRUD form 100% utuh dan identik.
+  - Verifikasi: `yarn build` sukses 100% (`built in 1.78s`, chunk `fares-*.js` 45.82 kB / 10.16 kB gzip), seluruh 38 test suites backend (316 unit tests) lulus 100%.
+
 ### 2026-12-11: Modularisasi Frontend — Dekomposisi Halaman Pengaturan Struktur Organisasi & Dimensi (Tahap 8)
 - **Dekomposisi Modul Struktur Organisasi (`src/pages/organization/index.tsx`)**:
   - Memecah file monolitik **1.208 baris** menjadi file container ringkas **498 baris** (-59%) dengan 5 sub-komponen terisolasi di `components/`:
