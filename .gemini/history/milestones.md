@@ -2,6 +2,20 @@
 
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
+### 2026-12-11: Modularisasi Frontend — Pembersihan Dead-Code SPJ & Dekomposisi Modal Audit Margin (Tahap 1 & 2)
+- **Pembersihan Dead-Code Monolitik SPJ (`ss-travel-frontend`)**:
+  - Menghapus file modal lama `src/pages/spjs/components/spj-finance-modal.tsx` (**2.573 baris**) yang telah sepenuhnya digantikan oleh halaman mandiri terdedikasi `/spjs/:id/finance`.
+  - Membersihkan referensi import dan state `financeModalOpen` dari `src/pages/spjs/index.tsx`.
+  - Ukuran chunk bundle `spjs-*.js` menyusut hampir 50% dari **120.14 kB** menjadi **62.52 kB**.
+- **Dekomposisi Modal Audit Profitabilitas (`TripProfitabilityDetailModal.tsx`)**:
+  - Memecah file raksasa **1.549 baris** menjadi file container ringkas **403 baris** dengan 4 sub-komponen terisolasi di `src/pages/reports/trip-profitability/components/`:
+    * `tab-bookkeeping.tsx` (568 baris): 4 Kuadran Utama Pembukuan (Inflow, Outflow, Hutang, Piutang) serta Rekapitulasi Neraca Kas & Saldo Akhir.
+    * `tab-margin-overview.tsx` (310 baris): 3 Hero KPI Cards, 6 Cost Drivers (Share of Revenue), dan Alert Konsolidasi Breakdown Armada Pengganti.
+    * `tab-financial-breakdown.tsx` (202 baris): Tabel rincian pos omzet kotor, pos beban langsung per akun COA, dan bottom calculation banner.
+    * `tab-gl-journals.tsx` (232 baris): Validasi integritas keseimbangan debit-kredit ganda (Double-Entry Balance), daftar voucher jurnal GL (`JV/...`), indikator reversal, dan akordeon rincian baris akun.
+  - Zero Business Logic Mutation: Seluruh formula kalkulasi, badge status GL diakui (Akun 42101), dan alur data 100% identik.
+  - Verifikasi: `yarn build` sukses 100% (`built in 1.42s`), seluruh 38 test suites backend (316 tests) lulus 100%.
+
 ### 2026-12-11: Optimasi Bundle Frontend (Route Code Splitting) & Standardisasi Linter Backend
 - **Optimasi Frontend React 19 (`ss-travel-frontend`)**:
   - **Dynamic Route Code Splitting (`src/routes/index.tsx`)**: Mengonversi 33 halaman rute dari static import ke `React.lazy()` dengan pembatas `<Suspense fallback={<PageSuspenseLoader />}>`.

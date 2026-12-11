@@ -62,7 +62,6 @@ import { toast } from 'sonner';
 import EmergencyReplaceBusModal from './components/emergency-replace-bus-modal';
 import ReplaceCrewModal from './components/replace-crew-modal';
 import SpjDetailModal from './components/spj-detail-modal';
-import SpjFinanceModal from './components/spj-finance-modal';
 
 export default function SpjsPage() {
   const navigate = useNavigate();
@@ -90,7 +89,6 @@ export default function SpjsPage() {
 
   // Modals state
   const [detailModalOpen, setDetailModalOpen] = useState(false);
-  const [financeModalOpen, setFinanceModalOpen] = useState(false);
   const [replaceCrewModalOpen, setReplaceCrewModalOpen] = useState(false);
   const [emergencyModalOpen, setEmergencyModalOpen] = useState(false);
   const [selectedSpj, setSelectedSpj] = useState<Spj | null>(null);
@@ -876,19 +874,6 @@ export default function SpjsPage() {
         onOpenFinance={() => {
           if (selectedSpj) {
             navigate(`/spjs/${selectedSpj.id}/finance`);
-          }
-        }}
-      />
-
-      {/* Modal Keuangan SPJ (Tahap 6: UJ, Biaya BBM/Tol, Kas Kru) */}
-      <SpjFinanceModal
-        open={financeModalOpen}
-        onOpenChange={setFinanceModalOpen}
-        spj={selectedSpj}
-        onSuccess={() => {
-          loadSpjs();
-          if (selectedSpj) {
-            SpjService.getSpj(selectedSpj.id).then(setSelectedSpj);
           }
         }}
       />

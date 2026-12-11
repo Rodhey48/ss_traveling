@@ -1,37 +1,37 @@
-import { useState, useEffect } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent } from '@/components/ui/card';
+import { CashBankService } from '@/services/cash-bank.service';
+import { CashierService } from '@/services/cashier.service';
+import { SpjService } from '@/services/spj.service';
+import type {
+  CashAccount,
+  CreateSettlementFormData,
+  SettlementSummary,
+} from '@/types';
 import {
   AlertCircle,
   AlertTriangle,
-  Wallet,
-  Receipt,
-  Users,
-  Coins,
-  Loader2,
-  Check,
-  Info,
-  RotateCcw,
   Building2,
   Calendar,
+  Check,
+  Coins,
+  Info,
+  Loader2,
+  Receipt,
+  RotateCcw,
+  Users,
+  Wallet,
 } from 'lucide-react';
-import { CashierService } from '@/services/cashier.service';
-import { CashBankService } from '@/services/cash-bank.service';
-import { SpjService } from '@/services/spj.service';
-import type {
-  SettlementSummary,
-  CashAccount,
-  CreateSettlementFormData,
-} from '@/types';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 interface CashierSettlementModalProps {
@@ -895,7 +895,7 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                   value={reopenReason}
                   onChange={(e) => setReopenReason(e.target.value)}
                   placeholder="Contoh: Penambahan tiket agen transfer bank susulan / nota biaya yang belum dicatat operasional"
-                  className="w-full mt-1.5 p-2 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-amber-500 focus:outline-none min-h-[75px]"
+                  className="w-full mt-1.5 p-2 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-amber-500 focus:outline-none min-h-18.75"
                 />
               </div>
             </div>
