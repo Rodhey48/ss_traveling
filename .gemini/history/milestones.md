@@ -2,6 +2,18 @@
 
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
+### 2026-12-11: Modularisasi Frontend — Dekomposisi Modul Tagihan Restoran Servis Makan (Tahap 5)
+- **Dekomposisi Modul Restoran Mitra (`src/pages/finance/restaurant-settlements/index.tsx`)**:
+  - Memecah file monolitik **1.173 baris** menjadi file container ringkas **468 baris** (-60%) dengan 4 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.ts`:
+    * `components/pending-meals-tab.tsx` (458 baris): Filter dinamis restoran & pencarian, filter rentang tanggal terbit SPJ, urutan sort, tabel kupon servis makan siap bayar dengan checkbox multi-select per restoran, sticky SPJ & bus info, badge akrual GL, manifes pax vs kupon riil, catatan selisih, dan sticky bottom bar ringkasan transfer gelondongan.
+    * `components/bulk-transfer-modal.tsx` (277 baris): Modal eksekusi transfer bank gelondongan (Pelunasan Utang `21101`), info rekening penerima restoran, pemilih rekening bank kantor (BCA / Mandiri / Kas Pool), input tanggal bayar, referensi, catatan, dan kotak edukasi jurnal akuntansi otomatis.
+    * `components/batch-detail-modal.tsx` (267 baris): Modal rincian batch terbayar, info header strip, callout jurnal pelunasan GL (`JV/...`) + tombol 1-klik Salin No. Jurnal, kotak format pesan WhatsApp ke pemilik rumah makan + tombol 1-klik Salin Teks WA, dan tabel rincian SPJ dalam batch.
+    * `components/batches-tab.tsx` (249 baris): Tab riwayat batch transfer bank dengan filter rentang tanggal, urutan, badge nomor jurnal pelunasan GL, volume SPJ & kupon, total transfer, dan tombol rincian.
+    * `components/restaurants-tab.tsx` (79 baris): Tab grid kartu master profil restoran mitra resmi, alamat kota, tarif per kupon/pax, rekening bank penerima transfer, dan kontak PIC.
+    * `utils.ts` (7 baris): Helper terpusat `formatRupiah`.
+  - Zero Business Logic Mutation: Seluruh aturan validasi transfer satu restoran per batch, pencocokan kupon fisik vs manifes, integrasi WhatsApp, dan posting pelunasan utang `21101` 100% utuh dan identik.
+  - Verifikasi: `yarn build` sukses 100% (`built in 785ms`, chunk bundle 38.42 kB / 8.94 kB gzip), seluruh 38 test suites backend (316 unit tests) lulus 100%.
+
 ### 2026-12-11: Modularisasi Frontend — Dekomposisi Modul Kompensasi & Hak Kru Operasional (Tahap 4)
 - **Dekomposisi Modul Kompensasi Kru (`src/pages/finance/crew-settlements/index.tsx`)**:
   - Memecah file monolitik **1.479 baris** menjadi file container ringkas **634 baris** (-57%) dengan 6 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.tsx`:
