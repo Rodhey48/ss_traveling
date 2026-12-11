@@ -2,6 +2,20 @@
 
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
+### 2026-12-11: Modularisasi Frontend — Dekomposisi Modul Kompensasi & Hak Kru Operasional (Tahap 4)
+- **Dekomposisi Modul Kompensasi Kru (`src/pages/finance/crew-settlements/index.tsx`)**:
+  - Memecah file monolitik **1.479 baris** menjadi file container ringkas **634 baris** (-57%) dengan 6 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.tsx`:
+    * `components/pending-tab.tsx` (295 baris): Tabel tagihan hak kompensasi kru siap bayar dengan checkbox multi-select, badge kategori hak & akun COA (Premi Ritase `53102`, Uang Perpal `53101`, Komisi Kargo `53104`, Bonus Full Seat `53103`, Uang Makan `53101`), timing pencairan (Early Payout vs Pasca Settlement Pool), dan paginasi interaktif.
+    * `components/grouped-tab.tsx` (91 baris): Tab ringkasan per personil kru dalam format card grid, menampilkan info nomor WhatsApp, rincian per pos item (nomor SPJ & nominal), total hak belum cair, dan tombol 1-klik "Pilih Semua Hak Ini".
+    * `components/batches-tab.tsx` (343 baris): Tab riwayat batch transfer bank dengan filter tanggal mutasi, badge nomor jurnal pelunasan GL (`JV/...`), rekening bank pengirim, badge jumlah personil & pos item, total nominal transfer, paginasi, dan tombol rincian.
+    * `components/crew-settlement-filter-bar.tsx` (303 baris): Bar navigasi tab pill (dengan badge counter real-time), live debounced search (300ms), filter kategori kompensasi, filter personil kru, filter rentang tanggal SPJ, dan pengurutan tanggal.
+    * `components/crew-payment-modal.tsx` (261 baris): Modal eksekusi transfer bank gelondongan, ringkasan pos & total dana, rincian nominal per personil kru, pemilih rekening bank/kas sumber dana (BCA Wisata 11122 vs BCA AKAP 11121 vs Kas), callout akuntansi GL pengkreditan rekening, tanggal pembayaran, referensi mutasi, dan catatan.
+    * `components/crew-batch-detail-modal.tsx` (215 baris): Modal rincian batch terbayar, info strip, callout jurnal pelunasan GL + tombol 1-klik Salin No. Jurnal, serta template pesan konfirmasi WhatsApp terformat siap salin ke masing-masing supir/kondektur.
+    * `components/crew-settlement-metrics.tsx` (101 baris): 4 Metric KPI Cards teratas (Total Hak Kru Menggantung, Personil Kru Menunggu Bayar, Total Pos Hak Kompensasi, Total Batch Pernah Diproses) beserta skeleton loading state.
+    * `utils.tsx` (57 baris): Helper terpusat `formatRupiah` dan `renderCategoryBadge`.
+  - Zero Business Logic Mutation: Tata kelola kompensasi kru bebas netting, formula payroll operasional, alur grouping personil, posting GL, dan integrasi WhatsApp tetap 100% utuh dan identik.
+  - Verifikasi: `yarn build` sukses 100% (`built in 682ms`), seluruh 38 test suites backend (316 unit tests) lulus 100%.
+
 ### 2026-12-11: Modularisasi Frontend — Dekomposisi Modul Uang Koordinasi Lapangan (Tahap 3)
 - **Dekomposisi Modul Fee Korlap (`src/pages/finance/coordination-fees/index.tsx`)**:
   - Memecah file monolitik **1.593 baris** menjadi file container ringkas **404 baris** (-74%) dengan 6 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.ts`:
