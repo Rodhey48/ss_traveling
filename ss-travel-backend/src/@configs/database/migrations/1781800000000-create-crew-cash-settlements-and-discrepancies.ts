@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateCrewCashSettlementsAndDiscrepancies1781800000000
-  implements MigrationInterface
-{
+export class CreateCrewCashSettlementsAndDiscrepancies1781800000000 implements MigrationInterface {
   name = 'CreateCrewCashSettlementsAndDiscrepancies1781800000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -235,18 +233,42 @@ export class CreateCrewCashSettlementsAndDiscrepancies1781800000000
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS "crew_cash_discrepancies" CASCADE;`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "crew_cash_remittance_allocations" CASCADE;`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "crew_cash_remittances" CASCADE;`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "crew_cash_settlements" CASCADE;`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "crew_cash_discrepancies" CASCADE;`,
+    );
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "crew_cash_remittance_allocations" CASCADE;`,
+    );
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "crew_cash_remittances" CASCADE;`,
+    );
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "crew_cash_settlements" CASCADE;`,
+    );
 
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."discrepancy_resolution_decision_enum";`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."discrepancy_resolution_status_enum";`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."discrepancy_source_type_enum";`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."remittance_status_enum";`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."remittance_payment_method_enum";`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."settlement_revenue_status_enum";`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."settlement_uj_status_enum";`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."crew_cash_settlement_status_enum";`);
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."discrepancy_resolution_decision_enum";`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."discrepancy_resolution_status_enum";`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."discrepancy_source_type_enum";`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."remittance_status_enum";`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."remittance_payment_method_enum";`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."settlement_revenue_status_enum";`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."settlement_uj_status_enum";`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."crew_cash_settlement_status_enum";`,
+    );
   }
 }

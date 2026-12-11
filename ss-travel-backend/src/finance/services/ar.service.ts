@@ -4,7 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import {
   ArInvoiceEntity,
   ArInvoiceLineEntity,
@@ -88,7 +88,9 @@ export class ArService {
       where: { code: '24101' },
     });
     if (!dpAccount) {
-      throw new NotFoundException('Akun 24101 Pendapatan Diterima di Muka (DP Sewa Wisata) tidak ditemukan.');
+      throw new NotFoundException(
+        'Akun 24101 Pendapatan Diterima di Muka (DP Sewa Wisata) tidak ditemukan.',
+      );
     }
 
     // 2. Akun Debit (Bank atau Kas)
@@ -97,7 +99,9 @@ export class ArService {
 
     if (dto.paymentMethod === FinancePaymentMethod.BANK_TRANSFER) {
       if (!dto.bankAccountId) {
-        throw new BadRequestException('ID Rekening Bank wajib diisi untuk transfer bank.');
+        throw new BadRequestException(
+          'ID Rekening Bank wajib diisi untuk transfer bank.',
+        );
       }
       const bank = await this.bankAccountRepo.findOne({
         where: { id: dto.bankAccountId },
@@ -107,12 +111,15 @@ export class ArService {
       paymentDesc = `Bank ${bank.bankName} (${bank.accountNumberMasked})`;
     } else {
       if (!dto.cashAccountId) {
-        throw new BadRequestException('ID Kas Operasional wajib diisi untuk pembayaran tunai.');
+        throw new BadRequestException(
+          'ID Kas Operasional wajib diisi untuk pembayaran tunai.',
+        );
       }
       const cash = await this.cashAccountRepo.findOne({
         where: { id: dto.cashAccountId },
       });
-      if (!cash) throw new NotFoundException('Kas operasional tidak ditemukan.');
+      if (!cash)
+        throw new NotFoundException('Kas operasional tidak ditemukan.');
       debitAccountId = cash.accountId;
       paymentDesc = `Kas ${cash.name}`;
     }
@@ -235,7 +242,9 @@ export class ArService {
     });
 
     if (!spj) {
-      throw new NotFoundException(`SPJ Wisata '${dto.tripId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `SPJ Wisata '${dto.tripId}' tidak ditemukan.`,
+      );
     }
 
     // Akun Piutang Sewa Wisata 12101
@@ -243,7 +252,9 @@ export class ArService {
       where: { code: '12101' },
     });
     if (!arAccount) {
-      throw new NotFoundException('Akun 12101 Piutang Sewa Charter Bus Wisata tidak ditemukan.');
+      throw new NotFoundException(
+        'Akun 12101 Piutang Sewa Charter Bus Wisata tidak ditemukan.',
+      );
     }
 
     const invoiceDate = new Date(dto.invoiceDate);
@@ -300,7 +311,8 @@ export class ArService {
           : [];
 
       const dpTotal = dpReceipts.reduce<number>(
-        (acc: number, curr: any) => parseFloat(MoneyHelper.add(acc, curr.amount)),
+        (acc: number, curr: any) =>
+          parseFloat(MoneyHelper.add(acc, curr.amount)),
         0,
       );
 
@@ -416,7 +428,10 @@ export class ArService {
   /**
    * Pembuatan Invoice AR Umum
    */
-  async createArInvoice(dto: CreateArInvoiceDto, actorId?: string): Promise<ArInvoiceEntity> {
+  async createArInvoice(
+    dto: CreateArInvoiceDto,
+    _actorId?: string,
+  ): Promise<ArInvoiceEntity> {
     const arAccountId =
       dto.arAccountId ||
       (await this.accountRepo.findOne({ where: { code: '12101' } }))?.id;
@@ -426,7 +441,9 @@ export class ArService {
     }
 
     if (!dto.lines || dto.lines.length === 0) {
-      throw new BadRequestException('Invoice AR harus memiliki minimal 1 baris rincian.');
+      throw new BadRequestException(
+        'Invoice AR harus memiliki minimal 1 baris rincian.',
+      );
     }
 
     const invoiceDate = new Date(dto.invoiceDate);
@@ -442,7 +459,9 @@ export class ArService {
           where: { id: dto.templateId },
         });
         if (!template) {
-          throw new NotFoundException(`Template transaksi '${dto.templateId}' tidak ditemukan.`);
+          throw new NotFoundException(
+            `Template transaksi '${dto.templateId}' tidak ditemukan.`,
+          );
         }
 
         if (template.requiresVehicle) {
@@ -455,7 +474,8 @@ export class ArService {
         }
 
         if (template.requiresTrip) {
-          const hasMissingTrip = !dto.tripId && dto.lines.some((l) => !l.tripId);
+          const hasMissingTrip =
+            !dto.tripId && dto.lines.some((l) => !l.tripId);
           if (hasMissingTrip) {
             throw new BadRequestException(
               `Invoice dengan template '${template.name}' wajib mencantumkan SPJ Perjalanan terkait.`,
@@ -506,7 +526,9 @@ export class ArService {
 
       for (let i = 0; i < dto.lines.length; i++) {
         const item = dto.lines[i];
-        const lineAmount = parseFloat(MoneyHelper.mul(item.qty, item.unitPrice));
+        const lineAmount = parseFloat(
+          MoneyHelper.mul(item.qty, item.unitPrice),
+        );
         subtotal = parseFloat(MoneyHelper.add(subtotal, lineAmount));
 
         const line = manager.create(ArInvoiceLineEntity, {
@@ -554,12 +576,18 @@ export class ArService {
   /**
    * Persetujuan Invoice AR
    */
-  async approveArInvoice(id: string, actorId?: string): Promise<ArInvoiceEntity> {
+  async approveArInvoice(
+    id: string,
+    _actorId?: string,
+  ): Promise<ArInvoiceEntity> {
     const invoice = await this.invoiceRepo.findOne({ where: { id } });
-    if (!invoice) throw new NotFoundException(`Invoice AR '${id}' tidak ditemukan.`);
+    if (!invoice)
+      throw new NotFoundException(`Invoice AR '${id}' tidak ditemukan.`);
 
     if (invoice.status !== ArInvoiceStatus.DRAFT) {
-      throw new BadRequestException('Hanya invoice berstatus DRAFT yang dapat disetujui.');
+      throw new BadRequestException(
+        'Hanya invoice berstatus DRAFT yang dapat disetujui.',
+      );
     }
 
     invoice.status = ArInvoiceStatus.APPROVED;
@@ -571,13 +599,18 @@ export class ArService {
    * Debit: Bank BCA (11104) atau Kas Pool (11101)
    * Kredit: Piutang Sewa Charter Bus Wisata (12101)
    */
-  async createReceipt(dto: CreateArReceiptDto, actorId?: string): Promise<ArReceiptEntity> {
+  async createReceipt(
+    dto: CreateArReceiptDto,
+    actorId?: string,
+  ): Promise<ArReceiptEntity> {
     let debitAccountId: string;
     let paymentAccountDesc = '';
 
     if (dto.paymentMethod === FinancePaymentMethod.BANK_TRANSFER) {
       if (!dto.bankAccountId) {
-        throw new BadRequestException('ID Rekening Bank wajib diisi untuk transfer bank.');
+        throw new BadRequestException(
+          'ID Rekening Bank wajib diisi untuk transfer bank.',
+        );
       }
       const bank = await this.bankAccountRepo.findOne({
         where: { id: dto.bankAccountId },
@@ -587,12 +620,15 @@ export class ArService {
       paymentAccountDesc = `Bank ${bank.bankName} (${bank.accountNumberMasked})`;
     } else {
       if (!dto.cashAccountId) {
-        throw new BadRequestException('ID Kas Operasional wajib diisi untuk pembayaran tunai.');
+        throw new BadRequestException(
+          'ID Kas Operasional wajib diisi untuk pembayaran tunai.',
+        );
       }
       const cash = await this.cashAccountRepo.findOne({
         where: { id: dto.cashAccountId },
       });
-      if (!cash) throw new NotFoundException('Kas operasional tidak ditemukan.');
+      if (!cash)
+        throw new NotFoundException('Kas operasional tidak ditemukan.');
       debitAccountId = cash.accountId;
       paymentAccountDesc = `Kas ${cash.name}`;
     }
@@ -674,10 +710,14 @@ export class ArService {
           });
 
           if (!invoice) {
-            throw new NotFoundException(`Invoice AR '${alloc.invoiceId}' tidak ditemukan.`);
+            throw new NotFoundException(
+              `Invoice AR '${alloc.invoiceId}' tidak ditemukan.`,
+            );
           }
 
-          const remaining = parseFloat(MoneyHelper.sub(invoice.totalAmount, invoice.paidAmount));
+          const remaining = parseFloat(
+            MoneyHelper.sub(invoice.totalAmount, invoice.paidAmount),
+          );
           if (MoneyHelper.isGreaterThan(alloc.amount, remaining)) {
             throw new BadRequestException(
               `Alokasi penerimaan Rp ${alloc.amount} melebihi sisa piutang Rp ${remaining} pada invoice '${invoice.invoiceNo}'.`,
@@ -691,7 +731,9 @@ export class ArService {
           });
           await manager.save(ArAllocationEntity, allocation);
 
-          invoice.paidAmount = parseFloat(MoneyHelper.add(invoice.paidAmount, alloc.amount));
+          invoice.paidAmount = parseFloat(
+            MoneyHelper.add(invoice.paidAmount, alloc.amount),
+          );
           if (MoneyHelper.isEqual(invoice.paidAmount, invoice.totalAmount)) {
             invoice.status = ArInvoiceStatus.PAID;
           } else {
@@ -747,7 +789,8 @@ export class ArService {
 
         // Sematkan dimensi pada baris Debit Bank jika seragam
         if (journalLines[0]) {
-          if (allSameTrip && commonTripId) journalLines[0].tripId = commonTripId;
+          if (allSameTrip && commonTripId)
+            journalLines[0].tripId = commonTripId;
           if (commonVId) journalLines[0].vehicleId = commonVId;
           if (commonBuId) journalLines[0].businessUnitId = commonBuId;
           if (commonCcId) journalLines[0].costCenterId = commonCcId;
@@ -812,7 +855,9 @@ export class ArService {
       .addOrderBy('inv.createdAt', query.sortDirection || 'DESC');
 
     if (query.customerId) {
-      qb.andWhere('inv.customerId = :customerId', { customerId: query.customerId });
+      qb.andWhere('inv.customerId = :customerId', {
+        customerId: query.customerId,
+      });
     }
 
     if (query.status) {
@@ -880,7 +925,9 @@ export class ArService {
     });
 
     if (!invoice) {
-      throw new NotFoundException(`Invoice AR dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Invoice AR dengan ID '${id}' tidak ditemukan.`,
+      );
     }
 
     return invoice;
@@ -912,7 +959,9 @@ export class ArService {
       .addOrderBy('rct.createdAt', query.sortDirection || 'DESC');
 
     if (query.customerId) {
-      qb.andWhere('rct.customerId = :customerId', { customerId: query.customerId });
+      qb.andWhere('rct.customerId = :customerId', {
+        customerId: query.customerId,
+      });
     }
 
     if (query.isDownPayment !== undefined) {
@@ -963,15 +1012,21 @@ export class ArService {
     });
 
     if (!spj) {
-      throw new NotFoundException(`Data SPJ dengan ID '${dto.tripId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Data SPJ dengan ID '${dto.tripId}' tidak ditemukan.`,
+      );
     }
 
     if (spj.serviceType !== 'WISATA') {
-      throw new BadRequestException('Cashback B2B sewa hanya berlaku untuk perjalanan pariwisata (WISATA).');
+      throw new BadRequestException(
+        'Cashback B2B sewa hanya berlaku untuk perjalanan pariwisata (WISATA).',
+      );
     }
 
     if (dto.amount <= 0) {
-      throw new BadRequestException('Nominal cashback harus lebih besar dari 0.');
+      throw new BadRequestException(
+        'Nominal cashback harus lebih besar dari 0.',
+      );
     }
 
     // Akun Beban Cashback 54103
@@ -979,7 +1034,9 @@ export class ArService {
       where: { code: '54103' },
     });
     if (!expenseAccount) {
-      throw new NotFoundException('Akun 54103 (Beban Komisi / Cashback Agen Rekanan Wisata) tidak ditemukan.');
+      throw new NotFoundException(
+        'Akun 54103 (Beban Komisi / Cashback Agen Rekanan Wisata) tidak ditemukan.',
+      );
     }
 
     // Rekening Bank Sumber
@@ -988,12 +1045,16 @@ export class ArService {
       relations: ['account'],
     });
     if (!bankAccount) {
-      throw new NotFoundException(`Rekening Bank '${dto.bankAccountId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Rekening Bank '${dto.bankAccountId}' tidak ditemukan.`,
+      );
     }
 
     const creditAccountId = bankAccount.accountId;
     if (!creditAccountId) {
-      throw new BadRequestException('Rekening bank belum terhubung ke akun GL Buku Besar.');
+      throw new BadRequestException(
+        'Rekening bank belum terhubung ke akun GL Buku Besar.',
+      );
     }
 
     return await this.dataSource.transaction(async (manager) => {
@@ -1071,16 +1132,25 @@ export class ArService {
     }
 
     if (spj.serviceType !== 'WISATA') {
-      throw new BadRequestException('Pelunasan kontrak carter hanya berlaku untuk perjalanan wisata.');
+      throw new BadRequestException(
+        'Pelunasan kontrak carter hanya berlaku untuk perjalanan wisata.',
+      );
     }
 
-    const arAccount = await this.accountRepo.findOne({ where: { code: '12101' } });
-    const dpAccount = await this.accountRepo.findOne({ where: { code: '24101' } });
+    const arAccount = await this.accountRepo.findOne({
+      where: { code: '12101' },
+    });
+    const dpAccount = await this.accountRepo.findOne({
+      where: { code: '24101' },
+    });
     const revAccount =
-      (await this.accountRepo.findOne({ where: { code: '42101' } })) || arAccount;
+      (await this.accountRepo.findOne({ where: { code: '42101' } })) ||
+      arAccount;
 
     if (!arAccount || !dpAccount || !revAccount) {
-      throw new NotFoundException('Akun akuntansi sewa wisata (12101/24101/42101) tidak lengkap.');
+      throw new NotFoundException(
+        'Akun akuntansi sewa wisata (12101/24101/42101) tidak lengkap.',
+      );
     }
 
     let debitAccountId = '';
@@ -1089,22 +1159,28 @@ export class ArService {
     if (dto.amount > 0) {
       if (dto.paymentMethod === FinancePaymentMethod.BANK_TRANSFER) {
         if (!dto.bankAccountId) {
-          throw new BadRequestException('ID Rekening Bank wajib diisi untuk transfer bank.');
+          throw new BadRequestException(
+            'ID Rekening Bank wajib diisi untuk transfer bank.',
+          );
         }
         const bank = await this.bankAccountRepo.findOne({
           where: { id: dto.bankAccountId },
         });
-        if (!bank) throw new NotFoundException('Rekening bank tidak ditemukan.');
+        if (!bank)
+          throw new NotFoundException('Rekening bank tidak ditemukan.');
         debitAccountId = bank.accountId;
         paymentDesc = `Bank ${bank.bankName} (${bank.accountNumberMasked})`;
       } else {
         if (!dto.cashAccountId) {
-          throw new BadRequestException('ID Kas Operasional wajib diisi untuk pembayaran tunai.');
+          throw new BadRequestException(
+            'ID Kas Operasional wajib diisi untuk pembayaran tunai.',
+          );
         }
         const cash = await this.cashAccountRepo.findOne({
           where: { id: dto.cashAccountId },
         });
-        if (!cash) throw new NotFoundException('Kas operasional tidak ditemukan.');
+        if (!cash)
+          throw new NotFoundException('Kas operasional tidak ditemukan.');
         debitAccountId = cash.accountId;
         paymentDesc = `Kas ${cash.name}`;
       }
@@ -1140,14 +1216,15 @@ export class ArService {
 
       // Jika belum ada invoice, terbitkan invoice pelunasan dan akui pendapatan
       if (!invoice) {
-        let invoiceNo = await this.documentSequenceService.getNextDocumentNumber(
-          'AR_INVOICE_CHARTER',
-          yearMonth,
-          `INV/WIS/${yearMonth}`,
-          4,
-          spj.companyId,
-          manager,
-        );
+        let invoiceNo =
+          await this.documentSequenceService.getNextDocumentNumber(
+            'AR_INVOICE_CHARTER',
+            yearMonth,
+            `INV/WIS/${yearMonth}`,
+            4,
+            spj.companyId,
+            manager,
+          );
 
         let attempts = 0;
         while (attempts < 20) {
@@ -1282,14 +1359,15 @@ export class ArService {
           );
         }
 
-        let receiptNo = await this.documentSequenceService.getNextDocumentNumber(
-          'AR_RECEIPT',
-          yearMonth,
-          `RCT/AR/${yearMonth}`,
-          4,
-          undefined,
-          manager,
-        );
+        let receiptNo =
+          await this.documentSequenceService.getNextDocumentNumber(
+            'AR_RECEIPT',
+            yearMonth,
+            `RCT/AR/${yearMonth}`,
+            4,
+            undefined,
+            manager,
+          );
 
         let attempts = 0;
         while (attempts < 20) {
@@ -1320,7 +1398,8 @@ export class ArService {
           status: ArReceiptStatus.CONFIRMED,
           reference: dto.reference,
           isDownPayment: false,
-          notes: dto.notes || `Pelunasan langsung Sewa Wisata ${invoice.invoiceNo}`,
+          notes:
+            dto.notes || `Pelunasan langsung Sewa Wisata ${invoice.invoiceNo}`,
         });
         savedReceipt = await manager.save(ArReceiptEntity, receipt);
 
@@ -1399,7 +1478,8 @@ export class ArService {
       return {
         invoice,
         receipt: savedReceipt,
-        message: 'Pelunasan sisa kontrak berhasil dicatat dan diposting ke GL secara atomik.',
+        message:
+          'Pelunasan sisa kontrak berhasil dicatat dan diposting ke GL secara atomik.',
       };
     });
   }
@@ -1449,7 +1529,9 @@ export class ArService {
       (acc, curr) => parseFloat(MoneyHelper.add(acc, curr.paidAmount)),
       0,
     );
-    const remainingBalance = parseFloat(MoneyHelper.sub(totalInvoiced, totalPaid));
+    const remainingBalance = parseFloat(
+      MoneyHelper.sub(totalInvoiced, totalPaid),
+    );
 
     // Query Cashback / Komisi Rekanan Wisata (Akun 54103 via Jurnal langsung atau pembayaran AP)
     const cashbackJournalRows: Array<{
@@ -1568,7 +1650,8 @@ export class ArService {
       totalInvoiced,
       totalPaid,
       remainingBalance,
-      isFullyPaid: MoneyHelper.isEqual(remainingBalance, 0) && totalInvoiced > 0,
+      isFullyPaid:
+        MoneyHelper.isEqual(remainingBalance, 0) && totalInvoiced > 0,
       cashback: {
         totalAmount: totalCashback,
         isPaid: cashbackJournalRows.length > 0,
@@ -1577,4 +1660,3 @@ export class ArService {
     };
   }
 }
-

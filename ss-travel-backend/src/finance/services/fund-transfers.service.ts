@@ -8,7 +8,7 @@ import { Repository, DataSource } from 'typeorm';
 import { FundTransferEntity } from '../../@models/finance/fund-transfer.entity';
 import { BankAccountEntity } from '../../@models/finance/bank-account.entity';
 import { CashAccountEntity } from '../../@models/finance/cash-account.entity';
-import { FundTransferStatus, FundTransferType } from '../../@models/finance/finance.enums';
+import { FundTransferStatus } from '../../@models/finance/finance.enums';
 import { DocumentSequenceService } from './document-sequence.service';
 import { AccountingPostingService } from './accounting-posting.service';
 import {
@@ -31,30 +31,34 @@ export class FundTransfersService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async create(user: any, dto: CreateFundTransferDto): Promise<FundTransferEntity> {
-    let sourceAccId: string = null;
-    let targetAccId: string = null;
-
+  async create(
+    user: any,
+    dto: CreateFundTransferDto,
+  ): Promise<FundTransferEntity> {
     if (dto.sourceBankAccountId) {
-      const b = await this.bankAccountRepo.findOne({ where: { id: dto.sourceBankAccountId } });
+      const b = await this.bankAccountRepo.findOne({
+        where: { id: dto.sourceBankAccountId },
+      });
       if (!b) throw new NotFoundException('Source bank account not found');
-      sourceAccId = b.accountId;
     } else if (dto.sourceCashAccountId) {
-      const c = await this.cashAccountRepo.findOne({ where: { id: dto.sourceCashAccountId } });
+      const c = await this.cashAccountRepo.findOne({
+        where: { id: dto.sourceCashAccountId },
+      });
       if (!c) throw new NotFoundException('Source cash account not found');
-      sourceAccId = c.accountId;
     } else {
       throw new BadRequestException('Source account is required');
     }
 
     if (dto.targetBankAccountId) {
-      const b = await this.bankAccountRepo.findOne({ where: { id: dto.targetBankAccountId } });
+      const b = await this.bankAccountRepo.findOne({
+        where: { id: dto.targetBankAccountId },
+      });
       if (!b) throw new NotFoundException('Target bank account not found');
-      targetAccId = b.accountId;
     } else if (dto.targetCashAccountId) {
-      const c = await this.cashAccountRepo.findOne({ where: { id: dto.targetCashAccountId } });
+      const c = await this.cashAccountRepo.findOne({
+        where: { id: dto.targetCashAccountId },
+      });
       if (!c) throw new NotFoundException('Target cash account not found');
-      targetAccId = c.accountId;
     } else {
       throw new BadRequestException('Target account is required');
     }
@@ -68,7 +72,7 @@ export class FundTransfersService {
     const transferNo = await this.documentSeqService.getNextDocumentNumber(
       'FUND_TRANSFER',
       periodKey,
-      `TRF/${periodKey}`
+      `TRF/${periodKey}`,
     );
 
     const transfer = this.fundTransferRepo.create({
@@ -89,7 +93,9 @@ export class FundTransfersService {
     return await this.fundTransferRepo.save(transfer);
   }
 
-  async findAll(filter: FundTransferQueryFilterDto): Promise<FundTransferEntity[]> {
+  async findAll(
+    filter: FundTransferQueryFilterDto,
+  ): Promise<FundTransferEntity[]> {
     const qb = this.fundTransferRepo
       .createQueryBuilder('ft')
       .leftJoinAndSelect('ft.sourceBankAccount', 'sba')
@@ -119,10 +125,14 @@ export class FundTransfersService {
     const ft = await this.fundTransferRepo.findOne({
       where: { id },
       relations: [
-        'sourceBankAccount', 'sourceBankAccount.account',
-        'sourceCashAccount', 'sourceCashAccount.account',
-        'targetBankAccount', 'targetBankAccount.account',
-        'targetCashAccount', 'targetCashAccount.account',
+        'sourceBankAccount',
+        'sourceBankAccount.account',
+        'sourceCashAccount',
+        'sourceCashAccount.account',
+        'targetBankAccount',
+        'targetBankAccount.account',
+        'targetCashAccount',
+        'targetCashAccount.account',
         'requestedBy',
         'approvedBy',
         'journalEntry',
@@ -137,8 +147,10 @@ export class FundTransfersService {
       const ft = await em.findOne(FundTransferEntity, {
         where: { id },
         relations: [
-          'sourceBankAccount', 'sourceCashAccount',
-          'targetBankAccount', 'targetCashAccount',
+          'sourceBankAccount',
+          'sourceCashAccount',
+          'targetBankAccount',
+          'targetCashAccount',
         ],
       });
       if (!ft) throw new NotFoundException('Fund transfer not found');
@@ -146,8 +158,12 @@ export class FundTransfersService {
         throw new BadRequestException('Transfer is not pending approval');
       }
 
-      const sourceGlId = ft.sourceBankAccount ? ft.sourceBankAccount.accountId : ft.sourceCashAccount.accountId;
-      const targetGlId = ft.targetBankAccount ? ft.targetBankAccount.accountId : ft.targetCashAccount.accountId;
+      const sourceGlId = ft.sourceBankAccount
+        ? ft.sourceBankAccount.accountId
+        : ft.sourceCashAccount.accountId;
+      const targetGlId = ft.targetBankAccount
+        ? ft.targetBankAccount.accountId
+        : ft.targetCashAccount.accountId;
 
       const jv = await this.accountingPostingService.postJournal(
         {
@@ -156,12 +172,22 @@ export class FundTransfersService {
           description: `Mutasi Kas/Bank: ${ft.transferNo} - ${ft.purpose}`,
           idempotencyKey: `fund_transfer_${ft.id}`,
           lines: [
-            { accountId: targetGlId, debit: ft.amount, credit: '0', description: 'Penerimaan Mutasi Kas/Bank' },
-            { accountId: sourceGlId, debit: '0', credit: ft.amount, description: 'Pengeluaran Mutasi Kas/Bank' },
+            {
+              accountId: targetGlId,
+              debit: ft.amount,
+              credit: '0',
+              description: 'Penerimaan Mutasi Kas/Bank',
+            },
+            {
+              accountId: sourceGlId,
+              debit: '0',
+              credit: ft.amount,
+              description: 'Pengeluaran Mutasi Kas/Bank',
+            },
           ],
         } as any,
         user.id,
-        em
+        em,
       );
 
       ft.status = FundTransferStatus.APPROVED;
@@ -173,7 +199,11 @@ export class FundTransfersService {
     });
   }
 
-  async reject(id: string, user: any, dto: RejectFundTransferDto): Promise<FundTransferEntity> {
+  async reject(
+    id: string,
+    user: any,
+    dto: RejectFundTransferDto,
+  ): Promise<FundTransferEntity> {
     const ft = await this.findOne(id);
     if (ft.status !== FundTransferStatus.PENDING_APPROVAL) {
       throw new BadRequestException('Transfer is not pending approval');

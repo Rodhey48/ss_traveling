@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddPerpalAllowanceToCrewPayments1783100000000
-  implements MigrationInterface
-{
+export class AddPerpalAllowanceToCrewPayments1783100000000 implements MigrationInterface {
   name = 'AddPerpalAllowanceToCrewPayments1783100000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

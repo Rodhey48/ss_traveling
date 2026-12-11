@@ -16,7 +16,6 @@ import {
   OwnershipStatus,
   VehicleType,
 } from '../../@models/fleet/vehicle.entity';
-import { SeatClassName } from '../../@models/fleet/vehicle-seat-class.entity';
 
 // --- MASTER SEAT CLASS DTO ---
 export class CreateSeatClassDto {
@@ -63,7 +62,10 @@ export class CreateVehicleSeatClassDto {
   @IsUUID()
   seatClassId?: string;
 
-  @ApiProperty({ example: 'LUXURY_2_1', description: 'Kode Master Kelas Kursi' })
+  @ApiProperty({
+    example: 'LUXURY_2_1',
+    description: 'Kode Master Kelas Kursi',
+  })
   @IsString()
   @IsNotEmpty()
   className: string;
@@ -226,8 +228,8 @@ export class VehicleQueryFilterDto {
     value === 'true' || value === true
       ? true
       : value === 'false' || value === false
-      ? false
-      : undefined,
+        ? false
+        : undefined,
   )
   @IsBoolean()
   isActive?: boolean;

@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Get,
-  Query,
-  Param,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Query, Param, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
@@ -29,12 +23,14 @@ export class TripProfitabilityController {
   @Get()
   @RequireAnyPermissions('TripProfitability:read', 'SPJ:read')
   @ApiOperation({
-    summary: 'Laporan Profitabilitas & Margin Kontribusi SPJ (Per Bus & Per Kelompok Perjalanan)',
+    summary:
+      'Laporan Profitabilitas & Margin Kontribusi SPJ (Per Bus & Per Kelompok Perjalanan)',
   })
   async getTripProfitability(
     @Query() filter: TripProfitabilityFilterDto,
   ): Promise<ResponseInterface> {
-    const data = await this.tripProfitabilityService.getTripProfitability(filter);
+    const data =
+      await this.tripProfitabilityService.getTripProfitability(filter);
     return {
       status: true,
       message: 'Laporan Profitabilitas Perjalanan berhasil dimuat',
@@ -45,7 +41,8 @@ export class TripProfitabilityController {
   @Get(':id')
   @RequireAnyPermissions('TripProfitability:read', 'SPJ:read')
   @ApiOperation({
-    summary: 'Detail Audit Finansial Perjalanan Bus / Kelompok Perjalanan Konsolidasi',
+    summary:
+      'Detail Audit Finansial Perjalanan Bus / Kelompok Perjalanan Konsolidasi',
   })
   async getTripProfitabilityDetail(
     @Param('id') id: string,

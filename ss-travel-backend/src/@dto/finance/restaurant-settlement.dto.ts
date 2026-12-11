@@ -29,7 +29,8 @@ export class RecordSpjMealDto {
   spjLegId?: string;
 
   @ApiProperty({
-    description: 'Jumlah kupon makan riil yang ditukarkan penumpang (bisa diedit fleksibel)',
+    description:
+      'Jumlah kupon makan riil yang ditukarkan penumpang (bisa diedit fleksibel)',
     example: 22,
   })
   @IsNotEmpty()
@@ -38,7 +39,8 @@ export class RecordSpjMealDto {
   actualPax!: number;
 
   @ApiPropertyOptional({
-    description: 'Tarif kupon makan per pax (default snapshot dari restoran, bisa diedit manual)',
+    description:
+      'Tarif kupon makan per pax (default snapshot dari restoran, bisa diedit manual)',
     example: '25000.00',
   })
   @IsOptional()
@@ -54,7 +56,8 @@ export class RecordSpjMealDto {
   discrepancyNotes?: string;
 
   @ApiPropertyOptional({
-    description: 'Tanggal pembukuan jurnal akrual beban servis makan (YYYY-MM-DD). Default: tanggal operasional SPJ',
+    description:
+      'Tanggal pembukuan jurnal akrual beban servis makan (YYYY-MM-DD). Default: tanggal operasional SPJ',
     example: '2026-11-30',
   })
   @IsOptional()
@@ -73,7 +76,8 @@ export class CreateRestaurantSettlementBatchDto {
 
   @ApiProperty({
     type: [String],
-    description: 'Daftar ID kewajiban kupon makan SPJ yang dibayarkan gelondongan',
+    description:
+      'Daftar ID kewajiban kupon makan SPJ yang dibayarkan gelondongan',
     example: ['uuid-meal-1', 'uuid-meal-2'],
   })
   @IsNotEmpty()
@@ -131,7 +135,11 @@ export class RestaurantSettlementFilterDto {
   @IsDateString()
   dateTo?: string;
 
-  @ApiPropertyOptional({ description: 'Urutan tanggal', enum: ['ASC', 'DESC'], default: 'DESC' })
+  @ApiPropertyOptional({
+    description: 'Urutan tanggal',
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+  })
   @IsOptional()
   @IsIn(['ASC', 'DESC'])
   sortDirection?: 'ASC' | 'DESC';

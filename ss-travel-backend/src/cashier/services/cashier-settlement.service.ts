@@ -6,7 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In, EntityManager } from 'typeorm';
+import { Repository, DataSource, In } from 'typeorm';
 import {
   CrewCashSettlementEntity,
   CrewCashRemittanceEntity,
@@ -127,7 +127,9 @@ export class CashierSettlementService {
   /**
    * Menampilkan daftar SPJ yang menunggu penyelesaian di Meja Kasir Pool
    */
-  async getPendingSpjs(query: CashierFilterQueryDto): Promise<{ items: any[]; total: number }> {
+  async getPendingSpjs(
+    query: CashierFilterQueryDto,
+  ): Promise<{ items: any[]; total: number }> {
     const qb = this.spjRepo
       .createQueryBuilder('spj')
       .leftJoinAndSelect('spj.vehicle', 'vehicle')
@@ -145,18 +147,26 @@ export class CashierSettlementService {
       });
 
     if (query.search) {
-      qb.andWhere('(spj.spjNo ILIKE :search OR vehicle.code ILIKE :search OR vehicle.plateNumber ILIKE :search)', {
-        search: `%${query.search}%`,
-      });
+      qb.andWhere(
+        '(spj.spjNo ILIKE :search OR vehicle.code ILIKE :search OR vehicle.plateNumber ILIKE :search)',
+        {
+          search: `%${query.search}%`,
+        },
+      );
     }
 
     if (query.status) {
-      qb.andWhere('settlements.status = :settleStatus', { settleStatus: query.status });
+      qb.andWhere('settlements.status = :settleStatus', {
+        settleStatus: query.status,
+      });
     }
 
-    const dateExpression = 'COALESCE(spj.operationallyCompletedAt, spj.issuedAt, spj.createdAt)';
+    const dateExpression =
+      'COALESCE(spj.operationallyCompletedAt, spj.issuedAt, spj.createdAt)';
     if (query.startDate) {
-      qb.andWhere(`${dateExpression} >= :startDate`, { startDate: dateAtJakartaStart(query.startDate) });
+      qb.andWhere(`${dateExpression} >= :startDate`, {
+        startDate: dateAtJakartaStart(query.startDate),
+      });
     }
     if (query.endDate) {
       qb.andWhere(`${dateExpression} < :endDateExclusive`, {
@@ -180,7 +190,9 @@ export class CashierSettlementService {
   /**
    * Menampilkan riwayat seluruh settlement kas kasir
    */
-  async getSettlements(query: CashierFilterQueryDto): Promise<{ items: CrewCashSettlementEntity[]; total: number }> {
+  async getSettlements(
+    query: CashierFilterQueryDto,
+  ): Promise<{ items: CrewCashSettlementEntity[]; total: number }> {
     const qb = this.settlementRepo
       .createQueryBuilder('s')
       .leftJoinAndSelect('s.spj', 'spj')
@@ -203,7 +215,9 @@ export class CashierSettlementService {
 
     const dateExpression = 'COALESCE(s.submittedAt, s.createdAt)';
     if (query.startDate) {
-      qb.andWhere(`${dateExpression} >= :startDate`, { startDate: dateAtJakartaStart(query.startDate) });
+      qb.andWhere(`${dateExpression} >= :startDate`, {
+        startDate: dateAtJakartaStart(query.startDate),
+      });
     }
     if (query.endDate) {
       qb.andWhere(`${dateExpression} < :endDateExclusive`, {
@@ -212,8 +226,10 @@ export class CashierSettlementService {
     }
 
     const direction = query.sortDirection || 'DESC';
-    qb.orderBy('s.submittedAt', direction, 'NULLS LAST')
-      .addOrderBy('s.createdAt', direction);
+    qb.orderBy('s.submittedAt', direction, 'NULLS LAST').addOrderBy(
+      's.createdAt',
+      direction,
+    );
 
     const page = query.page || 1;
     const limit = query.limit || 10;
@@ -226,42 +242,46 @@ export class CashierSettlementService {
   /**
    * Menghitung dan menyajikan kalkulasi Dua Kantong Kas Kru (Anti-Netting) secara real-time
    */
-  async calculateSettlement(spjId: string, manager?: any): Promise<SettlementSummaryResult> {
-    const spj = manager && typeof manager.findOne === 'function'
-      ? await manager.findOne(SpjEntity, {
-          where: { id: spjId },
-          relations: [
-            'vehicle',
-            'legs',
-            'crewAssignments',
-            'crewAssignments.crew',
-            'ujs',
-            'ujs.disbursements',
-            'ujs.returns',
-            'expenses',
-            'revenueDeclarations',
-            'crewMealPayments',
-            'settlements',
-            'discrepancies',
-          ],
-        })
-      : await this.spjRepo.findOne({
-          where: { id: spjId },
-          relations: [
-            'vehicle',
-            'legs',
-            'crewAssignments',
-            'crewAssignments.crew',
-            'ujs',
-            'ujs.disbursements',
-            'ujs.returns',
-            'expenses',
-            'revenueDeclarations',
-            'crewMealPayments',
-            'settlements',
-            'discrepancies',
-          ],
-        });
+  async calculateSettlement(
+    spjId: string,
+    manager?: any,
+  ): Promise<SettlementSummaryResult> {
+    const spj =
+      manager && typeof manager.findOne === 'function'
+        ? await manager.findOne(SpjEntity, {
+            where: { id: spjId },
+            relations: [
+              'vehicle',
+              'legs',
+              'crewAssignments',
+              'crewAssignments.crew',
+              'ujs',
+              'ujs.disbursements',
+              'ujs.returns',
+              'expenses',
+              'revenueDeclarations',
+              'crewMealPayments',
+              'settlements',
+              'discrepancies',
+            ],
+          })
+        : await this.spjRepo.findOne({
+            where: { id: spjId },
+            relations: [
+              'vehicle',
+              'legs',
+              'crewAssignments',
+              'crewAssignments.crew',
+              'ujs',
+              'ujs.disbursements',
+              'ujs.returns',
+              'expenses',
+              'revenueDeclarations',
+              'crewMealPayments',
+              'settlements',
+              'discrepancies',
+            ],
+          });
 
     if (!spj) {
       throw new NotFoundException(`SPJ dengan ID '${spjId}' tidak ditemukan.`);
@@ -271,22 +291,24 @@ export class CashierSettlementService {
     const existingSettlement =
       spj.settlements && spj.settlements.length > 0
         ? spj.settlements.sort(
-            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+            (a, b) =>
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
           )[0]
         : null;
 
     // Ambil setoran aktual remittances
-    const remittances = manager && typeof manager.find === 'function'
-      ? await manager.find(CrewCashRemittanceEntity, {
-          where: { spjId },
-          relations: ['allocations', 'depositorCrew', 'cashAccount'],
-          order: { createdAt: 'ASC' },
-        })
-      : await this.remittanceRepo.find({
-          where: { spjId },
-          relations: ['allocations', 'depositorCrew', 'cashAccount'],
-          order: { createdAt: 'ASC' },
-        });
+    const remittances =
+      manager && typeof manager.find === 'function'
+        ? await manager.find(CrewCashRemittanceEntity, {
+            where: { spjId },
+            relations: ['allocations', 'depositorCrew', 'cashAccount'],
+            order: { createdAt: 'ASC' },
+          })
+        : await this.remittanceRepo.find({
+            where: { spjId },
+            relations: ['allocations', 'depositorCrew', 'cashAccount'],
+            order: { createdAt: 'ASC' },
+          });
 
     // 1. KANTONG 1: Uang Jalan (Plafon vs Nota vs Sisa Fisik Kembali)
     let totalUjDisbursed = 0;
@@ -335,9 +357,7 @@ export class CashierSettlementService {
     if (spj.expenses && spj.expenses.length > 0) {
       for (const exp of spj.expenses) {
         if (exp.paymentSource === SpjExpensePaymentSource.UJ) {
-          totalUjSpent = Number(
-            MoneyHelper.add(totalUjSpent, exp.amount),
-          );
+          totalUjSpent = Number(MoneyHelper.add(totalUjSpent, exp.amount));
           breakdownExpenses.push({
             type: exp.expenseType,
             amount: Number(exp.amount),
@@ -410,7 +430,9 @@ export class CashierSettlementService {
           isCashHeldByCrew,
           hasJournal: !!rev.journalId,
           sourceReference: rev.sourceReference,
-          crewCommissionAmount: rev.crewCommissionAmount ? Number(rev.crewCommissionAmount) : 0,
+          crewCommissionAmount: rev.crewCommissionAmount
+            ? Number(rev.crewCommissionAmount)
+            : 0,
           allocatedAmount: allocated,
           status: rev.status,
         });
@@ -431,15 +453,16 @@ export class CashierSettlementService {
     );
 
     // Cek apakah ada temuan selisih yang dicatat di crew_cash_discrepancies
-    const discrepancies = manager && typeof manager.find === 'function'
-      ? await manager.find(CrewCashDiscrepancyEntity, {
-          where: { spjId },
-          relations: ['reportedBy', 'responsibleCrew', 'resolvedBy'],
-        })
-      : await this.discrepancyRepo.find({
-          where: { spjId },
-          relations: ['reportedBy', 'responsibleCrew', 'resolvedBy'],
-        });
+    const discrepancies =
+      manager && typeof manager.find === 'function'
+        ? await manager.find(CrewCashDiscrepancyEntity, {
+            where: { spjId },
+            relations: ['reportedBy', 'responsibleCrew', 'resolvedBy'],
+          })
+        : await this.discrepancyRepo.find({
+            where: { spjId },
+            relations: ['reportedBy', 'responsibleCrew', 'resolvedBy'],
+          });
 
     let revenueStatus = SettlementRevenueStatus.PENDING;
     if (MoneyHelper.isEqual(revenueBalance, 0)) {
@@ -513,7 +536,14 @@ export class CashierSettlementService {
     const result = await this.dataSource.transaction(async (manager) => {
       const spj = await manager.findOne<SpjEntity>(SpjEntity, {
         where: { id: dto.spjId },
-        relations: ['vehicle', 'businessUnit', 'profitCenter', 'revenueDeclarations', 'crewMealPayments', 'crewAssignments'],
+        relations: [
+          'vehicle',
+          'businessUnit',
+          'profitCenter',
+          'revenueDeclarations',
+          'crewMealPayments',
+          'crewAssignments',
+        ],
       });
 
       if (!spj) {
@@ -521,7 +551,9 @@ export class CashierSettlementService {
       }
 
       if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
-        throw new ConflictException(`SPJ '${spj.spjNo}' sudah berstatus SETTLED dan tidak dapat diubah.`);
+        throw new ConflictException(
+          `SPJ '${spj.spjNo}' sudah berstatus SETTLED dan tidak dapat diubah.`,
+        );
       }
 
       // Validasi Guard Integritas Operasional: Armada bus wajib tercatat tiba di pool (COMPLETED)
@@ -532,12 +564,17 @@ export class CashierSettlementService {
       }
 
       // Validasi Akun Kas Pool Kasir
-      const cashAccount = await manager.findOne<CashAccountEntity>(CashAccountEntity, {
-        where: { id: dto.cashAccountId },
-        relations: ['account'],
-      });
+      const cashAccount = await manager.findOne<CashAccountEntity>(
+        CashAccountEntity,
+        {
+          where: { id: dto.cashAccountId },
+          relations: ['account'],
+        },
+      );
       if (!cashAccount) {
-        throw new NotFoundException(`Kas akun pool '${dto.cashAccountId}' tidak ditemukan.`);
+        throw new NotFoundException(
+          `Kas akun pool '${dto.cashAccountId}' tidak ditemukan.`,
+        );
       }
 
       // 0. Simpan Pengembalian Sisa Fisik UJ jika dikirim dalam payload
@@ -549,8 +586,9 @@ export class CashierSettlementService {
         if (uj) {
           const retAmount = MoneyHelper.toAmount(dto.ujReturnAmount);
           const defaultDriver =
-            spj.crewAssignments?.find((c) => c.role === CrewAssignmentRole.DRIVER) ||
-            spj.crewAssignments?.[0];
+            spj.crewAssignments?.find(
+              (c) => c.role === CrewAssignmentRole.DRIVER,
+            ) || spj.crewAssignments?.[0];
 
           const ujReturn = manager.create(SpjUjReturnEntity, {
             spjUjId: uj.id,
@@ -583,14 +621,15 @@ export class CashierSettlementService {
       const periodKey = this.getPeriodKey(new Date());
       if (dto.remittances && dto.remittances.length > 0) {
         for (const remDto of dto.remittances) {
-          const remNo = await this.documentSequenceService.getNextDocumentNumber(
-            'REMITTANCE',
-            periodKey,
-            `REM/${periodKey}`,
-            4,
-            spj.companyId,
-            manager,
-          );
+          const remNo =
+            await this.documentSequenceService.getNextDocumentNumber(
+              'REMITTANCE',
+              periodKey,
+              `REM/${periodKey}`,
+              4,
+              spj.companyId,
+              manager,
+            );
 
           const remittance = manager.create(CrewCashRemittanceEntity, {
             companyId: spj.companyId,
@@ -606,17 +645,21 @@ export class CashierSettlementService {
             notes: remDto.notes,
           });
 
-          const savedRemittance: CrewCashRemittanceEntity = await manager.save(remittance);
+          const savedRemittance: CrewCashRemittanceEntity =
+            await manager.save(remittance);
 
           // Simpan alokasi ke deklarasi penerimaan
           if (remDto.allocations && remDto.allocations.length > 0) {
             for (const allocDto of remDto.allocations) {
-              const allocation = manager.create(CrewCashRemittanceAllocationEntity, {
-                remittanceId: savedRemittance.id,
-                revenueDeclarationId: allocDto.revenueDeclarationId,
-                allocatedAmount: allocDto.allocatedAmount,
-                notes: allocDto.notes,
-              });
+              const allocation = manager.create(
+                CrewCashRemittanceAllocationEntity,
+                {
+                  remittanceId: savedRemittance.id,
+                  revenueDeclarationId: allocDto.revenueDeclarationId,
+                  allocatedAmount: allocDto.allocatedAmount,
+                  notes: allocDto.notes,
+                },
+              );
               await manager.save(allocation);
             }
           }
@@ -640,19 +683,23 @@ export class CashierSettlementService {
       const totalCashReceived = summary.cashDesk.totalCashReceived;
 
       // 3. Siapkan atau update dokumen Settlement
-      let settlement = await manager.findOne<CrewCashSettlementEntity>(CrewCashSettlementEntity, {
-        where: { spjId: spj.id },
-      });
+      let settlement = await manager.findOne<CrewCashSettlementEntity>(
+        CrewCashSettlementEntity,
+        {
+          where: { spjId: spj.id },
+        },
+      );
 
       if (!settlement) {
-        const settlementNo = await this.documentSequenceService.getNextDocumentNumber(
-          'SETTLEMENT',
-          periodKey,
-          `SETTLE/${periodKey}`,
-          4,
-          spj.companyId,
-          manager,
-        );
+        const settlementNo =
+          await this.documentSequenceService.getNextDocumentNumber(
+            'SETTLEMENT',
+            periodKey,
+            `SETTLE/${periodKey}`,
+            4,
+            spj.companyId,
+            manager,
+          );
 
         settlement = manager.create(CrewCashSettlementEntity, {
           companyId: spj.companyId,
@@ -678,7 +725,8 @@ export class CashierSettlementService {
       settlement.totalCashReceived = totalCashReceived;
       settlement.notes = dto.notes || settlement.notes;
 
-      const savedSettlement: CrewCashSettlementEntity = await manager.save(settlement);
+      const savedSettlement: CrewCashSettlementEntity =
+        await manager.save(settlement);
 
       // Tautkan seluruh remittances ke settlement ini
       await manager
@@ -699,35 +747,38 @@ export class CashierSettlementService {
       if (isEligibleForVerification) {
         // Terbitkan nomor BKM kasir
         if (!savedSettlement.bkmNo) {
-          savedSettlement.bkmNo = await this.documentSequenceService.getNextDocumentNumber(
-            'BKM',
-            periodKey,
-            `BKM/${periodKey}`,
-            4,
-            spj.companyId,
-            manager,
-          );
+          savedSettlement.bkmNo =
+            await this.documentSequenceService.getNextDocumentNumber(
+              'BKM',
+              periodKey,
+              `BKM/${periodKey}`,
+              4,
+              spj.companyId,
+              manager,
+            );
         }
 
         // Jika kasir membayar tunai hak kru
-        if (dto.cashPaidToCrew && summary.cashDesk.pendingMealPayments.length > 0) {
-          savedSettlement.bkkNo = await this.documentSequenceService.getNextDocumentNumber(
-            'BKK',
-            periodKey,
-            `BKK/${periodKey}`,
-            4,
-            spj.companyId,
-            manager,
-          );
+        if (
+          dto.cashPaidToCrew &&
+          summary.cashDesk.pendingMealPayments.length > 0
+        ) {
+          savedSettlement.bkkNo =
+            await this.documentSequenceService.getNextDocumentNumber(
+              'BKK',
+              periodKey,
+              `BKK/${periodKey}`,
+              4,
+              spj.companyId,
+              manager,
+            );
 
           for (const pay of summary.cashDesk.pendingMealPayments) {
             pay.status = CrewMealPaymentStatus.PAID;
             pay.paidAt = new Date();
             pay.cashAccountId = dto.cashAccountId;
             pay.receiptRef = savedSettlement.bkkNo;
-            totalCashPaid = Number(
-              MoneyHelper.add(totalCashPaid, pay.amount),
-            );
+            totalCashPaid = Number(MoneyHelper.add(totalCashPaid, pay.amount));
             await manager.save(pay);
           }
         }
@@ -740,11 +791,12 @@ export class CashierSettlementService {
         await manager.save(savedSettlement);
 
         // 5. Update status deklarasi penerimaan SPJ menjadi VERIFIED
-        const declarations = manager && typeof manager.find === 'function'
-          ? await manager.find(SpjRevenueDeclarationEntity, {
-              where: { spjId: spj.id },
-            })
-          : [];
+        const declarations =
+          manager && typeof manager.find === 'function'
+            ? await manager.find(SpjRevenueDeclarationEntity, {
+                where: { spjId: spj.id },
+              })
+            : [];
         for (const decl of declarations) {
           if (decl.status !== SpjRevenueDeclarationStatus.VERIFIED) {
             decl.status = SpjRevenueDeclarationStatus.VERIFIED;
@@ -756,14 +808,15 @@ export class CashierSettlementService {
 
         // 6. Sinkronisasi AR Invoice tiket agen yang dititipkan tunai ke kru (CASH_TO_CREW)
         // Karena kasir pool telah menerima fisik kasnya, invoice AR resmi lunas (PAID)
-        const arInvoices = manager && typeof manager.find === 'function'
-          ? await manager.find(ArInvoiceEntity, {
-              where: {
-                tripId: spj.id,
-                settlementType: AgentSettlementType.CASH_TO_CREW,
-              },
-            })
-          : [];
+        const arInvoices =
+          manager && typeof manager.find === 'function'
+            ? await manager.find(ArInvoiceEntity, {
+                where: {
+                  tripId: spj.id,
+                  settlementType: AgentSettlementType.CASH_TO_CREW,
+                },
+              })
+            : [];
         for (const ar of arInvoices) {
           if (ar.status !== ArInvoiceStatus.PAID) {
             ar.status = ArInvoiceStatus.PAID;
@@ -811,18 +864,31 @@ export class CashierSettlementService {
     });
 
     // Otomasi pembekuan & posting jurnal akrual Uang Koordinasi Lapangan saat kasir menyelesaikan SPJ (SETTLED)
-    if (this.coordinationFeesService && result.status === CrewCashSettlementStatus.VERIFIED) {
+    if (
+      this.coordinationFeesService &&
+      result.status === CrewCashSettlementStatus.VERIFIED
+    ) {
       try {
         const effectiveJournalDate =
           dto.journalDate ||
           (result.spj?.operationallyCompletedAt
-            ? new Date(result.spj.operationallyCompletedAt).toISOString().split('T')[0]
+            ? new Date(result.spj.operationallyCompletedAt)
+                .toISOString()
+                .split('T')[0]
             : result.spj?.issuedAt
               ? new Date(result.spj.issuedAt).toISOString().split('T')[0]
               : new Date().toISOString().split('T')[0]);
-        await this.coordinationFeesService.syncSpjCoordinationFees(dto.spjId, cashierId, effectiveJournalDate, true);
+        await this.coordinationFeesService.syncSpjCoordinationFees(
+          dto.spjId,
+          cashierId,
+          effectiveJournalDate,
+          true,
+        );
       } catch (korErr) {
-        console.error('Error syncing coordination fees on cashier settlement:', korErr);
+        console.error(
+          'Error syncing coordination fees on cashier settlement:',
+          korErr,
+        );
       }
     }
 
@@ -888,15 +954,23 @@ export class CashierSettlementService {
     const charterAcc = accountMap.get('42101') || accountMap.get('12101');
 
     if (!kasPoolAcc || !ujAcc) {
-      throw new BadRequestException('Akun Kas Pool atau UJ Kru tidak ditemukan dalam bagan akun COA.');
+      throw new BadRequestException(
+        'Akun Kas Pool atau UJ Kru tidak ditemukan dalam bagan akun COA.',
+      );
     }
 
     // Auto-map Cost Center & Dimensi SPJ
     let costCenterId = spj.costCenterId;
     if (!costCenterId) {
-      const ccCode = spj.serviceType === TripServiceType.AKAP ? 'CC-OPS-AKAP' : 'CC-OPS-WISATA';
+      const ccCode =
+        spj.serviceType === TripServiceType.AKAP
+          ? 'CC-OPS-AKAP'
+          : 'CC-OPS-WISATA';
       if (typeof manager?.query === 'function') {
-        const ccRows = await manager.query(`SELECT id FROM "cost_centers" WHERE code = $1 LIMIT 1`, [ccCode]);
+        const ccRows = await manager.query(
+          `SELECT id FROM "cost_centers" WHERE code = $1 LIMIT 1`,
+          [ccCode],
+        );
         if (ccRows && ccRows.length > 0) costCenterId = ccRows[0].id;
       }
     }
@@ -971,16 +1045,25 @@ export class CashierSettlementService {
     }
 
     // Tambahkan Beban Kompensasi Kru yang dibayarkan tunai oleh kasir meja garasi
-    if (MoneyHelper.isGreaterThan(settlement.totalCashPaid, 0) && summary.cashDesk.pendingMealPayments) {
+    if (
+      MoneyHelper.isGreaterThan(settlement.totalCashPaid, 0) &&
+      summary.cashDesk.pendingMealPayments
+    ) {
       for (const pay of summary.cashDesk.pendingMealPayments) {
         let acc = accountMap.get('53101'); // Default Uang Makan & Perpal Kru
         if (pay.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE) {
           acc = accountMap.get('53102') || acc;
-        } else if (pay.paymentCategory === CrewMealPaymentCategory.FULL_SEAT_BONUS) {
+        } else if (
+          pay.paymentCategory === CrewMealPaymentCategory.FULL_SEAT_BONUS
+        ) {
           acc = accountMap.get('53103') || acc;
-        } else if (pay.paymentCategory === CrewMealPaymentCategory.CARGO_COMMISSION) {
+        } else if (
+          pay.paymentCategory === CrewMealPaymentCategory.CARGO_COMMISSION
+        ) {
           acc = accountMap.get('53104') || acc;
-        } else if (pay.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE) {
+        } else if (
+          pay.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE
+        ) {
           acc = accountMap.get('53101') || acc;
         }
 
@@ -1001,15 +1084,16 @@ export class CashierSettlementService {
     }
 
     // Akrual Kompensasi Kru yang belum dibayar tunai di kasir meja garasi (akan ditransfer via Bank Payroll)
-    const unpaidCrewPayments = manager && typeof manager.find === 'function'
-      ? await manager.find(CrewMealPaymentEntity, {
-          where: {
-            spjId: spj.id,
-            status: CrewMealPaymentStatus.PENDING,
-          },
-          relations: ['crew'],
-        })
-      : [];
+    const unpaidCrewPayments =
+      manager && typeof manager.find === 'function'
+        ? await manager.find(CrewMealPaymentEntity, {
+            where: {
+              spjId: spj.id,
+              status: CrewMealPaymentStatus.PENDING,
+            },
+            relations: ['crew'],
+          })
+        : [];
 
     const utangKruAcc = accountMap.get('23101');
     let totalUnpaidCrew = 0;
@@ -1020,9 +1104,13 @@ export class CashierSettlementService {
         let acc = accountMap.get('53101'); // Default Uang Makan & Perpal Kru
         if (pay.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE) {
           acc = accountMap.get('53102') || acc;
-        } else if (pay.paymentCategory === CrewMealPaymentCategory.FULL_SEAT_BONUS) {
+        } else if (
+          pay.paymentCategory === CrewMealPaymentCategory.FULL_SEAT_BONUS
+        ) {
           acc = accountMap.get('53103') || acc;
-        } else if (pay.paymentCategory === CrewMealPaymentCategory.CARGO_COMMISSION) {
+        } else if (
+          pay.paymentCategory === CrewMealPaymentCategory.CARGO_COMMISSION
+        ) {
           acc = accountMap.get('53104') || acc;
         }
 
@@ -1084,13 +1172,9 @@ export class CashierSettlementService {
       }
 
       if (decl.type.includes('CARGO')) {
-        totalKargoRev = Number(
-          MoneyHelper.add(totalKargoRev, decl.amount),
-        );
+        totalKargoRev = Number(MoneyHelper.add(totalKargoRev, decl.amount));
       } else if (decl.type === 'CHARTER_CASH') {
-        totalCharterRev = Number(
-          MoneyHelper.add(totalCharterRev, decl.amount),
-        );
+        totalCharterRev = Number(MoneyHelper.add(totalCharterRev, decl.amount));
       } else if ((decl as any).hasJournal) {
         // Tiket agen yang sudah terbentuk jurnal piutangnya: Kasir mengkredit Piutang Agen (12103)
         totalAgentTiketPiutangSettled = Number(
@@ -1132,7 +1216,10 @@ export class CashierSettlementService {
     }
 
     const piutangAgenOfflineAcc = accountMap.get('12103');
-    if (piutangAgenOfflineAcc && MoneyHelper.isGreaterThan(totalAgentTiketPiutangSettled, 0)) {
+    if (
+      piutangAgenOfflineAcc &&
+      MoneyHelper.isGreaterThan(totalAgentTiketPiutangSettled, 0)
+    ) {
       lines.push({
         accountId: piutangAgenOfflineAcc.id,
         debit: 0,
@@ -1203,13 +1290,18 @@ export class CashierSettlementService {
     actorId: string,
   ): Promise<CrewCashSettlementEntity> {
     return this.dataSource.transaction(async (manager) => {
-      const settlement = await manager.findOne<CrewCashSettlementEntity>(CrewCashSettlementEntity, {
-        where: { id: settlementId },
-        relations: ['spj', 'spj.vehicle'],
-      });
+      const settlement = await manager.findOne<CrewCashSettlementEntity>(
+        CrewCashSettlementEntity,
+        {
+          where: { id: settlementId },
+          relations: ['spj', 'spj.vehicle'],
+        },
+      );
 
       if (!settlement) {
-        throw new NotFoundException(`Settlement '${settlementId}' tidak ditemukan.`);
+        throw new NotFoundException(
+          `Settlement '${settlementId}' tidak ditemukan.`,
+        );
       }
 
       if (settlement.status === CrewCashSettlementStatus.VERIFIED) {
@@ -1224,14 +1316,22 @@ export class CashierSettlementService {
       });
 
       if (!account11999 || !kasPoolAcc) {
-        throw new BadRequestException('Akun penampung 11999 atau 11101 tidak ditemukan dalam COA.');
+        throw new BadRequestException(
+          'Akun penampung 11999 atau 11101 tidak ditemukan dalam COA.',
+        );
       }
 
       let costCenterId = settlement.spj?.costCenterId;
       if (!costCenterId && settlement.spj) {
-        const ccCode = settlement.spj.serviceType === TripServiceType.AKAP ? 'CC-OPS-AKAP' : 'CC-OPS-WISATA';
+        const ccCode =
+          settlement.spj.serviceType === TripServiceType.AKAP
+            ? 'CC-OPS-AKAP'
+            : 'CC-OPS-WISATA';
         if (typeof manager?.query === 'function') {
-          const ccRows = await manager.query(`SELECT id FROM "cost_centers" WHERE code = $1 LIMIT 1`, [ccCode]);
+          const ccRows = await manager.query(
+            `SELECT id FROM "cost_centers" WHERE code = $1 LIMIT 1`,
+            [ccCode],
+          );
           if (ccRows && ccRows.length > 0) costCenterId = ccRows[0].id;
         }
       }
@@ -1266,9 +1366,7 @@ export class CashierSettlementService {
         {
           accountId: kasPoolAcc.id,
           debit: 0,
-          credit: Number(
-            MoneyHelper.add(settlement.totalCashReceived, diff),
-          ),
+          credit: Number(MoneyHelper.add(settlement.totalCashReceived, diff)),
           description: `Kliring alokasi penerimaan SPJ ${settlement.spj?.spjNo}`,
           tripId: settlement.spj?.id,
           vehicleId: settlement.spj?.vehicleId,

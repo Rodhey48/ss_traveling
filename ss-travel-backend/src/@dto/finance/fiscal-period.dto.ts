@@ -11,7 +11,6 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { FiscalPeriodStatus } from '../../@models/finance/fiscal-period.entity';
-import { FiscalYearStatus } from '../../@models/finance/fiscal-year.entity';
 
 export class CreateFiscalYearDto {
   @ApiProperty({ description: 'Tahun fiskal', example: 2026 })
@@ -21,16 +20,26 @@ export class CreateFiscalYearDto {
   @Max(2100)
   year!: number;
 
-  @ApiProperty({ description: 'Tanggal mulai tahun fiskal (YYYY-MM-DD)', example: '2026-01-01' })
+  @ApiProperty({
+    description: 'Tanggal mulai tahun fiskal (YYYY-MM-DD)',
+    example: '2026-01-01',
+  })
   @IsNotEmpty()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format tanggal harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format tanggal harus YYYY-MM-DD',
+  })
   startDate!: string;
 
-  @ApiProperty({ description: 'Tanggal akhir tahun fiskal (YYYY-MM-DD)', example: '2026-12-31' })
+  @ApiProperty({
+    description: 'Tanggal akhir tahun fiskal (YYYY-MM-DD)',
+    example: '2026-12-31',
+  })
   @IsNotEmpty()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format tanggal harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format tanggal harus YYYY-MM-DD',
+  })
   endDate!: string;
 
   @ApiPropertyOptional({ description: 'Company ID' })
@@ -45,7 +54,9 @@ export class UpdateFiscalPeriodStatusDto {
   @IsEnum(FiscalPeriodStatus)
   status!: FiscalPeriodStatus;
 
-  @ApiPropertyOptional({ description: 'Alasan penutupan atau pembukaan kembali periode' })
+  @ApiPropertyOptional({
+    description: 'Alasan penutupan atau pembukaan kembali periode',
+  })
   @IsOptional()
   @IsString()
   reason?: string;

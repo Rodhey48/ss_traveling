@@ -6,7 +6,10 @@ import {
   IsUUID,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { FundTransferType, FundTransferStatus } from '../../@models/finance/finance.enums';
+import {
+  FundTransferType,
+  FundTransferStatus,
+} from '../../@models/finance/finance.enums';
 
 export class CreateFundTransferDto {
   @ApiProperty({ enum: FundTransferType })

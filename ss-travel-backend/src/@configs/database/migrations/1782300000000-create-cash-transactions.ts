@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateCashTransactions1782300000000
-  implements MigrationInterface
-{
+export class CreateCashTransactions1782300000000 implements MigrationInterface {
   name = 'CreateCashTransactions1782300000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -190,9 +188,17 @@ export class CreateCashTransactions1782300000000
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS "cash_transactions" CASCADE;`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."petty_cash_category_enum";`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."cash_transaction_status_enum";`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."cash_transaction_type_enum";`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "cash_transactions" CASCADE;`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."petty_cash_category_enum";`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."cash_transaction_status_enum";`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."cash_transaction_type_enum";`,
+    );
   }
 }

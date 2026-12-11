@@ -1,9 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 
-export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
-  implements MigrationInterface
-{
+export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000 implements MigrationInterface {
   name = 'CreateTransactionTemplatesAndSeedMenuPermissions1794480000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -114,14 +112,19 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       accMap.set(a.code, a.id);
     }
 
-    const costCenters = await queryRunner.query(`SELECT id, code FROM "cost_centers"`);
+    const costCenters = await queryRunner.query(
+      `SELECT id, code FROM "cost_centers"`,
+    );
     const ccMap = new Map<string, string>();
     for (const cc of costCenters) {
       ccMap.set(cc.code, cc.id);
     }
 
-    const companies = await queryRunner.query(`SELECT id FROM "companies" LIMIT 1`);
-    const companyId = companies && companies.length > 0 ? companies[0].id : null;
+    const companies = await queryRunner.query(
+      `SELECT id FROM "companies" LIMIT 1`,
+    );
+    const companyId =
+      companies && companies.length > 0 ? companies[0].id : null;
 
     // Helper seeder
     const insertTemplate = async (
@@ -150,7 +153,9 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       if (exist && exist.length > 0) return;
 
       const defAccId = defAccCode ? accMap.get(defAccCode) || null : null;
-      const defOffsetAccId = defOffsetAccCode ? accMap.get(defOffsetAccCode) || null : null;
+      const defOffsetAccId = defOffsetAccCode
+        ? accMap.get(defOffsetAccCode) || null
+        : null;
       const defCcId = defCcCode ? ccMap.get(defCcCode) || null : null;
 
       await queryRunner.query(
@@ -201,10 +206,10 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       '55101', // Beban Servis & Perawatan Rutin Armada
       '21102', // Utang Vendor Suku Cadang & Bengkel Rekanan
       'CC-MNT-GARASI',
-      true,  // Wajib Armada Bus!
+      true, // Wajib Armada Bus!
       false, // Tidak wajib SPJ
-      true,  // Wajib Cost Center!
-      true,  // Wajib Nama Vendor Bengkel!
+      true, // Wajib Cost Center!
+      true, // Wajib Nama Vendor Bengkel!
       'Overhaul pendingin radiator & servis berkala mesin',
       'No. Surat Perintah Kerja (SPK) bengkel atau rincian nota sparepart...',
       1,
@@ -223,8 +228,8 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       'CC-ADM-HQ',
       false,
       false,
-      true,  // Wajib Cost Center!
-      true,  // Wajib Keterangan Penerima / Payroll!
+      true, // Wajib Cost Center!
+      true, // Wajib Keterangan Penerima / Payroll!
       'Payroll gaji pokok staf kantor & teknisi pool bulan ini',
       'Rincian rekap payroll karyawan kantor dan bengkel...',
       2,
@@ -261,7 +266,7 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       '57101', // Beban Legalitas, Pajak STNK, & KIR Armada
       '21101',
       'CC-MNT-GARASI',
-      true,  // Wajib Armada Bus!
+      true, // Wajib Armada Bus!
       false,
       true,
       true,
@@ -281,10 +286,10 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       '55101',
       '21101',
       'CC-OPS-AKAP',
-      true,  // Wajib Armada Bus!
-      true,  // Wajib SPJ!
-      true,  // Wajib Cost Center!
-      true,  // Wajib Vendor Derek!
+      true, // Wajib Armada Bus!
+      true, // Wajib SPJ!
+      true, // Wajib Cost Center!
+      true, // Wajib Vendor Derek!
       'Biaya derek resmi tol Trans Jawa evakuasi armada mogok',
       'Nomor surat jalan derek tol dan nomor SPJ darurat...',
       5,
@@ -302,10 +307,10 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       '53101', // Beban Uang Makan Kru Bus (SPJ)
       null,
       'CC-OPS-AKAP',
-      true,  // Wajib Armada Bus!
-      true,  // Wajib SPJ Terkait!
-      true,  // Wajib Cost Center!
-      true,  // Wajib Penerima Kru!
+      true, // Wajib Armada Bus!
+      true, // Wajib SPJ Terkait!
+      true, // Wajib Cost Center!
+      true, // Wajib Penerima Kru!
       'Tambahan uang saku/tol operasional kru perjalanan dinas',
       'Catatan alasan penambahan UJ di jalan...',
       1,
@@ -342,7 +347,7 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       '53106', // Beban Insentif Langsir & Dinas Teknis Kru
       null,
       'CC-MNT-GARASI',
-      true,  // Wajib Bus yang dilangsir!
+      true, // Wajib Bus yang dilangsir!
       false,
       true,
       true,
@@ -382,7 +387,7 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       '55101',
       null,
       'CC-MNT-GARASI',
-      true,  // Wajib Armada Bus!
+      true, // Wajib Armada Bus!
       false,
       true,
       true,
@@ -423,10 +428,10 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       '42101', // Pendapatan Sewa Bus Pariwisata / Charter
       '12101', // Piutang Sewa Charter Bus Wisata
       'CC-OPS-WISATA',
-      true,  // Wajib Armada Bus!
-      true,  // Wajib SPJ Wisata Terkait!
+      true, // Wajib Armada Bus!
+      true, // Wajib SPJ Wisata Terkait!
       true,
-      true,  // Wajib Customer!
+      true, // Wajib Customer!
       'Sewa bus pariwisata drop-off bandara & tour wisata',
       'Nomor surat perjanjian kontrak sewa pariwisata...',
       1,
@@ -444,9 +449,9 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       '12101',
       'CC-OPS-AKAP',
       false,
-      true,  // Wajib SPJ Penjualan Tiket!
+      true, // Wajib SPJ Penjualan Tiket!
       true,
-      true,  // Wajib Nama Mitra Agen!
+      true, // Wajib Nama Mitra Agen!
       'Setoran penjualan tiket penumpang bus AKAP periode berjalan',
       'Rekap nomor seri tiket penumpang agen...',
       2,
@@ -466,7 +471,7 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       false,
       false,
       true,
-      true,  // Wajib Pengirim / Klien Kargo!
+      true, // Wajib Pengirim / Klien Kargo!
       'Tagihan pengiriman paket kargo & sepeda motor bagasi bus',
       'Daftar nomor resi pengiriman kargo...',
       3,
@@ -486,7 +491,7 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
       false,
       false,
       true,
-      true,  // Wajib Penyewa Lahan/Pengiklan!
+      true, // Wajib Penyewa Lahan/Pengiklan!
       'Sewa bulanan ruang kios garasi Ciputat & promosi iklan bus',
       'Nomor kontrak sewa lahan atau perjanjian periklanan...',
       4,
@@ -551,12 +556,45 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
     }
 
     const targetRoles = [
-      { name: 'SUPER_ADMIN', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true } },
-      { name: 'DIRECTOR', perms: { isRead: true, isCreate: false, isUpdate: false, isDelete: false } },
-      { name: 'FINANCE_MANAGER', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true } },
-      { name: 'ACCOUNTANT', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true } },
-      { name: 'FINANCE_AR_AP', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: false } },
-      { name: 'POOL_CASHIER', perms: { isRead: true, isCreate: false, isUpdate: false, isDelete: false } },
+      {
+        name: 'SUPER_ADMIN',
+        perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true },
+      },
+      {
+        name: 'DIRECTOR',
+        perms: {
+          isRead: true,
+          isCreate: false,
+          isUpdate: false,
+          isDelete: false,
+        },
+      },
+      {
+        name: 'FINANCE_MANAGER',
+        perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true },
+      },
+      {
+        name: 'ACCOUNTANT',
+        perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true },
+      },
+      {
+        name: 'FINANCE_AR_AP',
+        perms: {
+          isRead: true,
+          isCreate: true,
+          isUpdate: true,
+          isDelete: false,
+        },
+      },
+      {
+        name: 'POOL_CASHIER',
+        perms: {
+          isRead: true,
+          isCreate: false,
+          isUpdate: false,
+          isDelete: false,
+        },
+      },
     ];
 
     for (const tr of targetRoles) {
@@ -571,7 +609,15 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
             `INSERT INTO "role-menus"
               ("id", "roleId", "menuId", "isRead", "isCreate", "isUpdate", "isDelete", "is_active", "createdAt", "updatedAt")
              VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW(), NOW())`,
-            [uuidv4(), rId, menuId, tr.perms.isRead, tr.perms.isCreate, tr.perms.isUpdate, tr.perms.isDelete],
+            [
+              uuidv4(),
+              rId,
+              menuId,
+              tr.perms.isRead,
+              tr.perms.isCreate,
+              tr.perms.isUpdate,
+              tr.perms.isDelete,
+            ],
           );
         }
       }
@@ -585,7 +631,9 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
     );
     if (menu && menu.length > 0) {
       const menuId = menu[0].id;
-      await queryRunner.query(`DELETE FROM "role-menus" WHERE "menuId" = $1`, [menuId]);
+      await queryRunner.query(`DELETE FROM "role-menus" WHERE "menuId" = $1`, [
+        menuId,
+      ]);
       await queryRunner.query(`DELETE FROM "menus" WHERE id = $1`, [menuId]);
     }
 
@@ -607,6 +655,8 @@ export class CreateTransactionTemplatesAndSeedMenuPermissions1794480000000
     await queryRunner.query(`DROP TABLE IF EXISTS "transaction_templates";`);
 
     // 4. Drop Enum
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."template_document_type_enum";`);
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."template_document_type_enum";`,
+    );
   }
 }

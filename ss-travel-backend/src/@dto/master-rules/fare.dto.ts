@@ -11,22 +11,34 @@ import {
 } from 'class-validator';
 
 export class CreateFareSeasonDto {
-  @ApiProperty({ example: 'LEBARAN_2026', description: 'Kode unik musim tarif' })
+  @ApiProperty({
+    example: 'LEBARAN_2026',
+    description: 'Kode unik musim tarif',
+  })
   @IsString()
   @IsNotEmpty()
   code!: string;
 
-  @ApiProperty({ example: 'Tuslah Lebaran H-7 s/d H+7', description: 'Nama musim tarif' })
+  @ApiProperty({
+    example: 'Tuslah Lebaran H-7 s/d H+7',
+    description: 'Nama musim tarif',
+  })
   @IsString()
   @IsNotEmpty()
   name!: string;
 
-  @ApiProperty({ example: '2026-03-15', description: 'Tanggal mulai (YYYY-MM-DD)' })
+  @ApiProperty({
+    example: '2026-03-15',
+    description: 'Tanggal mulai (YYYY-MM-DD)',
+  })
   @IsDateString()
   @IsNotEmpty()
   startDate!: string;
 
-  @ApiProperty({ example: '2026-03-31', description: 'Tanggal selesai (YYYY-MM-DD)' })
+  @ApiProperty({
+    example: '2026-03-31',
+    description: 'Tanggal selesai (YYYY-MM-DD)',
+  })
   @IsDateString()
   @IsNotEmpty()
   endDate!: string;
@@ -75,7 +87,9 @@ export class CreateFareMatrixDto {
   @IsNotEmpty()
   fareSeasonId!: string;
 
-  @ApiPropertyOptional({ description: 'ID Master Rute Trayek (opsional jika spesifik rute)' })
+  @ApiPropertyOptional({
+    description: 'ID Master Rute Trayek (opsional jika spesifik rute)',
+  })
   @IsUUID()
   @IsOptional()
   routeId?: string;
@@ -185,7 +199,10 @@ export class FareCalculationQueryDto {
   @IsNotEmpty()
   seatClassId!: string;
 
-  @ApiPropertyOptional({ example: '2026-03-20', description: 'Tanggal Keberangkatan (default hari ini)' })
+  @ApiPropertyOptional({
+    example: '2026-03-20',
+    description: 'Tanggal Keberangkatan (default hari ini)',
+  })
   @IsDateString()
   @IsOptional()
   travelDate?: string;

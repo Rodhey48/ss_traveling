@@ -99,10 +99,22 @@ export class JournalEntryEntity extends BaseEntity {
   @JoinColumn({ name: 'reversal_of_id' })
   reversalOf?: JournalEntryEntity;
 
-  @Column({ type: 'numeric', precision: 20, scale: 2, name: 'total_debit', default: '0.00' })
+  @Column({
+    type: 'numeric',
+    precision: 20,
+    scale: 2,
+    name: 'total_debit',
+    default: '0.00',
+  })
   totalDebit!: string;
 
-  @Column({ type: 'numeric', precision: 20, scale: 2, name: 'total_credit', default: '0.00' })
+  @Column({
+    type: 'numeric',
+    precision: 20,
+    scale: 2,
+    name: 'total_credit',
+    default: '0.00',
+  })
   totalCredit!: string;
 
   @OneToMany(() => JournalLineEntity, (line) => line.journalEntry, {

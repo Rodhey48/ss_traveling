@@ -30,7 +30,11 @@ import { JournalReversalService } from '../../finance/services/journal-reversal.
 import { DocumentSequenceService } from '../../finance/services/document-sequence.service';
 import { CoordinationFeesService } from '../../finance/services/coordination-fees.service';
 import { AccountEntity } from '../../@models/finance/account.entity';
-import { AgentEntity, AgentType, AgentSettlementType } from '../../@models/master-rules/agent.entity';
+import {
+  AgentEntity,
+  AgentType,
+  AgentSettlementType,
+} from '../../@models/master-rules/agent.entity';
 import { BankAccountEntity } from '../../@models/finance/bank-account.entity';
 import { JournalSourceType } from '../../@models/finance/journal-entry.entity';
 import { ArInvoiceEntity } from '../../@models/finance/ar-invoice.entity';
@@ -83,8 +87,13 @@ export class SpjRevenueService {
     if (!legId) return;
     const leg = await this.legRepo.findOne({ where: { id: legId } });
     if (!leg) return;
-    const declarations = await this.revRepo.find({ where: { spjLegId: legId } });
-    const totalPax = declarations.reduce((acc, d) => acc + (d.ticketCount || 0), 0);
+    const declarations = await this.revRepo.find({
+      where: { spjLegId: legId },
+    });
+    const totalPax = declarations.reduce(
+      (acc, d) => acc + (d.ticketCount || 0),
+      0,
+    );
     leg.passengerCount = totalPax;
     await this.legRepo.save(leg);
   }
@@ -120,8 +129,10 @@ export class SpjRevenueService {
     ]);
 
     for (const d of declarations) {
-      (d as any).arInvoice = arInvoices.find((ar) => ar.sourceId === d.id) || null;
-      (d as any).apInvoice = apInvoices.find((ap) => ap.sourceId === d.id) || null;
+      (d as any).arInvoice =
+        arInvoices.find((ar) => ar.sourceId === d.id) || null;
+      (d as any).apInvoice =
+        apInvoices.find((ap) => ap.sourceId === d.id) || null;
     }
 
     return declarations;
@@ -145,12 +156,16 @@ export class SpjRevenueService {
     }
 
     if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat menambahkan deklarasi penerimaan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat menambahkan deklarasi penerimaan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     const amount = MoneyHelper.toAmount(dto.amount);
     if (MoneyHelper.toDecimal(amount).lte(0)) {
-      throw new BadRequestException('Nominal penerimaan harus lebih besar dari 0.');
+      throw new BadRequestException(
+        'Nominal penerimaan harus lebih besar dari 0.',
+      );
     }
 
     let commissionPercentage = '0.00';
@@ -162,7 +177,10 @@ export class SpjRevenueService {
       dto.declarationType === SpjRevenueDeclarationType.CARGO_BOX;
 
     if (isCargo) {
-      if (dto.crewCommissionAmount !== undefined && Number(dto.crewCommissionAmount) >= 0) {
+      if (
+        dto.crewCommissionAmount !== undefined &&
+        Number(dto.crewCommissionAmount) >= 0
+      ) {
         commissionAmount = MoneyHelper.toAmount(dto.crewCommissionAmount);
         const grossNum = Number(amount);
         const commNum = Number(commissionAmount);
@@ -188,7 +206,9 @@ export class SpjRevenueService {
 
     let agentEntity: AgentEntity | null = null;
     if (dto.agentId) {
-      agentEntity = await this.agentRepo.findOne({ where: { id: dto.agentId } });
+      agentEntity = await this.agentRepo.findOne({
+        where: { id: dto.agentId },
+      });
     }
 
     const agentCommission = dto.agentCommissionAmount
@@ -221,7 +241,9 @@ export class SpjRevenueService {
       agentId: dto.agentId,
       seatClassId: dto.seatClassId,
       ticketCount: dto.ticketCount,
-      ticketPrice: dto.ticketPrice ? MoneyHelper.toAmount(dto.ticketPrice) : undefined,
+      ticketPrice: dto.ticketPrice
+        ? MoneyHelper.toAmount(dto.ticketPrice)
+        : undefined,
       agentCommissionAmount: agentCommission,
       settlementType,
       bankAccountId: dto.bankAccountId,
@@ -234,13 +256,16 @@ export class SpjRevenueService {
     // Jika ada komisi kargo kru, otomatis daftarkan hak kompensasi kru di crew_meal_payments
     if (isCargo && MoneyHelper.toDecimal(commissionAmount).gt(0)) {
       let recipientCrew = dto.recipientCrewAssignmentId
-        ? spj.crewAssignments?.find((c) => c.id === dto.recipientCrewAssignmentId)
+        ? spj.crewAssignments?.find(
+            (c) => c.id === dto.recipientCrewAssignmentId,
+          )
         : undefined;
 
       if (!recipientCrew) {
         recipientCrew =
-          spj.crewAssignments?.find((c) => c.role === CrewAssignmentRole.DRIVER) ||
-          spj.crewAssignments?.[0];
+          spj.crewAssignments?.find(
+            (c) => c.role === CrewAssignmentRole.DRIVER,
+          ) || spj.crewAssignments?.[0];
       }
 
       if (recipientCrew?.crewId) {
@@ -339,12 +364,11 @@ export class SpjRevenueService {
             );
           }
 
-          const effectiveJournalDate =
-            spj.operationallyCompletedAt
-              ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
-              : spj.issuedAt
-                ? new Date(spj.issuedAt).toISOString().split('T')[0]
-                : new Date().toISOString().split('T')[0];
+          const effectiveJournalDate = spj.operationallyCompletedAt
+            ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
+            : spj.issuedAt
+              ? new Date(spj.issuedAt).toISOString().split('T')[0]
+              : new Date().toISOString().split('T')[0];
 
           const jv = await this.accountingPostingService.postJournal(
             {
@@ -368,13 +392,14 @@ export class SpjRevenueService {
 
           // 1. Dokumen AR Invoice (Tagihan Penjualan Tiket ke Agen - Omzet Bruto)
           try {
-            const invoiceNo = await this.documentSequenceService.getNextDocumentNumber(
-              'AR_INVOICE',
-              yearMonth,
-              `INV/AR/${yearMonth}`,
-              4,
-              spj.companyId,
-            );
+            const invoiceNo =
+              await this.documentSequenceService.getNextDocumentNumber(
+                'AR_INVOICE',
+                yearMonth,
+                `INV/AR/${yearMonth}`,
+                4,
+                spj.companyId,
+              );
 
             const arInvoice = this.arInvoiceRepo.create({
               companyId: spj.companyId,
@@ -388,7 +413,9 @@ export class SpjRevenueService {
               taxAmount: 0,
               totalAmount: Number(amount),
               paidAmount: 0,
-              sourceType: isOnlineOta ? ArSourceType.OTA_SETTLEMENT : ArSourceType.OTHER,
+              sourceType: isOnlineOta
+                ? ArSourceType.OTA_SETTLEMENT
+                : ArSourceType.OTHER,
               sourceId: savedDeclaration.id,
               settlementType: settlementType,
               tripId: spj.id,
@@ -405,14 +432,19 @@ export class SpjRevenueService {
               description: `Penjualan ${dto.ticketCount || 1} Tiket AKAP - ${agentEntity?.name || 'Mitra Agen'} (${spj.spjNo})`,
               accountId: revenueAcc.id,
               qty: dto.ticketCount || 1,
-              unitPrice: Number(dto.ticketPrice || 0) || Number(amount) / (dto.ticketCount || 1),
+              unitPrice:
+                Number(dto.ticketPrice || 0) ||
+                Number(amount) / (dto.ticketCount || 1),
               amount: Number(amount),
               tripId: spj.id,
               vehicleId: spj.vehicleId,
             });
             await this.arLineRepo.save(arLine);
           } catch (arErr) {
-            console.error('Error generating AR Invoice for agent ticket:', arErr);
+            console.error(
+              'Error generating AR Invoice for agent ticket:',
+              arErr,
+            );
           }
 
           // 2. Dokumen AP Invoice (Tagihan Utang Komisi Agen) jika ada komisi
@@ -422,13 +454,14 @@ export class SpjRevenueService {
             commExpenseAcc
           ) {
             try {
-              const billNo = await this.documentSequenceService.getNextDocumentNumber(
-                'AP_INVOICE',
-                yearMonth,
-                `BILL/${yearMonth}`,
-                4,
-                spj.companyId,
-              );
+              const billNo =
+                await this.documentSequenceService.getNextDocumentNumber(
+                  'AP_INVOICE',
+                  yearMonth,
+                  `BILL/${yearMonth}`,
+                  4,
+                  spj.companyId,
+                );
 
               const apInvoice = this.apInvoiceRepo.create({
                 companyId: spj.companyId,
@@ -466,7 +499,10 @@ export class SpjRevenueService {
               });
               await this.apLineRepo.save(apLine);
             } catch (apErr) {
-              console.error('Error generating AP Invoice for agent commission:', apErr);
+              console.error(
+                'Error generating AP Invoice for agent commission:',
+                apErr,
+              );
             }
           }
         }
@@ -482,9 +518,15 @@ export class SpjRevenueService {
 
     if (this.coordinationFeesService) {
       try {
-        await this.coordinationFeesService.syncSpjCoordinationFees(savedDeclaration.spjId, userId);
+        await this.coordinationFeesService.syncSpjCoordinationFees(
+          savedDeclaration.spjId,
+          userId,
+        );
       } catch (syncErr) {
-        console.error('Error auto-syncing coordination fees on revenue create:', syncErr);
+        console.error(
+          'Error auto-syncing coordination fees on revenue create:',
+          syncErr,
+        );
       }
     }
 
@@ -506,11 +548,15 @@ export class SpjRevenueService {
     });
 
     if (!declaration) {
-      throw new NotFoundException(`Deklarasi penerimaan ID '${declarationId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Deklarasi penerimaan ID '${declarationId}' tidak ditemukan.`,
+      );
     }
 
     if (declaration.status === SpjRevenueDeclarationStatus.VERIFIED) {
-      throw new BadRequestException('Deklarasi penerimaan ini sudah diverifikasi sebelumnya.');
+      throw new BadRequestException(
+        'Deklarasi penerimaan ini sudah diverifikasi sebelumnya.',
+      );
     }
 
     // PENTING (Anti-Double-Counting): Untuk CASH_TO_CREW, uang tunai dibawa oleh kru dan ditagih
@@ -546,9 +592,12 @@ export class SpjRevenueService {
         declaration.settlementType === AgentSettlementType.BANK_TRANSFER ||
         dto.bankAccountId
       ) {
-        const targetBankAccountId = dto.bankAccountId || declaration.bankAccountId;
+        const targetBankAccountId =
+          dto.bankAccountId || declaration.bankAccountId;
         if (!targetBankAccountId) {
-          throw new BadRequestException('Rekening bank tujuan penerimaan harus dipilih untuk verifikasi transfer bank.');
+          throw new BadRequestException(
+            'Rekening bank tujuan penerimaan harus dipilih untuk verifikasi transfer bank.',
+          );
         }
 
         const bankAcc = await this.bankAccountRepo.findOne({
@@ -673,7 +722,10 @@ export class SpjRevenueService {
           await this.arInvoiceRepo.save(linkedAr);
         }
       } catch (syncErr) {
-        console.error('Error syncing AR Invoice on revenue verification:', syncErr);
+        console.error(
+          'Error syncing AR Invoice on revenue verification:',
+          syncErr,
+        );
       }
     }
 
@@ -683,22 +735,31 @@ export class SpjRevenueService {
   /**
    * Membatalkan deklarasi penerimaan
    */
-  async delete(declarationId: string, userId: string): Promise<{ success: boolean }> {
+  async delete(
+    declarationId: string,
+    userId: string,
+  ): Promise<{ success: boolean }> {
     const declaration = await this.revRepo.findOne({
       where: { id: declarationId },
       relations: ['spj'],
     });
 
     if (!declaration) {
-      throw new NotFoundException(`Deklarasi penerimaan ID '${declarationId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Deklarasi penerimaan ID '${declarationId}' tidak ditemukan.`,
+      );
     }
 
     if (declaration.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat menghapus penerimaan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat menghapus penerimaan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     if (declaration.status === SpjRevenueDeclarationStatus.VERIFIED) {
-      throw new BadRequestException('Tidak dapat menghapus penerimaan yang sudah diverifikasi oleh Finance / Kasir Pool.');
+      throw new BadRequestException(
+        'Tidak dapat menghapus penerimaan yang sudah diverifikasi oleh Finance / Kasir Pool.',
+      );
     }
 
     const [linkedAr, linkedAp] = await Promise.all([
@@ -707,10 +768,14 @@ export class SpjRevenueService {
     ]);
 
     if (linkedAr && MoneyHelper.isGreaterThan(linkedAr.paidAmount, 0)) {
-      throw new BadRequestException('Tidak dapat menghapus tiket agen yang invoice AR-nya sudah memiliki pelunasan pembayaran.');
+      throw new BadRequestException(
+        'Tidak dapat menghapus tiket agen yang invoice AR-nya sudah memiliki pelunasan pembayaran.',
+      );
     }
     if (linkedAp && MoneyHelper.isGreaterThan(linkedAp.paidAmount, 0)) {
-      throw new BadRequestException('Tidak dapat menghapus tiket agen yang komisi AP-nya sudah dibayarkan.');
+      throw new BadRequestException(
+        'Tidak dapat menghapus tiket agen yang komisi AP-nya sudah dibayarkan.',
+      );
     }
 
     if (linkedAr) {
@@ -727,7 +792,9 @@ export class SpjRevenueService {
       try {
         await this.journalReversalService.reverseJournal(
           declaration.journalId,
-          { reason: `Penghapusan Deklarasi Tiket Agen SPJ ${declaration.spj?.spjNo || '-'}` },
+          {
+            reason: `Penghapusan Deklarasi Tiket Agen SPJ ${declaration.spj?.spjNo || '-'}`,
+          },
           userId,
           undefined,
           true,
@@ -739,7 +806,8 @@ export class SpjRevenueService {
 
     // Jika deklarasi kargo, bersihkan hak komisi kargo kru di crew_meal_payments (Anti-Phantom Payout)
     if (
-      declaration.declarationType === SpjRevenueDeclarationType.CARGO_MOTORCYCLE ||
+      declaration.declarationType ===
+        SpjRevenueDeclarationType.CARGO_MOTORCYCLE ||
       declaration.declarationType === SpjRevenueDeclarationType.CARGO_BOX
     ) {
       const cargoPayments = await this.mealPaymentRepo.find({
@@ -779,9 +847,15 @@ export class SpjRevenueService {
 
     if (this.coordinationFeesService) {
       try {
-        await this.coordinationFeesService.syncSpjCoordinationFees(spjId, userId);
+        await this.coordinationFeesService.syncSpjCoordinationFees(
+          spjId,
+          userId,
+        );
       } catch (syncErr) {
-        console.error('Error auto-syncing coordination fees on revenue delete:', syncErr);
+        console.error(
+          'Error auto-syncing coordination fees on revenue delete:',
+          syncErr,
+        );
       }
     }
     return { success: true };

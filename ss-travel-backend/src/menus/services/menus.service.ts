@@ -1,6 +1,11 @@
 import { ResponseInterface } from '@interfaces';
 import { MenusEntity, ModulesEntity, RoleMenusEntity } from '@models';
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateMenuDto, UpdateMenuDto } from '../../@dto/menu/menu.dto';
@@ -183,7 +188,9 @@ export class MenusService {
     if (!menu) throw new NotFoundException('Menu not found');
 
     if (dto.parentId && dto.parentId === id) {
-      throw new BadRequestException('Sebuah menu tidak dapat menjadi induk bagi dirinya sendiri.');
+      throw new BadRequestException(
+        'Sebuah menu tidak dapat menjadi induk bagi dirinya sendiri.',
+      );
     }
 
     Object.assign(menu, {
@@ -195,7 +202,10 @@ export class MenusService {
       isWeb: dto.isWeb !== undefined ? dto.isWeb : menu.isWeb,
       isMobile: dto.isMobile !== undefined ? dto.isMobile : menu.isMobile,
       title: dto.title !== undefined ? dto.title : menu.title,
-      availableActions: dto.availableActions !== undefined ? dto.availableActions : menu.availableActions,
+      availableActions:
+        dto.availableActions !== undefined
+          ? dto.availableActions
+          : menu.availableActions,
       aclName: dto.aclName !== undefined ? dto.aclName : menu.aclName,
     });
 

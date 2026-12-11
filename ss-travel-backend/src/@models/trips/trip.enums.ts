@@ -143,4 +143,3 @@ export enum CrewPayoutTiming {
   AT_SETTLEMENT = 'AT_SETTLEMENT',
   EARLY_DISBURSEMENT = 'EARLY_DISBURSEMENT',
 }
-

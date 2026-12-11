@@ -100,7 +100,7 @@ export class CrewMealPaymentsService {
   async create(
     spjId: string,
     dto: CreateCrewMealPaymentDto,
-    userId: string,
+    _userId: string,
   ): Promise<CrewMealPaymentEntity> {
     const spj = await this.spjRepo.findOne({ where: { id: spjId } });
     if (!spj) {
@@ -109,7 +109,9 @@ export class CrewMealPaymentsService {
 
     const amount = MoneyHelper.toAmount(dto.amount);
     if (MoneyHelper.toDecimal(amount).lte(0)) {
-      throw new BadRequestException('Nominal hak kompensasi harus lebih besar dari 0.');
+      throw new BadRequestException(
+        'Nominal hak kompensasi harus lebih besar dari 0.',
+      );
     }
 
     const payment = this.paymentRepo.create({
@@ -142,11 +144,15 @@ export class CrewMealPaymentsService {
     });
 
     if (!payment) {
-      throw new NotFoundException(`Baris hak kompensasi kru ID '${paymentId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Baris hak kompensasi kru ID '${paymentId}' tidak ditemukan.`,
+      );
     }
 
     if (payment.status === CrewMealPaymentStatus.PAID) {
-      throw new BadRequestException('Kompensasi ini telah dicairkan sebelumnya.');
+      throw new BadRequestException(
+        'Kompensasi ini telah dicairkan sebelumnya.',
+      );
     }
 
     payment.status = CrewMealPaymentStatus.PAID;
@@ -157,7 +163,9 @@ export class CrewMealPaymentsService {
     payment.paidBy = userId;
     payment.receiptRef = dto.receiptRef;
     if (dto.notes) {
-      payment.notes = payment.notes ? `${payment.notes} | ${dto.notes}` : dto.notes;
+      payment.notes = payment.notes
+        ? `${payment.notes} | ${dto.notes}`
+        : dto.notes;
     }
 
     const saved = await this.paymentRepo.save(payment);
@@ -170,13 +178,21 @@ export class CrewMealPaymentsService {
       try {
         let debitAccountId: string | undefined;
         let targetAccCode = '53101'; // Default: Beban Uang Makan & Perpal Kru
-        if (payment.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE) {
+        if (
+          payment.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE
+        ) {
           targetAccCode = '53102'; // Beban Premi Kru
-        } else if (payment.paymentCategory === CrewMealPaymentCategory.FULL_SEAT_BONUS) {
+        } else if (
+          payment.paymentCategory === CrewMealPaymentCategory.FULL_SEAT_BONUS
+        ) {
           targetAccCode = '53103'; // Beban Bonus Full Seat
-        } else if (payment.paymentCategory === CrewMealPaymentCategory.CARGO_COMMISSION) {
+        } else if (
+          payment.paymentCategory === CrewMealPaymentCategory.CARGO_COMMISSION
+        ) {
           targetAccCode = '53104'; // Beban Komisi Kargo Kru
-        } else if (payment.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE) {
+        } else if (
+          payment.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE
+        ) {
           targetAccCode = '53101'; // Beban Uang Makan / Perpal Kru
         }
 
@@ -249,7 +265,9 @@ export class CrewMealPaymentsService {
   /**
    * Otomasi Rate Snapshotting: Menyalin hak uang makan & premi dari penugasan kru ke baris pembayaran permanen
    */
-  async syncFromCrewAssignments(spjId: string): Promise<CrewMealPaymentEntity[]> {
+  async syncFromCrewAssignments(
+    spjId: string,
+  ): Promise<CrewMealPaymentEntity[]> {
     const spj = await this.spjRepo.findOne({
       where: { id: spjId },
       relations: ['crewAssignments', 'revenueDeclarations'],
@@ -260,7 +278,9 @@ export class CrewMealPaymentsService {
     }
 
     if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat menyinkronkan hak kru pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat menyinkronkan hak kru pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     for (const assignment of spj.crewAssignments) {
@@ -293,7 +313,9 @@ export class CrewMealPaymentsService {
       }
 
       // 2. Premi Ritase / Harian
-      const incentiveAmount = MoneyHelper.toAmount(assignment.incentiveSnapshot);
+      const incentiveAmount = MoneyHelper.toAmount(
+        assignment.incentiveSnapshot,
+      );
       if (MoneyHelper.toDecimal(incentiveAmount).gt(0)) {
         const existingInc = await this.paymentRepo.findOne({
           where: {
@@ -348,8 +370,9 @@ export class CrewMealPaymentsService {
 
         if (!existingCargoPayment) {
           const defaultDriver =
-            spj.crewAssignments?.find((c) => c.role === CrewAssignmentRole.DRIVER) ||
-            spj.crewAssignments?.[0];
+            spj.crewAssignments?.find(
+              (c) => c.role === CrewAssignmentRole.DRIVER,
+            ) || spj.crewAssignments?.[0];
 
           if (defaultDriver?.crewId) {
             const cargoPay = this.paymentRepo.create({
@@ -378,7 +401,7 @@ export class CrewMealPaymentsService {
   async addPerpalPayment(
     spjId: string,
     dto: AddPerpalPaymentDto,
-    userId: string,
+    _userId: string,
   ): Promise<CrewMealPaymentEntity[]> {
     const spj = await this.spjRepo.findOne({
       where: { id: spjId },
@@ -390,7 +413,9 @@ export class CrewMealPaymentsService {
     }
 
     if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat menambahkan uang perpal pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat menambahkan uang perpal pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     const days = Math.max(1, Number(dto.daysCount) || 1);
@@ -398,7 +423,9 @@ export class CrewMealPaymentsService {
     const totalAmountPerPerson = MoneyHelper.mul(ratePerDay, days);
 
     for (const assignmentId of dto.crewAssignmentIds) {
-      const assignment = spj.crewAssignments?.find((c) => c.id === assignmentId);
+      const assignment = spj.crewAssignments?.find(
+        (c) => c.id === assignmentId,
+      );
       if (!assignment || !assignment.crewId) continue;
 
       const perpalPayment = this.paymentRepo.create({
@@ -425,7 +452,7 @@ export class CrewMealPaymentsService {
   async claimFullSeatBonus(
     spjId: string,
     dto: ClaimFullSeatBonusDto,
-    userId: string,
+    _userId: string,
   ): Promise<CrewMealPaymentEntity[]> {
     const spj = await this.spjRepo.findOne({
       where: { id: spjId },
@@ -444,7 +471,9 @@ export class CrewMealPaymentsService {
     }
 
     if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat mengklaim bonus full seat pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat mengklaim bonus full seat pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     if (spj.serviceType === TripServiceType.WISATA) {
@@ -453,9 +482,16 @@ export class CrewMealPaymentsService {
       );
     }
 
-    const capacity = spj.parentSpj?.vehicle?.capacity || spj.vehicle?.capacity || 24;
-    const maxLegPax = spj.legs?.reduce((max, l) => Math.max(max, l.passengerCount || 0), 0) || 0;
-    const totalTickets = spj.revenueDeclarations?.reduce((sum, r) => sum + (r.ticketCount || 0), 0) || 0;
+    const capacity =
+      spj.parentSpj?.vehicle?.capacity || spj.vehicle?.capacity || 24;
+    const maxLegPax =
+      spj.legs?.reduce((max, l) => Math.max(max, l.passengerCount || 0), 0) ||
+      0;
+    const totalTickets =
+      spj.revenueDeclarations?.reduce(
+        (sum, r) => sum + (r.ticketCount || 0),
+        0,
+      ) || 0;
     const currentMaxPax = Math.max(maxLegPax, totalTickets);
 
     if (currentMaxPax < capacity) {
@@ -467,7 +503,9 @@ export class CrewMealPaymentsService {
     const bonusAmount = MoneyHelper.toAmount(dto.bonusAmountPerPerson);
 
     for (const assignmentId of dto.crewAssignmentIds) {
-      const assignment = spj.crewAssignments?.find((c) => c.id === assignmentId);
+      const assignment = spj.crewAssignments?.find(
+        (c) => c.id === assignmentId,
+      );
       if (!assignment || !assignment.crewId) continue;
 
       // Cek apakah sudah pernah ada bonus full seat untuk assignment ini
@@ -481,7 +519,8 @@ export class CrewMealPaymentsService {
 
       if (existing) {
         existing.amount = bonusAmount;
-        if (dto.notes) existing.notes = `Bonus Full Seat (100% Okupansi) - ${dto.notes}`;
+        if (dto.notes)
+          existing.notes = `Bonus Full Seat (100% Okupansi) - ${dto.notes}`;
         await this.paymentRepo.save(existing);
       } else {
         const bonusPay = this.paymentRepo.create({
@@ -506,22 +545,28 @@ export class CrewMealPaymentsService {
   /**
    * Menghapus baris hak kompensasi kru yang belum cair (PENDING)
    */
-  async delete(paymentId: string, userId?: string): Promise<boolean> {
+  async delete(paymentId: string, _userId?: string): Promise<boolean> {
     const payment = await this.paymentRepo.findOne({
       where: { id: paymentId },
       relations: ['spj'],
     });
 
     if (!payment) {
-      throw new NotFoundException(`Baris hak kompensasi '${paymentId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Baris hak kompensasi '${paymentId}' tidak ditemukan.`,
+      );
     }
 
     if (payment.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat menghapus hak kompensasi kru pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat menghapus hak kompensasi kru pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     if (payment.status === CrewMealPaymentStatus.PAID) {
-      throw new BadRequestException('Hak kompensasi yang sudah dicairkan atau terbayar tidak dapat dihapus.');
+      throw new BadRequestException(
+        'Hak kompensasi yang sudah dicairkan atau terbayar tidak dapat dihapus.',
+      );
     }
 
     await this.paymentRepo.remove(payment);

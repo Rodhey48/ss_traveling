@@ -1,4 +1,11 @@
-import { IsOptional, IsEnum, IsString, IsInt, Min, IsIn } from 'class-validator';
+import {
+  IsOptional,
+  IsEnum,
+  IsString,
+  IsInt,
+  Min,
+  IsIn,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -15,7 +22,9 @@ export class CashierFilterQueryDto {
   @IsEnum(CrewCashSettlementStatus)
   status?: CrewCashSettlementStatus;
 
-  @ApiPropertyOptional({ description: 'Pencarian kata kunci nomor SPJ atau nomor settlement' })
+  @ApiPropertyOptional({
+    description: 'Pencarian kata kunci nomor SPJ atau nomor settlement',
+  })
   @IsOptional()
   @IsString()
   search?: string;
@@ -30,7 +39,11 @@ export class CashierFilterQueryDto {
   @IsString()
   endDate?: string;
 
-  @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC', description: 'Urutan tanggal' })
+  @ApiPropertyOptional({
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+    description: 'Urutan tanggal',
+  })
   @IsOptional()
   @IsIn(['ASC', 'DESC'])
   sortDirection?: 'ASC' | 'DESC' = 'DESC';
@@ -59,7 +72,9 @@ export class DiscrepancyFilterQueryDto {
   @IsEnum(DiscrepancyResolutionStatus)
   resolutionStatus?: DiscrepancyResolutionStatus;
 
-  @ApiPropertyOptional({ description: 'Pencarian kata kunci nomor SPJ atau nomor selisih' })
+  @ApiPropertyOptional({
+    description: 'Pencarian kata kunci nomor SPJ atau nomor selisih',
+  })
   @IsOptional()
   @IsString()
   search?: string;
@@ -74,7 +89,11 @@ export class DiscrepancyFilterQueryDto {
   @IsString()
   endDate?: string;
 
-  @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC', description: 'Urutan tanggal' })
+  @ApiPropertyOptional({
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+    description: 'Urutan tanggal',
+  })
   @IsOptional()
   @IsIn(['ASC', 'DESC'])
   sortDirection?: 'ASC' | 'DESC' = 'DESC';

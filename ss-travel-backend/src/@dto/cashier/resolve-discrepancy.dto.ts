@@ -19,15 +19,18 @@ export class ResolveDiscrepancyDto {
   decision!: DiscrepancyResolutionDecision;
 
   @ApiPropertyOptional({
-    description: 'ID Akun Buku Besar untuk pengalihan selisih (misal 58101 Beban Selisih atau 12901 Piutang Kru)',
+    description:
+      'ID Akun Buku Besar untuk pengalihan selisih (misal 58101 Beban Selisih atau 12901 Piutang Kru)',
   })
   @IsOptional()
   @IsUUID()
   resolutionAccountId?: string;
 
   @ApiProperty({
-    description: 'Catatan dasar pertimbangan dan persetujuan resolusi Finance Manager',
-    example: 'GPS valid berhenti di SPBU Palimanan, konsumsi liter normal. Selisih disetujui dibebankan ke perusahaan sebagai dispensasi operasional.',
+    description:
+      'Catatan dasar pertimbangan dan persetujuan resolusi Finance Manager',
+    example:
+      'GPS valid berhenti di SPBU Palimanan, konsumsi liter normal. Selisih disetujui dibebankan ke perusahaan sebagai dispensasi operasional.',
   })
   @IsNotEmpty()
   @IsString()

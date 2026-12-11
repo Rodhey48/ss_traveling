@@ -41,7 +41,9 @@ export class JournalReversalService {
     entityManager?: EntityManager,
     allowOperationalReversal = false,
   ): Promise<JournalEntryEntity> {
-    const executeReversal = async (manager: EntityManager): Promise<JournalEntryEntity> => {
+    const executeReversal = async (
+      manager: EntityManager,
+    ): Promise<JournalEntryEntity> => {
       // 1. Ambil Jurnal Asal
       const original = await manager.findOne(JournalEntryEntity, {
         where: { id: journalId },
@@ -49,7 +51,9 @@ export class JournalReversalService {
       });
 
       if (!original) {
-        throw new NotFoundException(`Jurnal dengan ID '${journalId}' tidak ditemukan.`);
+        throw new NotFoundException(
+          `Jurnal dengan ID '${journalId}' tidak ditemukan.`,
+        );
       }
 
       // 2. Validasi Status: Hanya POSTED yang boleh di-reverse
@@ -82,11 +86,14 @@ export class JournalReversalService {
         ? dto.reversalDate.slice(0, 10)
         : new Date().toISOString().slice(0, 10);
 
-      const period = await this.fiscalPeriodsService.findOpenPeriodForDate(reversalDate);
+      const period =
+        await this.fiscalPeriodsService.findOpenPeriodForDate(reversalDate);
 
       // 6. Inversikan Baris Jurnal (Debit menjadi Kredit, Kredit menjadi Debit)
       if (!original.lines || original.lines.length === 0) {
-        throw new BadRequestException('Jurnal asal tidak memiliki baris transaksi untuk dibalik.');
+        throw new BadRequestException(
+          'Jurnal asal tidak memiliki baris transaksi untuk dibalik.',
+        );
       }
 
       original.lines.sort((a, b) => a.lineNo - b.lineNo);
@@ -97,14 +104,15 @@ export class JournalReversalService {
       const periodKey = `${yearPart}${monthPart}`;
       const prefix = `JV/${periodKey}`;
 
-      const journalNo = await this.documentSequenceService.getNextDocumentNumber(
-        'JOURNAL_ENTRY',
-        periodKey,
-        prefix,
-        4,
-        original.companyId,
-        manager,
-      );
+      const journalNo =
+        await this.documentSequenceService.getNextDocumentNumber(
+          'JOURNAL_ENTRY',
+          periodKey,
+          prefix,
+          4,
+          original.companyId,
+          manager,
+        );
 
       // 7. Buat Header Jurnal Pembalik
       const reversalJournal = manager.create(JournalEntryEntity, {
@@ -123,27 +131,32 @@ export class JournalReversalService {
         companyId: original.companyId,
       });
 
-      const savedReversal = await manager.save(JournalEntryEntity, reversalJournal);
+      const savedReversal = await manager.save(
+        JournalEntryEntity,
+        reversalJournal,
+      );
 
       // 8. Simpan Baris Jurnal Pembalik (Dibalik Debit <-> Kredit)
-      const reversalLines: JournalLineEntity[] = original.lines.map((origLine, idx) => {
-        return manager.create(JournalLineEntity, {
-          journalEntryId: savedReversal.id,
-          lineNo: idx + 1,
-          accountId: origLine.accountId,
-          debit: origLine.credit, // Balik
-          credit: origLine.debit, // Balik
-          description: `[REVERSAL] ${origLine.description || original.description}`,
-          businessUnitId: origLine.businessUnitId,
-          costCenterId: origLine.costCenterId,
-          profitCenterId: origLine.profitCenterId,
-          tripId: origLine.tripId,
-          tripLegId: origLine.tripLegId,
-          vehicleId: origLine.vehicleId,
-          counterpartyType: origLine.counterpartyType,
-          counterpartyId: origLine.counterpartyId,
-        });
-      });
+      const reversalLines: JournalLineEntity[] = original.lines.map(
+        (origLine, idx) => {
+          return manager.create(JournalLineEntity, {
+            journalEntryId: savedReversal.id,
+            lineNo: idx + 1,
+            accountId: origLine.accountId,
+            debit: origLine.credit, // Balik
+            credit: origLine.debit, // Balik
+            description: `[REVERSAL] ${origLine.description || original.description}`,
+            businessUnitId: origLine.businessUnitId,
+            costCenterId: origLine.costCenterId,
+            profitCenterId: origLine.profitCenterId,
+            tripId: origLine.tripId,
+            tripLegId: origLine.tripLegId,
+            vehicleId: origLine.vehicleId,
+            counterpartyType: origLine.counterpartyType,
+            counterpartyId: origLine.counterpartyId,
+          });
+        },
+      );
 
       await manager.save(JournalLineEntity, reversalLines);
 
@@ -152,7 +165,8 @@ export class JournalReversalService {
       await manager.save(JournalEntryEntity, original);
 
       // 10. Catat Accounting Event
-      const eventKey = dto.idempotencyKey || `REVERSED_${original.id}_${savedReversal.id}`;
+      const eventKey =
+        dto.idempotencyKey || `REVERSED_${original.id}_${savedReversal.id}`;
       const event = manager.create(AccountingEventEntity, {
         sourceType: original.sourceType,
         sourceId: original.sourceId || original.id,

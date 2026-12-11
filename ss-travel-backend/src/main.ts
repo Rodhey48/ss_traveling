@@ -55,7 +55,9 @@ async function bootstrap() {
 
   const port = process.env.PORT || 3000;
   await app.listen(port);
-  logger.log(`Monolithic Backend is running on: http://localhost:${port}/api/v1`);
+  logger.log(
+    `Monolithic Backend is running on: http://localhost:${port}/api/v1`,
+  );
   logger.log(`Swagger documentation: http://localhost:${port}/api/v1/docs`);
 }
 bootstrap();

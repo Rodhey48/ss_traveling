@@ -15,23 +15,35 @@ export class CreateCashAccountDto {
   @MaxLength(30)
   code!: string;
 
-  @ApiProperty({ description: 'Nama kas', example: 'Kas Operasional Pool Ciputat' })
+  @ApiProperty({
+    description: 'Nama kas',
+    example: 'Kas Operasional Pool Ciputat',
+  })
   @IsNotEmpty()
   @IsString()
   @MaxLength(100)
   name!: string;
 
-  @ApiProperty({ description: 'ID Akun GL (accounts.id)', example: 'uuid-gl-account' })
+  @ApiProperty({
+    description: 'ID Akun GL (accounts.id)',
+    example: 'uuid-gl-account',
+  })
   @IsNotEmpty()
   @IsUUID()
   accountId!: string;
 
-  @ApiPropertyOptional({ description: 'ID Petugas Kasir Penanggung Jawab', example: 'uuid-user' })
+  @ApiPropertyOptional({
+    description: 'ID Petugas Kasir Penanggung Jawab',
+    example: 'uuid-user',
+  })
   @IsOptional()
   @IsUUID()
   custodianUserId?: string;
 
-  @ApiPropertyOptional({ description: 'ID Cost Center (Pool/Bengkel)', example: 'uuid-cost-center' })
+  @ApiPropertyOptional({
+    description: 'ID Cost Center (Pool/Bengkel)',
+    example: 'uuid-cost-center',
+  })
   @IsOptional()
   @IsUUID()
   costCenterId?: string;

@@ -43,7 +43,11 @@ export class PeriodCloseCheckEntity extends BaseEntity {
   @Column({ type: 'jsonb', nullable: true })
   details?: Record<string, any>;
 
-  @Column({ type: 'timestamptz', name: 'checked_at', default: () => 'CURRENT_TIMESTAMP' })
+  @Column({
+    type: 'timestamptz',
+    name: 'checked_at',
+    default: () => 'CURRENT_TIMESTAMP',
+  })
   checkedAt!: Date;
 
   @Column({ type: 'uuid', name: 'checked_by', nullable: true })

@@ -17,12 +17,8 @@ import {
   SpjRevenueDeclarationType,
   AccountingEventEntity,
 } from '../../@models';
-import {
-  CoordinatorEntity,
-} from '../../@models/master-rules/coordinator.entity';
-import {
-  CoordinatorFeeRuleEntity,
-} from '../../@models/master-rules/coordinator-fee-rule.entity';
+import { CoordinatorEntity } from '../../@models/master-rules/coordinator.entity';
+import { CoordinatorFeeRuleEntity } from '../../@models/master-rules/coordinator-fee-rule.entity';
 import {
   SpjCoordinationFeeEntity,
   SpjCoordinationFeeStatus,
@@ -89,7 +85,12 @@ export class CoordinationFeesService {
   ): Promise<SpjCoordinationFeeEntity[]> {
     const spj = await this.spjRepo.findOne({
       where: { id: spjId },
-      relations: ['legs', 'revenueDeclarations', 'revenueDeclarations.agent', 'coordinationFees'],
+      relations: [
+        'legs',
+        'revenueDeclarations',
+        'revenueDeclarations.agent',
+        'coordinationFees',
+      ],
     });
 
     if (!spj) {
@@ -97,7 +98,9 @@ export class CoordinationFeesService {
     }
 
     if (!allowSettled && spj.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat menyinkronkan fee koordinasi pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat menyinkronkan fee koordinasi pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     if (!spj.legs || spj.legs.length === 0) {
@@ -105,11 +108,15 @@ export class CoordinationFeesService {
     }
 
     const rules = await this.ruleRepo.find({
-      where: spj.companyId ? { companyId: spj.companyId, isActive: true } : { isActive: true },
+      where: spj.companyId
+        ? { companyId: spj.companyId, isActive: true }
+        : { isActive: true },
       relations: ['coordinator', 'coordinatorUser'],
     });
 
-    const ruleFallback = rules.find((r) => r.origin === 'ALL' && r.destination === 'ALL');
+    const ruleFallback = rules.find(
+      (r) => r.origin === 'ALL' && r.destination === 'ALL',
+    );
 
     const accounts = await this.accountRepo.find({
       where: { code: In(['52105', '22102']) },
@@ -133,9 +140,15 @@ export class CoordinationFeesService {
     const result: SpjCoordinationFeeEntity[] = [];
 
     for (const leg of spj.legs) {
-      let rule = spj.routeId ? rules.find((r) => r.routeId === spj.routeId) : null;
+      let rule = spj.routeId
+        ? rules.find((r) => r.routeId === spj.routeId)
+        : null;
       if (!rule) {
-        rule = rules.find((r) => r.origin.toUpperCase() === leg.origin.toUpperCase() && r.destination.toUpperCase() === leg.destination.toUpperCase());
+        rule = rules.find(
+          (r) =>
+            r.origin.toUpperCase() === leg.origin.toUpperCase() &&
+            r.destination.toUpperCase() === leg.destination.toUpperCase(),
+        );
       }
       // Fallback 1: Pencocokan parsial / koridor kota (misal 'KM 214 Tol Cipali' / 'Ciputat' -> JAKARTA, 'Terminal Giwangan' -> YOGYAKARTA)
       if (!rule) {
@@ -147,11 +160,18 @@ export class CoordinationFeesService {
           const origMatches =
             legOrig.includes(rOrig) ||
             rOrig.includes(legOrig) ||
-            (rOrig === 'JAKARTA' && (legOrig.includes('CIPALI') || legOrig.includes('CIPUTAT') || legOrig.includes('TANGERANG') || legOrig.includes('BEKASI')));
+            (rOrig === 'JAKARTA' &&
+              (legOrig.includes('CIPALI') ||
+                legOrig.includes('CIPUTAT') ||
+                legOrig.includes('TANGERANG') ||
+                legOrig.includes('BEKASI')));
           const destMatches =
             legDest.includes(rDest) ||
             rDest.includes(legDest) ||
-            (rDest === 'YOGYAKARTA' && (legDest.includes('GIWANGAN') || legDest.includes('JOGJA') || legDest.includes('MAGELANG')));
+            (rDest === 'YOGYAKARTA' &&
+              (legDest.includes('GIWANGAN') ||
+                legDest.includes('JOGJA') ||
+                legDest.includes('MAGELANG')));
           return origMatches && destMatches;
         });
       }
@@ -159,12 +179,16 @@ export class CoordinationFeesService {
       if (!rule && spj.route) {
         const rOrig = (spj.route.origin || '').toUpperCase();
         const rDest = (spj.route.destination || '').toUpperCase();
-        rule = rules.find((r) => rOrig.includes(r.origin.toUpperCase()) && rDest.includes(r.destination.toUpperCase()));
+        rule = rules.find(
+          (r) =>
+            rOrig.includes(r.origin.toUpperCase()) &&
+            rDest.includes(r.destination.toUpperCase()),
+        );
       }
       if (!rule) {
         rule = ruleFallback;
       }
-      
+
       const feePerPax = rule?.feePerPax || 10000;
 
       // Cari apakah sudah ada entitas koordinasi fee untuk leg ini
@@ -182,21 +206,23 @@ export class CoordinationFeesService {
       }
 
       // Filter deklarasi tiket riil pada leg ini (atau leg keberangkatan awal jika belum terikat)
-      const legTicketDeclarations = (spj.revenueDeclarations || []).filter((r) => {
-        const hasTickets = Number(r.ticketCount) > 0;
-        const isTicketType =
-          r.declarationType === SpjRevenueDeclarationType.TICKET_CASH ||
-          r.declarationType === SpjRevenueDeclarationType.TICKET_AGENT ||
-          r.declarationType === SpjRevenueDeclarationType.AGENT_DEPOSIT ||
-          hasTickets;
+      const legTicketDeclarations = (spj.revenueDeclarations || []).filter(
+        (r) => {
+          const hasTickets = Number(r.ticketCount) > 0;
+          const isTicketType =
+            r.declarationType === SpjRevenueDeclarationType.TICKET_CASH ||
+            r.declarationType === SpjRevenueDeclarationType.TICKET_AGENT ||
+            r.declarationType === SpjRevenueDeclarationType.AGENT_DEPOSIT ||
+            hasTickets;
 
-        if (!isTicketType) return false;
+          if (!isTicketType) return false;
 
-        if (r.spjLegId) {
-          return r.spjLegId === leg.id;
-        }
-        return spj.legs?.[0]?.id === leg.id;
-      });
+          if (r.spjLegId) {
+            return r.spjLegId === leg.id;
+          }
+          return spj.legs?.[0]?.id === leg.id;
+        },
+      );
 
       let ticketCount = legTicketDeclarations.reduce(
         (acc, r) => acc + (Number(r.ticketCount) || 0),
@@ -204,7 +230,10 @@ export class CoordinationFeesService {
       );
 
       // Jika tidak ada deklarasi pendapatan tiket sama sekali pada SPJ ini, baru fallback ke passengerCount leg
-      if (ticketCount === 0 && (!spj.revenueDeclarations || spj.revenueDeclarations.length === 0)) {
+      if (
+        ticketCount === 0 &&
+        (!spj.revenueDeclarations || spj.revenueDeclarations.length === 0)
+      ) {
         ticketCount = leg.passengerCount || 0;
       }
 
@@ -215,13 +244,18 @@ export class CoordinationFeesService {
             try {
               await this.journalReversalService.reverseJournal(
                 feeEntity.journalId,
-                { reason: `Pembatalan Akrual Uang Koordinasi Rute ${leg.origin}-${leg.destination} (0 Tiket Terjual) SPJ ${spj.spjNo}` },
+                {
+                  reason: `Pembatalan Akrual Uang Koordinasi Rute ${leg.origin}-${leg.destination} (0 Tiket Terjual) SPJ ${spj.spjNo}`,
+                },
                 userId,
                 undefined,
                 true,
               );
             } catch (err) {
-              console.error('Error reversing coordination fee journal on zero tickets:', err);
+              console.error(
+                'Error reversing coordination fee journal on zero tickets:',
+                err,
+              );
             }
           }
           await this.spjFeeRepo.remove(feeEntity);
@@ -257,14 +291,20 @@ export class CoordinationFeesService {
         const agentNames = Array.from(
           new Set(
             legTicketDeclarations
-              .filter((r) => r.settlementType === 'BANK_TRANSFER' && r.agent?.name)
+              .filter(
+                (r) => r.settlementType === 'BANK_TRANSFER' && r.agent?.name,
+              )
               .map((r) => r.agent?.name),
           ),
         );
-        const agentSuffix = agentNames.length > 0 ? ` (${agentNames.join(', ')})` : '';
+        const agentSuffix =
+          agentNames.length > 0 ? ` (${agentNames.join(', ')})` : '';
         channelDetails.push(`${bankPax} Transfer Bank${agentSuffix}`);
       }
-      const breakdownText = channelDetails.length > 0 ? channelDetails.join(' + ') : `${ticketCount} Tiket`;
+      const breakdownText =
+        channelDetails.length > 0
+          ? channelDetails.join(' + ')
+          : `${ticketCount} Tiket`;
       const notes = `Dasar Hitung: ${ticketCount} Pax (${breakdownText}) × Rp ${feePerPax.toLocaleString('id-ID')} = Rp ${totalFee.toLocaleString('id-ID')} | Rute ${leg.origin} ➔ ${leg.destination}`;
 
       // Titik Beku (Freeze Point) Jurnal GL:
@@ -309,7 +349,10 @@ export class CoordinationFeesService {
             );
             feeEntity.journalId = undefined;
           } catch (revErr) {
-            console.error('Error reversing outdated coordination fee accrual journal:', revErr);
+            console.error(
+              'Error reversing outdated coordination fee accrual journal:',
+              revErr,
+            );
           }
         }
 
@@ -396,7 +439,9 @@ export class CoordinationFeesService {
           try {
             await this.journalReversalService.reverseJournal(
               obs.journalId,
-              { reason: `Pembersihan Akrual Uang Koordinasi Obsolete SPJ ${spj.spjNo}` },
+              {
+                reason: `Pembersihan Akrual Uang Koordinasi Obsolete SPJ ${spj.spjNo}`,
+              },
               userId,
             );
           } catch (err) {
@@ -420,26 +465,37 @@ export class CoordinationFeesService {
     });
 
     if (!fee) {
-      throw new NotFoundException(`Data fee koordinasi '${feeId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Data fee koordinasi '${feeId}' tidak ditemukan.`,
+      );
     }
 
     if (fee.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat menghapus fee koordinasi pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat menghapus fee koordinasi pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     if (fee.status === SpjCoordinationFeeStatus.PAID) {
-      throw new BadRequestException('Kewajiban koordinasi yang sudah lunas ditransfer gelondongan tidak dapat dihapus.');
+      throw new BadRequestException(
+        'Kewajiban koordinasi yang sudah lunas ditransfer gelondongan tidak dapat dihapus.',
+      );
     }
 
     if (fee.journalId) {
       try {
         await this.journalReversalService.reverseJournal(
           fee.journalId,
-          { reason: `Penghapusan Manual Uang Koordinasi Rute ${fee.origin}-${fee.destination} SPJ ${fee.spj?.spjNo || '-'}` },
+          {
+            reason: `Penghapusan Manual Uang Koordinasi Rute ${fee.origin}-${fee.destination} SPJ ${fee.spj?.spjNo || '-'}`,
+          },
           userId,
         );
       } catch (err) {
-        console.error('Error reversing coordination fee journal on manual delete:', err);
+        console.error(
+          'Error reversing coordination fee journal on manual delete:',
+          err,
+        );
       }
     }
 
@@ -450,7 +506,9 @@ export class CoordinationFeesService {
   /**
    * Mengambil seluruh rincian uang koordinasi pada 1 SPJ
    */
-  async getSpjCoordinationFees(spjId: string): Promise<SpjCoordinationFeeEntity[]> {
+  async getSpjCoordinationFees(
+    spjId: string,
+  ): Promise<SpjCoordinationFeeEntity[]> {
     return this.spjFeeRepo.find({
       where: { spjId },
       relations: [
@@ -485,7 +543,9 @@ export class CoordinationFeesService {
       .leftJoinAndSelect('fee.journal', 'journal')
       .leftJoinAndSelect('spj.revenueDeclarations', 'revenueDeclarations')
       .leftJoinAndSelect('revenueDeclarations.agent', 'agent')
-      .where('fee.status = :status', { status: SpjCoordinationFeeStatus.UNPAID })
+      .where('fee.status = :status', {
+        status: SpjCoordinationFeeStatus.UNPAID,
+      })
       .andWhere('fee.total_fee > 0');
 
     if (query?.routeId) {
@@ -493,17 +553,22 @@ export class CoordinationFeesService {
     }
 
     if (query?.coordinatorId) {
-      qb.andWhere('(fee.coordinatorId = :coordinatorId OR coordinator.id = :coordinatorId)', {
-        coordinatorId: query.coordinatorId,
-      });
+      qb.andWhere(
+        '(fee.coordinatorId = :coordinatorId OR coordinator.id = :coordinatorId)',
+        {
+          coordinatorId: query.coordinatorId,
+        },
+      );
     }
 
     if (query?.origin) {
       qb.andWhere('fee.origin ILIKE :origin', { origin: `%${query.origin}%` });
     }
-    
+
     if (query?.destination) {
-      qb.andWhere('fee.destination ILIKE :destination', { destination: `%${query.destination}%` });
+      qb.andWhere('fee.destination ILIKE :destination', {
+        destination: `%${query.destination}%`,
+      });
     }
 
     if (query?.search) {
@@ -526,7 +591,10 @@ export class CoordinationFeesService {
       });
     }
 
-    qb.orderBy('spj.issuedAt', sortDirection).addOrderBy('fee.createdAt', sortDirection);
+    qb.orderBy('spj.issuedAt', sortDirection).addOrderBy(
+      'fee.createdAt',
+      sortDirection,
+    );
     return qb.getMany();
   }
 
@@ -538,7 +606,9 @@ export class CoordinationFeesService {
     userId: string,
   ): Promise<CoordinationFeeBatchEntity> {
     if (!dto.spjCoordinationFeeIds || dto.spjCoordinationFeeIds.length === 0) {
-      throw new BadRequestException('Pilih minimal satu SPJ untuk dibayar gelondongan.');
+      throw new BadRequestException(
+        'Pilih minimal satu SPJ untuk dibayar gelondongan.',
+      );
     }
 
     const fees = await this.spjFeeRepo.find({
@@ -549,7 +619,9 @@ export class CoordinationFeesService {
     });
 
     if (fees.length === 0) {
-      throw new BadRequestException('Tidak ada kewajiban koordinasi valid yang siap dibayar.');
+      throw new BadRequestException(
+        'Tidak ada kewajiban koordinasi valid yang siap dibayar.',
+      );
     }
 
     if (dto.coordinatorId) {
@@ -602,7 +674,9 @@ export class CoordinationFeesService {
     });
 
     if (!payableAcc) {
-      throw new NotFoundException('Akun COA 22102 (Utang Jasa Koordinator Lapangan) tidak ditemukan.');
+      throw new NotFoundException(
+        'Akun COA 22102 (Utang Jasa Koordinator Lapangan) tidak ditemukan.',
+      );
     }
 
     // Hitung total gelondongan
@@ -616,10 +690,18 @@ export class CoordinationFeesService {
 
     let coordinator = fees.find((f) => f.coordinator)?.coordinator;
     if (!coordinator && dto.coordinatorId) {
-      coordinator = (await this.coordinatorRepo.findOne({ where: { id: dto.coordinatorId } })) || undefined;
+      coordinator =
+        (await this.coordinatorRepo.findOne({
+          where: { id: dto.coordinatorId },
+        })) || undefined;
     }
-    const coordinatorUser = fees.find((f) => f.coordinatorUser)?.coordinatorUser;
-    const coordinatorName = coordinator?.name || coordinatorUser?.name || `Koordinator Rute ${dto.origin}-${dto.destination}`;
+    const coordinatorUser = fees.find(
+      (f) => f.coordinatorUser,
+    )?.coordinatorUser;
+    const coordinatorName =
+      coordinator?.name ||
+      coordinatorUser?.name ||
+      `Koordinator Rute ${dto.origin}-${dto.destination}`;
 
     const savedBatchId = await this.dataSource.transaction(async (manager) => {
       // Generate batch number
@@ -716,7 +798,9 @@ export class CoordinationFeesService {
   /**
    * Mengambil riwayat batch pembayaran gelondongan
    */
-  async getBatches(query?: CoordinationFeeFilterDto): Promise<CoordinationFeeBatchEntity[]> {
+  async getBatches(
+    query?: CoordinationFeeFilterDto,
+  ): Promise<CoordinationFeeBatchEntity[]> {
     const sortDirection = query?.sortDirection === 'ASC' ? 'ASC' : 'DESC';
     const qb = this.batchRepo
       .createQueryBuilder('batch')
@@ -727,18 +811,25 @@ export class CoordinationFeesService {
       .leftJoinAndSelect('batch.coordinatorUser', 'coordinatorUser');
 
     if (query?.dateFrom) {
-      qb.andWhere('batch.paymentDate >= :dateFrom', { dateFrom: query.dateFrom });
+      qb.andWhere('batch.paymentDate >= :dateFrom', {
+        dateFrom: query.dateFrom,
+      });
     }
     if (query?.dateTo) {
       qb.andWhere('batch.paymentDate <= :dateTo', { dateTo: query.dateTo });
     }
-    qb.orderBy('batch.paymentDate', sortDirection).addOrderBy('batch.createdAt', sortDirection);
+    qb.orderBy('batch.paymentDate', sortDirection).addOrderBy(
+      'batch.createdAt',
+      sortDirection,
+    );
 
     const batches = await qb.getMany();
 
     for (const b of batches) {
       if (!b.bankAccount && b.bankAccountId) {
-        const bank = await this.bankAccountRepo.findOne({ where: { id: b.bankAccountId } });
+        const bank = await this.bankAccountRepo.findOne({
+          where: { id: b.bankAccountId },
+        });
         if (bank) {
           b.bankAccount = {
             id: bank.id,
@@ -776,7 +867,9 @@ export class CoordinationFeesService {
     }
 
     if (!batch.bankAccount && batch.bankAccountId) {
-      const bank = await this.bankAccountRepo.findOne({ where: { id: batch.bankAccountId } });
+      const bank = await this.bankAccountRepo.findOne({
+        where: { id: batch.bankAccountId },
+      });
       if (bank) {
         batch.bankAccount = {
           id: bank.id,
@@ -815,7 +908,9 @@ export class CoordinationFeesService {
       batch.items.forEach((item, idx) => {
         const spjNo = item.spj?.spjNo || 'SPJ';
         const busNo = item.spj?.vehicle?.plateNumber || 'Bus';
-        const route = item.spjLeg ? `${item.spjLeg.origin} ➔ ${item.spjLeg.destination}` : 'Rute';
+        const route = item.spjLeg
+          ? `${item.spjLeg.origin} ➔ ${item.spjLeg.destination}`
+          : 'Rute';
         waText += `${idx + 1}. ${spjNo} (${busNo}): ${route} | ${item.ticketCount} Pax x Rp ${item.feePerPax.toLocaleString('id-ID')} = Rp ${item.totalFee.toLocaleString('id-ID')}\n`;
       });
     }

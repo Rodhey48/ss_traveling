@@ -31,7 +31,10 @@ export class CashierDiscrepancyController {
 
   @Get()
   @RequirePermissions('Cashier:read')
-  @ApiOperation({ summary: 'Daftar temuan selisih kas kasir yang menunggu/sudah diinvestigasi' })
+  @ApiOperation({
+    summary:
+      'Daftar temuan selisih kas kasir yang menunggu/sudah diinvestigasi',
+  })
   async getDiscrepancies(
     @Query() query: DiscrepancyFilterQueryDto,
   ): Promise<ResponseInterface> {
@@ -46,7 +49,9 @@ export class CashierDiscrepancyController {
   @Get(':id')
   @RequirePermissions('Cashier:read')
   @ApiOperation({ summary: 'Detail satu temuan selisih kas kasir' })
-  async getDiscrepancyById(@Param('id') id: string): Promise<ResponseInterface> {
+  async getDiscrepancyById(
+    @Param('id') id: string,
+  ): Promise<ResponseInterface> {
     const data = await this.discrepancyService.getDiscrepancyById(id);
     return {
       status: true,
@@ -57,12 +62,18 @@ export class CashierDiscrepancyController {
 
   @Post()
   @RequirePermissions('Cashier:create')
-  @ApiOperation({ summary: 'Catat temuan selisih kas operasional (Lapis 2 Jalur Sistemik Kasir)' })
+  @ApiOperation({
+    summary:
+      'Catat temuan selisih kas operasional (Lapis 2 Jalur Sistemik Kasir)',
+  })
   async createDiscrepancy(
     @Body() dto: CreateDiscrepancyDto,
     @Req() req: RequestInterface,
   ): Promise<ResponseInterface> {
-    const data = await this.discrepancyService.createDiscrepancy(dto, req.user.id);
+    const data = await this.discrepancyService.createDiscrepancy(
+      dto,
+      req.user.id,
+    );
     return {
       status: true,
       message: 'Temuan selisih kas kasir berhasil dicatat untuk investigasi',
@@ -72,13 +83,20 @@ export class CashierDiscrepancyController {
 
   @Put(':id/resolve')
   @RequirePermissions('Cashier:update')
-  @ApiOperation({ summary: 'Otorisasi Keputusan Finance Manager (Dispensasi Perusahaan vs Klaim Kru)' })
+  @ApiOperation({
+    summary:
+      'Otorisasi Keputusan Finance Manager (Dispensasi Perusahaan vs Klaim Kru)',
+  })
   async resolveDiscrepancy(
     @Param('id') id: string,
     @Body() dto: ResolveDiscrepancyDto,
     @Req() req: RequestInterface,
   ): Promise<ResponseInterface> {
-    const data = await this.discrepancyService.resolveDiscrepancy(id, dto, req.user.id);
+    const data = await this.discrepancyService.resolveDiscrepancy(
+      id,
+      dto,
+      req.user.id,
+    );
     return {
       status: true,
       message: 'Resolusi selisih kas berhasil disahkan oleh Manajer Keuangan',

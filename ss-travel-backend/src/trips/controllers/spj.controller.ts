@@ -34,7 +34,9 @@ export class SpjController {
 
   @Get()
   @RequirePermissions('SPJ:read')
-  @ApiOperation({ summary: 'Daftar Surat Perintah Jalan (SPJ) dengan filter dan status' })
+  @ApiOperation({
+    summary: 'Daftar Surat Perintah Jalan (SPJ) dengan filter dan status',
+  })
   async findAll(@Query() query: SpjQueryFilterDto): Promise<ResponseInterface> {
     const result = await this.spjService.findAll(query);
     return {
@@ -46,7 +48,9 @@ export class SpjController {
 
   @Get(':id')
   @RequirePermissions('SPJ:read')
-  @ApiOperation({ summary: 'Detail dokumen SPJ lengkap dengan rute (legs) dan penugasan kru' })
+  @ApiOperation({
+    summary: 'Detail dokumen SPJ lengkap dengan rute (legs) dan penugasan kru',
+  })
   async findOne(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.spjService.findOne(id);
     return {
@@ -70,7 +74,9 @@ export class SpjController {
 
   @Post(':id/issue')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Terbitkan resmi SPJ operasional (DRAFT -> ISSUED)' })
+  @ApiOperation({
+    summary: 'Terbitkan resmi SPJ operasional (DRAFT -> ISSUED)',
+  })
   async issue(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.spjService.issue(id);
     return {
@@ -94,7 +100,10 @@ export class SpjController {
 
   @Post(':id/complete')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Kepulangan armada di garasi / tuntas operasional (IN_PROGRESS -> COMPLETED)' })
+  @ApiOperation({
+    summary:
+      'Kepulangan armada di garasi / tuntas operasional (IN_PROGRESS -> COMPLETED)',
+  })
   async complete(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.spjService.complete(id);
     return {
@@ -106,7 +115,10 @@ export class SpjController {
 
   @Post(':id/reopen')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Buka kembali SPJ ke status IN_PROGRESS dari meja kasir / operasional' })
+  @ApiOperation({
+    summary:
+      'Buka kembali SPJ ke status IN_PROGRESS dari meja kasir / operasional',
+  })
   async reopen(
     @Param('id') id: string,
     @Body() dto: ReopenSpjDto,
@@ -137,7 +149,9 @@ export class SpjController {
 
   @Patch('legs/:legId')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Update manifes/kupon makan leg perjalanan (Addendum v1.12)' })
+  @ApiOperation({
+    summary: 'Update manifes/kupon makan leg perjalanan (Addendum v1.12)',
+  })
   async updateLeg(
     @Param('legId') legId: string,
     @Body() dto: UpdateSpjLegDto,
@@ -152,7 +166,9 @@ export class SpjController {
 
   @Post(':id/replace-crew')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Ganti kru sakit/berhalangan mid-trip (Skenario 1 Poin 7)' })
+  @ApiOperation({
+    summary: 'Ganti kru sakit/berhalangan mid-trip (Skenario 1 Poin 7)',
+  })
   async replaceCrew(
     @Param('id') id: string,
     @Body() dto: ReplaceCrewDto,
@@ -160,14 +176,18 @@ export class SpjController {
     const data = await this.spjService.replaceCrew(id, dto);
     return {
       status: true,
-      message: 'Pergantian kru mid-trip berhasil diproses dengan snapshot tarif baru',
+      message:
+        'Pergantian kru mid-trip berhasil diproses dengan snapshot tarif baru',
       data,
     };
   }
 
   @Post(':id/emergency-replace-bus')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Emergency Breakdown: Penggantian armada di tol via parent_spj_id (Skenario 3)' })
+  @ApiOperation({
+    summary:
+      'Emergency Breakdown: Penggantian armada di tol via parent_spj_id (Skenario 3)',
+  })
   async emergencyReplaceBus(
     @Param('id') id: string,
     @Body() dto: EmergencyReplaceBusDto,

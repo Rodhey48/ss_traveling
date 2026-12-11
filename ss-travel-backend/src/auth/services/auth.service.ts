@@ -13,7 +13,12 @@ import { Response } from 'express';
 import { Repository } from 'typeorm';
 import { INTERNAL_SERVER_ERROR_MESSAGE } from '../../@common';
 import { ResponseInterface, UserLoggedInterface } from '../../@interfaces';
-import { CompanyEntity, RolesEntity, UserRolesEntity, UsersEntity } from '../../@models';
+import {
+  CompanyEntity,
+  RolesEntity,
+  UserRolesEntity,
+  UsersEntity,
+} from '../../@models';
 import { BcryptService } from '../../@services/bcrypt/bcrypt.service';
 import { JWTService } from '../../@services/jwt/jwt.service';
 import { MenusService } from '../../menus/services/menus.service';
@@ -160,7 +165,9 @@ export class AuthService {
         data: company || null,
       };
     } catch (err: any) {
-      this.logger.error(`Failed to fetch public company profile: ${err.message}`);
+      this.logger.error(
+        `Failed to fetch public company profile: ${err.message}`,
+      );
       throw new InternalServerErrorException(INTERNAL_SERVER_ERROR_MESSAGE);
     }
   }

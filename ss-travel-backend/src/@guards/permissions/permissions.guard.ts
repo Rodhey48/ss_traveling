@@ -22,7 +22,9 @@ export class PermissionsGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
 
-    const hasRequired = Boolean(requiredPermissions && requiredPermissions.length > 0);
+    const hasRequired = Boolean(
+      requiredPermissions && requiredPermissions.length > 0,
+    );
     const hasAny = Boolean(anyPermissions && anyPermissions.length > 0);
 
     // Jika endpoint tidak menggunakan @RequirePermissions atau @RequireAnyPermissions, izinkan akses
@@ -117,4 +119,3 @@ export class PermissionsGuard implements CanActivate {
     return true;
   }
 }
-

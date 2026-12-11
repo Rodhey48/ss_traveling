@@ -10,12 +10,36 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
 
     // 1. Ensure Modules
     const modulesData = [
-      { name: 'AUTH', type: 'BACKEND', description: 'Authentication & Access Control' },
-      { name: 'FLEET', type: 'BACKEND', description: 'Fleet & Vehicle Management' },
-      { name: 'OPERATIONS', type: 'BACKEND', description: 'Scheduling, Dispatch & SPJ' },
-      { name: 'FINANCE', type: 'BACKEND', description: 'Cashier, AR & AP Management' },
-      { name: 'ACCOUNTING', type: 'BACKEND', description: 'General Ledger, Journals & Reporting' },
-      { name: 'CRM', type: 'BACKEND', description: 'Customer & Leads CRM Management' },
+      {
+        name: 'AUTH',
+        type: 'BACKEND',
+        description: 'Authentication & Access Control',
+      },
+      {
+        name: 'FLEET',
+        type: 'BACKEND',
+        description: 'Fleet & Vehicle Management',
+      },
+      {
+        name: 'OPERATIONS',
+        type: 'BACKEND',
+        description: 'Scheduling, Dispatch & SPJ',
+      },
+      {
+        name: 'FINANCE',
+        type: 'BACKEND',
+        description: 'Cashier, AR & AP Management',
+      },
+      {
+        name: 'ACCOUNTING',
+        type: 'BACKEND',
+        description: 'General Ledger, Journals & Reporting',
+      },
+      {
+        name: 'CRM',
+        type: 'BACKEND',
+        description: 'Customer & Leads CRM Management',
+      },
     ];
 
     const moduleMap = new Map<string, string>();
@@ -39,15 +63,40 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
 
     // 2. 12 Standard Roles
     const rolesData = [
-      { name: 'SUPER_ADMIN', description: 'Super Administrator with full access' },
-      { name: 'DIRECTOR', description: 'Direksi / Owner - Executive Analytics' },
-      { name: 'FINANCE_MANAGER', description: 'Manajer Keuangan - Otorisasi & Policy' },
-      { name: 'ACCOUNTANT', description: 'Akuntan - Jurnal, GL & Tutup Periode' },
-      { name: 'FINANCE_AR_AP', description: 'Staff Finance - AR & AP Invoicing' },
+      {
+        name: 'SUPER_ADMIN',
+        description: 'Super Administrator with full access',
+      },
+      {
+        name: 'DIRECTOR',
+        description: 'Direksi / Owner - Executive Analytics',
+      },
+      {
+        name: 'FINANCE_MANAGER',
+        description: 'Manajer Keuangan - Otorisasi & Policy',
+      },
+      {
+        name: 'ACCOUNTANT',
+        description: 'Akuntan - Jurnal, GL & Tutup Periode',
+      },
+      {
+        name: 'FINANCE_AR_AP',
+        description: 'Staff Finance - AR & AP Invoicing',
+      },
       { name: 'POOL_CASHIER', description: 'Kasir Pool - UJ & Penerimaan Kas' },
-      { name: 'OPS_MANAGER', description: 'Manajer Operasional - Pengawasan Armada, SPJ & Dispatching' },
-      { name: 'OPS_ADMIN', description: 'Admin Operasional - Jadwal & SPJ Dispatcher' },
-      { name: 'FIELD_COORDINATOR', description: 'Koordinator Lapangan / Korlap' },
+      {
+        name: 'OPS_MANAGER',
+        description:
+          'Manajer Operasional - Pengawasan Armada, SPJ & Dispatching',
+      },
+      {
+        name: 'OPS_ADMIN',
+        description: 'Admin Operasional - Jadwal & SPJ Dispatcher',
+      },
+      {
+        name: 'FIELD_COORDINATOR',
+        description: 'Koordinator Lapangan / Korlap',
+      },
       { name: 'CREW_DRIVER', description: 'Pengemudi / Driver Bus' },
       { name: 'CREW_CONDUCTOR', description: 'Kondektur / Helper Bus' },
       { name: 'CREW_STEWARDESS', description: 'Pramugari / Cabin Crew Bus' },
@@ -665,7 +714,11 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
       },
     ];
 
-    const allMenuRecords: Array<{ id: string; aclName: string; parentId: string | null }> = [
+    const allMenuRecords: Array<{
+      id: string;
+      aclName: string;
+      parentId: string | null;
+    }> = [
       { id: dashboardId, aclName: 'Dashboard', parentId: null },
       { id: masterGroupId, aclName: 'MasterGroup', parentId: null },
       { id: opsGroupId, aclName: 'OpsGroup', parentId: null },
@@ -678,16 +731,34 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
       await queryRunner.query(
         `INSERT INTO "menus" ("id", "name", "url", "icon", "sequence", "title", "isWeb", "is_active", "aclName", "parentId", "moduleId", "createdAt", "updatedAt")
          VALUES ($1, $2, $3, $4, $5, false, true, true, $6, $7, $8, NOW(), NOW())`,
-        [sub.id, sub.name, sub.url, sub.icon, sub.sequence, sub.aclName, sub.parentId, sub.moduleId],
+        [
+          sub.id,
+          sub.name,
+          sub.url,
+          sub.icon,
+          sub.sequence,
+          sub.aclName,
+          sub.parentId,
+          sub.moduleId,
+        ],
       );
-      allMenuRecords.push({ id: sub.id, aclName: sub.aclName, parentId: sub.parentId });
+      allMenuRecords.push({
+        id: sub.id,
+        aclName: sub.aclName,
+        parentId: sub.parentId,
+      });
     }
 
     // 6. Assign Permissions (role-menus)
     const assignPermission = async (
       rName: string,
       menuId: string,
-      perms: { isRead: boolean; isCreate: boolean; isUpdate: boolean; isDelete: boolean },
+      perms: {
+        isRead: boolean;
+        isCreate: boolean;
+        isUpdate: boolean;
+        isDelete: boolean;
+      },
     ) => {
       const rId = roleMap.get(rName);
       if (!rId) return;
@@ -700,7 +771,15 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
           "isUpdate" = EXCLUDED."isUpdate" OR "role-menus"."isUpdate",
           "isDelete" = EXCLUDED."isDelete" OR "role-menus"."isDelete",
           "updatedAt" = NOW()`,
-        [uuidv4(), rId, menuId, perms.isRead, perms.isCreate, perms.isUpdate, perms.isDelete],
+        [
+          uuidv4(),
+          rId,
+          menuId,
+          perms.isRead,
+          perms.isCreate,
+          perms.isUpdate,
+          perms.isDelete,
+        ],
       );
     };
 
@@ -785,7 +864,12 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
         acl === 'SPJ'
       ) {
         if (mId === masterGroupId) {
-          await assignPermission('ACCOUNTANT', mId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
+          await assignPermission('ACCOUNTANT', mId, {
+            isRead: true,
+            isCreate: false,
+            isUpdate: false,
+            isDelete: false,
+          });
         } else {
           await assignPermission('ACCOUNTANT', mId, {
             isRead: true,
@@ -804,16 +888,35 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
         acl === 'ArInvoices' ||
         acl === 'Finance'
       ) {
-        await assignPermission('FINANCE_AR_AP', mId, { isRead: true, isCreate: true, isUpdate: true, isDelete: false });
+        await assignPermission('FINANCE_AR_AP', mId, {
+          isRead: true,
+          isCreate: true,
+          isUpdate: true,
+          isDelete: false,
+        });
       } else if (
         mId === masterGroupId ||
         acl === 'Customers' ||
         acl === 'Partners' ||
         acl === 'Agents'
       ) {
-        await assignPermission('FINANCE_AR_AP', mId, { isRead: true, isCreate: true, isUpdate: true, isDelete: false });
-      } else if (mId === opsGroupId || acl === 'SPJ' || acl === 'TripSchedules') {
-        await assignPermission('FINANCE_AR_AP', mId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
+        await assignPermission('FINANCE_AR_AP', mId, {
+          isRead: true,
+          isCreate: true,
+          isUpdate: true,
+          isDelete: false,
+        });
+      } else if (
+        mId === opsGroupId ||
+        acl === 'SPJ' ||
+        acl === 'TripSchedules'
+      ) {
+        await assignPermission('FINANCE_AR_AP', mId, {
+          isRead: true,
+          isCreate: false,
+          isUpdate: false,
+          isDelete: false,
+        });
       }
 
       // 6.6 POOL_CASHIER: Full on Cashier, Petty Cash, Cash Accounts, SPJ Finance Management
@@ -826,7 +929,12 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
         acl === 'SPJ'
       ) {
         if (acl === 'CashBank') {
-          await assignPermission('POOL_CASHIER', masterGroupId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
+          await assignPermission('POOL_CASHIER', masterGroupId, {
+            isRead: true,
+            isCreate: false,
+            isUpdate: false,
+            isDelete: false,
+          });
         }
         await assignPermission('POOL_CASHIER', mId, {
           isRead: true,
@@ -849,13 +957,38 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
         acl === 'Partners' ||
         acl === 'Routes'
       ) {
-        await assignPermission('OPS_MANAGER', mId, { isRead: true, isCreate: true, isUpdate: true, isDelete: true });
-        await assignPermission('OPS_ADMIN', mId, { isRead: true, isCreate: true, isUpdate: true, isDelete: false });
+        await assignPermission('OPS_MANAGER', mId, {
+          isRead: true,
+          isCreate: true,
+          isUpdate: true,
+          isDelete: true,
+        });
+        await assignPermission('OPS_ADMIN', mId, {
+          isRead: true,
+          isCreate: true,
+          isUpdate: true,
+          isDelete: false,
+        });
       } else if (acl === 'TripProfitability' || acl === 'Finance') {
-        await assignPermission('OPS_MANAGER', financeGroupId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
-        await assignPermission('OPS_MANAGER', mId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
+        await assignPermission('OPS_MANAGER', financeGroupId, {
+          isRead: true,
+          isCreate: false,
+          isUpdate: false,
+          isDelete: false,
+        });
+        await assignPermission('OPS_MANAGER', mId, {
+          isRead: true,
+          isCreate: false,
+          isUpdate: false,
+          isDelete: false,
+        });
       } else if (mId === cashierGroupId || isUnderParent(mId, cashierGroupId)) {
-        await assignPermission('OPS_MANAGER', mId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
+        await assignPermission('OPS_MANAGER', mId, {
+          isRead: true,
+          isCreate: false,
+          isUpdate: false,
+          isDelete: false,
+        });
       }
 
       // 6.8 FIELD_COORDINATOR: Read on Schedules, SPJ, Partners
@@ -867,16 +1000,41 @@ export class SeedStandardRolesMenusAndUsers1888888888889 implements MigrationInt
         acl === 'Partners'
       ) {
         if (acl === 'Partners') {
-          await assignPermission('FIELD_COORDINATOR', masterGroupId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
+          await assignPermission('FIELD_COORDINATOR', masterGroupId, {
+            isRead: true,
+            isCreate: false,
+            isUpdate: false,
+            isDelete: false,
+          });
         }
-        await assignPermission('FIELD_COORDINATOR', mId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
+        await assignPermission('FIELD_COORDINATOR', mId, {
+          isRead: true,
+          isCreate: false,
+          isUpdate: false,
+          isDelete: false,
+        });
       }
 
       // 6.9 CREW_DRIVER, CREW_CONDUCTOR, CREW_STEWARDESS: Dashboard & Read SPJ
       if (mId === dashboardId || mId === opsGroupId || acl === 'SPJ') {
-        await assignPermission('CREW_DRIVER', mId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
-        await assignPermission('CREW_CONDUCTOR', mId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
-        await assignPermission('CREW_STEWARDESS', mId, { isRead: true, isCreate: false, isUpdate: false, isDelete: false });
+        await assignPermission('CREW_DRIVER', mId, {
+          isRead: true,
+          isCreate: false,
+          isUpdate: false,
+          isDelete: false,
+        });
+        await assignPermission('CREW_CONDUCTOR', mId, {
+          isRead: true,
+          isCreate: false,
+          isUpdate: false,
+          isDelete: false,
+        });
+        await assignPermission('CREW_STEWARDESS', mId, {
+          isRead: true,
+          isCreate: false,
+          isUpdate: false,
+          isDelete: false,
+        });
       }
     }
 

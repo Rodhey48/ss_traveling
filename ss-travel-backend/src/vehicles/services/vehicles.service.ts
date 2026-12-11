@@ -194,10 +194,7 @@ export class VehiclesService {
       });
     }
 
-    queryBuilder
-      .orderBy('vehicle.code', 'ASC')
-      .skip(skip)
-      .take(limit);
+    queryBuilder.orderBy('vehicle.code', 'ASC').skip(skip).take(limit);
 
     const [vehicles, total] = await queryBuilder.getManyAndCount();
 
@@ -524,10 +521,15 @@ export class VehiclesService {
     await this.seatClassRepo.remove(sc);
 
     // Update vehicle capacity
-    const vehicle = await this.vehicleRepo.findOne({ where: { id: vehicleId } });
+    const vehicle = await this.vehicleRepo.findOne({
+      where: { id: vehicleId },
+    });
     if (vehicle) {
       const allSc = await this.seatClassRepo.find({ where: { vehicleId } });
-      vehicle.capacity = allSc.reduce((sum, item) => sum + item.seatCapacity, 0);
+      vehicle.capacity = allSc.reduce(
+        (sum, item) => sum + item.seatCapacity,
+        0,
+      );
       await this.vehicleRepo.save(vehicle);
     }
 
@@ -553,10 +555,7 @@ export class VehiclesService {
 
     // Jika foto baru diset sebagai primary, reset isPrimary foto lama
     if (dto.isPrimary) {
-      await this.vehicleImageRepo.update(
-        { vehicleId },
-        { isPrimary: false },
-      );
+      await this.vehicleImageRepo.update({ vehicleId }, { isPrimary: false });
     }
 
     const count = await this.vehicleImageRepo.count({ where: { vehicleId } });

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { RolesEntity, RoleMenusEntity, MenusEntity } from '@models';
@@ -124,7 +128,12 @@ export class RolesService {
     }
 
     // Proteksi peran inti sistem
-    const protectedRoles = ['SUPER_ADMIN', 'SUPERADMIN', 'DIRECTOR', 'FINANCE_MANAGER'];
+    const protectedRoles = [
+      'SUPER_ADMIN',
+      'SUPERADMIN',
+      'DIRECTOR',
+      'FINANCE_MANAGER',
+    ];
     if (protectedRoles.includes(role.name)) {
       throw new BadRequestException(
         `Peran ${role.name} merupakan peran inti sistem dan tidak boleh dihapus.`,

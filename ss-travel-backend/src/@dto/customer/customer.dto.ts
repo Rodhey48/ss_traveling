@@ -147,8 +147,8 @@ export class CustomerQueryFilterDto {
     value === 'true' || value === true
       ? true
       : value === 'false' || value === false
-      ? false
-      : undefined,
+        ? false
+        : undefined,
   )
   @IsBoolean()
   isActive?: boolean;

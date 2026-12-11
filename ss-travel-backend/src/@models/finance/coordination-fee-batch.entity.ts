@@ -1,10 +1,4 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  OneToMany,
-  JoinColumn,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, OneToMany, JoinColumn } from 'typeorm';
 import { BaseEntity } from '../base.entity';
 import { CompanyEntity } from '../organization/company.entity';
 import { UsersEntity } from '../user/user.entity';
@@ -58,19 +52,44 @@ export class CoordinationFeeBatchEntity extends BaseEntity {
   @JoinColumn({ name: 'coordinator_user_id' })
   coordinatorUser?: UsersEntity;
 
-  @Column({ type: 'varchar', length: 120, nullable: true, name: 'coordinator_name' })
+  @Column({
+    type: 'varchar',
+    length: 120,
+    nullable: true,
+    name: 'coordinator_name',
+  })
   coordinatorName?: string;
 
-  @Column({ type: 'varchar', length: 50, nullable: true, name: 'coordinator_bank_name' })
+  @Column({
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+    name: 'coordinator_bank_name',
+  })
   coordinatorBankName?: string;
 
-  @Column({ type: 'varchar', length: 50, nullable: true, name: 'coordinator_bank_account_no' })
+  @Column({
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+    name: 'coordinator_bank_account_no',
+  })
   coordinatorBankAccountNo?: string;
 
-  @Column({ type: 'varchar', length: 150, nullable: true, name: 'coordinator_bank_account_holder' })
+  @Column({
+    type: 'varchar',
+    length: 150,
+    nullable: true,
+    name: 'coordinator_bank_account_holder',
+  })
   coordinatorBankAccountHolder?: string;
 
-  @Column({ type: 'varchar', length: 50, nullable: true, name: 'coordinator_phone' })
+  @Column({
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+    name: 'coordinator_phone',
+  })
   coordinatorPhone?: string;
 
   @Column({ type: 'int', name: 'total_spjs', default: 0 })
@@ -98,11 +117,19 @@ export class CoordinationFeeBatchEntity extends BaseEntity {
   @Column({ type: 'uuid', name: 'bank_account_id', nullable: true })
   bankAccountId?: string;
 
-  @ManyToOne(() => CashAccountEntity, { createForeignKeyConstraints: false, nullable: true })
+  @ManyToOne(() => CashAccountEntity, {
+    createForeignKeyConstraints: false,
+    nullable: true,
+  })
   @JoinColumn({ name: 'bank_account_id' })
   bankAccount?: CashAccountEntity;
 
-  @Column({ type: 'varchar', length: 100, nullable: true, name: 'reference_number' })
+  @Column({
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+    name: 'reference_number',
+  })
   referenceNumber?: string;
 
   @Column({ type: 'text', nullable: true, name: 'receipt_url' })

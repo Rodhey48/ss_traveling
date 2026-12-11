@@ -17,12 +17,18 @@ export class CreateTransactionTemplateDto {
   @IsNotEmpty()
   code!: string;
 
-  @ApiProperty({ example: 'Bengkel & Sparepart Armada', description: 'Nama template' })
+  @ApiProperty({
+    example: 'Bengkel & Sparepart Armada',
+    description: 'Nama template',
+  })
   @IsString()
   @IsNotEmpty()
   name!: string;
 
-  @ApiProperty({ enum: TemplateDocumentType, example: TemplateDocumentType.AP_INVOICE })
+  @ApiProperty({
+    enum: TemplateDocumentType,
+    example: TemplateDocumentType.AP_INVOICE,
+  })
   @IsEnum(TemplateDocumentType)
   documentType!: TemplateDocumentType;
 
@@ -31,7 +37,9 @@ export class CreateTransactionTemplateDto {
   @IsOptional()
   category?: string;
 
-  @ApiPropertyOptional({ example: 'Pengeluaran perawatan rutin mesin, overhaul, dll.' })
+  @ApiPropertyOptional({
+    example: 'Pengeluaran perawatan rutin mesin, overhaul, dll.',
+  })
   @IsString()
   @IsOptional()
   description?: string;
@@ -73,11 +81,16 @@ export class CreateTransactionTemplateDto {
   @IsBoolean()
   requiresCostCenter!: boolean;
 
-  @ApiProperty({ example: true, description: 'Wajib mengisi vendor / penerima / pelanggan' })
+  @ApiProperty({
+    example: true,
+    description: 'Wajib mengisi vendor / penerima / pelanggan',
+  })
   @IsBoolean()
   requiresRecipientOrVendor!: boolean;
 
-  @ApiPropertyOptional({ example: 'Overhaul pendingin radiator & servis berkala mesin' })
+  @ApiPropertyOptional({
+    example: 'Overhaul pendingin radiator & servis berkala mesin',
+  })
   @IsString()
   @IsOptional()
   lineDescriptionPlaceholder?: string;

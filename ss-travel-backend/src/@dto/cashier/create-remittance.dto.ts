@@ -40,7 +40,10 @@ export class CreateRemittanceDto {
   @IsUUID()
   depositorCrewId!: string;
 
-  @ApiProperty({ description: 'Nominal setoran fisik aktual kru', example: 1350000 })
+  @ApiProperty({
+    description: 'Nominal setoran fisik aktual kru',
+    example: 1350000,
+  })
   @IsNotEmpty()
   @IsNumber()
   amount!: number;

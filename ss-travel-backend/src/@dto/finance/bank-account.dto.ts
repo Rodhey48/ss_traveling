@@ -21,7 +21,10 @@ export class CreateBankAccountDto {
   @MaxLength(50)
   bankName!: string;
 
-  @ApiProperty({ description: 'Nama pemilik rekening', example: 'PT SS Travelink Official' })
+  @ApiProperty({
+    description: 'Nama pemilik rekening',
+    example: 'PT SS Travelink Official',
+  })
   @IsNotEmpty()
   @IsString()
   @MaxLength(100)
@@ -33,7 +36,10 @@ export class CreateBankAccountDto {
   @MaxLength(50)
   accountNumber!: string;
 
-  @ApiProperty({ description: 'ID Akun GL Buku Besar (11104)', example: 'uuid-gl-account' })
+  @ApiProperty({
+    description: 'ID Akun GL Buku Besar (11104)',
+    example: 'uuid-gl-account',
+  })
   @IsNotEmpty()
   @IsUUID()
   accountId!: string;

@@ -12,7 +12,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions, RequireAnyPermissions } from '../../@guards/permissions/permissions.decorator';
+import {
+  RequirePermissions,
+  RequireAnyPermissions,
+} from '../../@guards/permissions/permissions.decorator';
 import { OrganizationService } from '../services/organization.service';
 import {
   UpdateCompanyDto,
@@ -34,7 +37,12 @@ export class OrganizationController {
 
   // ==================== COMPANY ====================
   @Get('company')
-  @RequireAnyPermissions('organization:read', 'SPJ:read', 'TripProfitability:read', 'TripSchedules:read')
+  @RequireAnyPermissions(
+    'organization:read',
+    'SPJ:read',
+    'TripProfitability:read',
+    'TripSchedules:read',
+  )
   @ApiOperation({ summary: 'Get active company profile' })
   async getCompanyProfile(): Promise<ResponseInterface> {
     return this.orgService.getCompanyProfile();
@@ -52,14 +60,24 @@ export class OrganizationController {
 
   // ==================== BUSINESS UNITS ====================
   @Get('business-units')
-  @RequireAnyPermissions('organization:read', 'SPJ:read', 'TripProfitability:read', 'TripSchedules:read')
+  @RequireAnyPermissions(
+    'organization:read',
+    'SPJ:read',
+    'TripProfitability:read',
+    'TripSchedules:read',
+  )
   @ApiOperation({ summary: 'Get all business units' })
   async findAllBusinessUnits(): Promise<ResponseInterface> {
     return this.orgService.findAllBusinessUnits();
   }
 
   @Get('business-units/:id')
-  @RequireAnyPermissions('organization:read', 'SPJ:read', 'TripProfitability:read', 'TripSchedules:read')
+  @RequireAnyPermissions(
+    'organization:read',
+    'SPJ:read',
+    'TripProfitability:read',
+    'TripSchedules:read',
+  )
   @ApiOperation({ summary: 'Get single business unit' })
   async findOneBusinessUnit(
     @Param('id') id: string,
@@ -136,9 +154,7 @@ export class OrganizationController {
     'FinancialReports:read',
   )
   @ApiOperation({ summary: 'Get single cost center' })
-  async findOneCostCenter(
-    @Param('id') id: string,
-  ): Promise<ResponseInterface> {
+  async findOneCostCenter(@Param('id') id: string): Promise<ResponseInterface> {
     return this.orgService.findOneCostCenter(id);
   }
 
@@ -164,9 +180,7 @@ export class OrganizationController {
   @Delete('cost-centers/:id')
   @RequirePermissions('organization:delete')
   @ApiOperation({ summary: 'Delete cost center' })
-  async removeCostCenter(
-    @Param('id') id: string,
-  ): Promise<ResponseInterface> {
+  async removeCostCenter(@Param('id') id: string): Promise<ResponseInterface> {
     return this.orgService.removeCostCenter(id);
   }
 

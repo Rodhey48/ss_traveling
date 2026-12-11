@@ -32,7 +32,9 @@ export class AccountsController {
   @Get()
   @RequirePermissions('Accounts:read')
   @ApiOperation({ summary: 'Daftar bagan akun (COA) flat atau pohon hierarki' })
-  async findAll(@Query() filter: AccountQueryFilterDto): Promise<ResponseInterface> {
+  async findAll(
+    @Query() filter: AccountQueryFilterDto,
+  ): Promise<ResponseInterface> {
     const data = await this.accountsService.findAll(filter);
     return {
       status: true,

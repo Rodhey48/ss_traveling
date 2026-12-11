@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -26,7 +26,9 @@ export class CreateMenuDto {
 
   @ApiProperty({ required: false })
   @IsOptional()
-  @Transform(({ value }) => (value !== undefined && value !== null && value !== '' ? Number(value) : 0))
+  @Transform(({ value }) =>
+    value !== undefined && value !== null && value !== '' ? Number(value) : 0,
+  )
   @IsNumber()
   sequence?: number;
 
@@ -56,8 +58,8 @@ export class CreateMenuDto {
     value === 'true' || value === true
       ? true
       : value === 'false' || value === false
-      ? false
-      : Boolean(value),
+        ? false
+        : Boolean(value),
   )
   @IsBoolean()
   title?: boolean;
@@ -68,8 +70,8 @@ export class CreateMenuDto {
     value === 'true' || value === true
       ? true
       : value === 'false' || value === false
-      ? false
-      : true,
+        ? false
+        : true,
   )
   @IsBoolean()
   isActive?: boolean;
@@ -80,8 +82,8 @@ export class CreateMenuDto {
     value === 'true' || value === true
       ? true
       : value === 'false' || value === false
-      ? false
-      : true,
+        ? false
+        : true,
   )
   @IsBoolean()
   isWeb?: boolean;
@@ -92,8 +94,8 @@ export class CreateMenuDto {
     value === 'true' || value === true
       ? true
       : value === 'false' || value === false
-      ? false
-      : false,
+        ? false
+        : false,
   )
   @IsBoolean()
   isMobile?: boolean;

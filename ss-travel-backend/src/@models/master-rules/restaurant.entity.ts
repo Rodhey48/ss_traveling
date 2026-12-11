@@ -59,6 +59,11 @@ export class RestaurantEntity extends BaseEntity {
   })
   settlementType!: RestaurantSettlementType;
 
-  @Column({ type: 'varchar', length: 100, nullable: true, name: 'contact_person' })
+  @Column({
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+    name: 'contact_person',
+  })
   contactPerson?: string;
 }

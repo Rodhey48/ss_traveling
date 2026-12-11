@@ -5,7 +5,9 @@ export class AssignRoutesMenuToOperationalRoles1794440000000 implements Migratio
   name = 'AssignRoutesMenuToOperationalRoles1794440000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    const routeMenu = await queryRunner.query(`SELECT id FROM "menus" WHERE "url" = '/routes' LIMIT 1`);
+    const routeMenu = await queryRunner.query(
+      `SELECT id FROM "menus" WHERE "url" = '/routes' LIMIT 1`,
+    );
     if (!routeMenu || routeMenu.length === 0) return;
     const menuId = routeMenu[0].id;
 

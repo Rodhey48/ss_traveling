@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreatePeriodClosingAndReports1782000000000
-  implements MigrationInterface
-{
+export class CreatePeriodClosingAndReports1782000000000 implements MigrationInterface {
   name = 'CreatePeriodClosingAndReports1782000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

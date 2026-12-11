@@ -169,18 +169,32 @@ export class CreateOrgFleetCustomer1781000000000 implements MigrationInterface {
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`DROP TABLE IF EXISTS "customers" CASCADE`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_seat_classes" CASCADE`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "vehicle_seat_classes" CASCADE`,
+    );
     await queryRunner.query(`DROP TABLE IF EXISTS "vehicles" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "profit_centers" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "cost_centers" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "business_units" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "companies" CASCADE`);
 
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."customers_customer_tier_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."customers_lead_source_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."customers_customer_type_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."vehicle_seat_classes_class_name_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."vehicles_ownership_status_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."vehicles_vehicle_type_enum"`);
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."customers_customer_tier_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."customers_lead_source_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."customers_customer_type_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."vehicle_seat_classes_class_name_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."vehicles_ownership_status_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."vehicles_vehicle_type_enum"`,
+    );
   }
 }

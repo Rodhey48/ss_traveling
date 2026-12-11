@@ -36,9 +36,12 @@ export class RestaurantSettlementsController {
 
   @Get('pending')
   @RequirePermissions('Finance:read')
-  @ApiOperation({ summary: 'Daftar kupon makan SPJ siap bayar gelondongan ke restoran' })
+  @ApiOperation({
+    summary: 'Daftar kupon makan SPJ siap bayar gelondongan ke restoran',
+  })
   async getPendingRecords(@Query() query: RestaurantSettlementFilterDto) {
-    const data = await this.restaurantSettlementsService.getPendingMealRecords(query);
+    const data =
+      await this.restaurantSettlementsService.getPendingMealRecords(query);
     return {
       status: true,
       message: 'Daftar kupon makan restoran berhasil diambil',
@@ -48,7 +51,10 @@ export class RestaurantSettlementsController {
 
   @Post('batches')
   @RequirePermissions('Finance:create')
-  @ApiOperation({ summary: 'Bayar kupon makan beberapa SPJ secara GELONDONGAN (Bulk Transfer Bank)' })
+  @ApiOperation({
+    summary:
+      'Bayar kupon makan beberapa SPJ secara GELONDONGAN (Bulk Transfer Bank)',
+  })
   async createBatch(
     @Body() dto: CreateRestaurantSettlementBatchDto,
     @Req() req: RequestInterface,
@@ -78,7 +84,9 @@ export class RestaurantSettlementsController {
 
   @Get('batches/:id')
   @RequirePermissions('Finance:read')
-  @ApiOperation({ summary: 'Rincian batch pembayaran restoran & teks WhatsApp remitan' })
+  @ApiOperation({
+    summary: 'Rincian batch pembayaran restoran & teks WhatsApp remitan',
+  })
   async getBatchDetail(@Param('id') id: string) {
     const data = await this.restaurantSettlementsService.getBatchDetail(id);
     return {
@@ -102,7 +110,10 @@ export class RestaurantSettlementsController {
 
   @Post('spj/:spjId/record')
   @RequireAnyPermissions('Finance:create', 'Finance:update', 'SPJ:update')
-  @ApiOperation({ summary: 'Catat / update servis makan SPJ (akrual Beban 51102 vs Utang 21101)' })
+  @ApiOperation({
+    summary:
+      'Catat / update servis makan SPJ (akrual Beban 51102 vs Utang 21101)',
+  })
   async recordSpjMeal(
     @Param('spjId') spjId: string,
     @Body() dto: RecordSpjMealDto,
@@ -124,7 +135,8 @@ export class RestaurantSettlementsController {
   @RequireAnyPermissions('Finance:read', 'SPJ:read')
   @ApiOperation({ summary: 'Data kupon makan pada 1 SPJ' })
   async getSpjMealRecords(@Param('spjId') spjId: string) {
-    const data = await this.restaurantSettlementsService.getSpjMealRecords(spjId);
+    const data =
+      await this.restaurantSettlementsService.getSpjMealRecords(spjId);
     return {
       status: true,
       message: 'Data kupon makan SPJ berhasil diambil',
@@ -134,9 +146,14 @@ export class RestaurantSettlementsController {
 
   @Delete(':id')
   @RequirePermissions('Finance:delete')
-  @ApiOperation({ summary: 'Hapus catatan kupon makan SPJ dan batalkan jurnal akrualnya' })
+  @ApiOperation({
+    summary: 'Hapus catatan kupon makan SPJ dan batalkan jurnal akrualnya',
+  })
   async deleteRecord(@Param('id') id: string, @Req() req: RequestInterface) {
-    await this.restaurantSettlementsService.deleteSpjMealRecord(id, req.user.id);
+    await this.restaurantSettlementsService.deleteSpjMealRecord(
+      id,
+      req.user.id,
+    );
     return {
       status: true,
       message: 'Catatan kupon makan dan jurnal akrual berhasil dibatalkan',

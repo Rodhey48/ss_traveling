@@ -40,18 +40,8 @@ import { JWTService } from '../@services/jwt/jwt.service';
     FinanceModule,
     TripsModule,
   ],
-  controllers: [
-    CashierSettlementController,
-    CashierDiscrepancyController,
-  ],
-  providers: [
-    CashierSettlementService,
-    CashierDiscrepancyService,
-    JWTService,
-  ],
-  exports: [
-    CashierSettlementService,
-    CashierDiscrepancyService,
-  ],
+  controllers: [CashierSettlementController, CashierDiscrepancyController],
+  providers: [CashierSettlementService, CashierDiscrepancyService, JWTService],
+  exports: [CashierSettlementService, CashierDiscrepancyService],
 })
 export class CashierModule {}

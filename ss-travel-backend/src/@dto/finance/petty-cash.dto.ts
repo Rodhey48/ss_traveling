@@ -28,27 +28,41 @@ export class CreatePettyCashDisbursementDto {
   @IsOptional()
   paymentMethod?: FinancePaymentMethod;
 
-  @ApiPropertyOptional({ description: 'ID Rekening Kas Kecil (Wajib jika paymentMethod = CASH)' })
+  @ApiPropertyOptional({
+    description: 'ID Rekening Kas Kecil (Wajib jika paymentMethod = CASH)',
+  })
   @IsUUID()
   @IsOptional()
   cashAccountId?: string;
 
-  @ApiPropertyOptional({ description: 'ID Rekening Bank Kantor (Wajib jika paymentMethod = BANK_TRANSFER)' })
+  @ApiPropertyOptional({
+    description:
+      'ID Rekening Bank Kantor (Wajib jika paymentMethod = BANK_TRANSFER)',
+  })
   @IsUUID()
   @IsOptional()
   bankAccountId?: string;
 
-  @ApiProperty({ description: 'Tanggal Transaksi (YYYY-MM-DD)', example: '2026-10-25' })
+  @ApiProperty({
+    description: 'Tanggal Transaksi (YYYY-MM-DD)',
+    example: '2026-10-25',
+  })
   @IsDateString()
   @IsNotEmpty()
   transactionDate!: string;
 
-  @ApiProperty({ description: 'Nominal Pengeluaran Kas Kecil', example: '150000.00' })
+  @ApiProperty({
+    description: 'Nominal Pengeluaran Kas Kecil',
+    example: '150000.00',
+  })
   @IsNumberString()
   @IsNotEmpty()
   amount!: string;
 
-  @ApiProperty({ description: 'Penerima Uang (misal Driver Hendra, Toko Baut, Warung Bu Siti)' })
+  @ApiProperty({
+    description:
+      'Penerima Uang (misal Driver Hendra, Toko Baut, Warung Bu Siti)',
+  })
   @IsString()
   @IsNotEmpty()
   recipient!: string;
@@ -67,12 +81,18 @@ export class CreatePettyCashDisbursementDto {
   @IsNotEmpty()
   category!: PettyCashCategory;
 
-  @ApiPropertyOptional({ description: 'ID Armada Bus (Wajib/Disarankan untuk insentif langsir / sparepart darurat)' })
+  @ApiPropertyOptional({
+    description:
+      'ID Armada Bus (Wajib/Disarankan untuk insentif langsir / sparepart darurat)',
+  })
   @IsUUID()
   @IsOptional()
   vehicleId?: string;
 
-  @ApiPropertyOptional({ description: 'ID SPJ Perjalanan Terkait (Opsional, untuk biaya derek/insiden di jalan)' })
+  @ApiPropertyOptional({
+    description:
+      'ID SPJ Perjalanan Terkait (Opsional, untuk biaya derek/insiden di jalan)',
+  })
   @IsUUID()
   @IsOptional()
   tripId?: string;
@@ -107,7 +127,9 @@ export class CreatePettyCashDisbursementDto {
   @IsOptional()
   receiptImageUrl?: string;
 
-  @ApiPropertyOptional({ description: 'Langsung verifikasi & posting ke GL (khusus Akuntan/FM)' })
+  @ApiPropertyOptional({
+    description: 'Langsung verifikasi & posting ke GL (khusus Akuntan/FM)',
+  })
   @IsBoolean()
   @IsOptional()
   autoVerify?: boolean;
@@ -119,27 +141,40 @@ export class CreatePettyCashReplenishmentDto {
   @IsNotEmpty()
   cashAccountId!: string;
 
-  @ApiProperty({ description: 'Tanggal Transaksi (YYYY-MM-DD)', example: '2026-10-25' })
+  @ApiProperty({
+    description: 'Tanggal Transaksi (YYYY-MM-DD)',
+    example: '2026-10-25',
+  })
   @IsDateString()
   @IsNotEmpty()
   transactionDate!: string;
 
-  @ApiProperty({ description: 'Nominal Pengisian Kembali Dana', example: '5000000.00' })
+  @ApiProperty({
+    description: 'Nominal Pengisian Kembali Dana',
+    example: '5000000.00',
+  })
   @IsNumberString()
   @IsNotEmpty()
   amount!: string;
 
-  @ApiProperty({ enum: ['BANK', 'CASH'], description: 'Sumber Dana Pengisian (Bank atau Kas Induk)' })
+  @ApiProperty({
+    enum: ['BANK', 'CASH'],
+    description: 'Sumber Dana Pengisian (Bank atau Kas Induk)',
+  })
   @IsString()
   @IsNotEmpty()
   sourceType!: 'BANK' | 'CASH';
 
-  @ApiPropertyOptional({ description: 'ID Rekening Bank Asal (jika sourceType BANK)' })
+  @ApiPropertyOptional({
+    description: 'ID Rekening Bank Asal (jika sourceType BANK)',
+  })
   @IsUUID()
   @IsOptional()
   sourceBankAccountId?: string;
 
-  @ApiPropertyOptional({ description: 'ID Rekening Kas Asal (jika sourceType CASH)' })
+  @ApiPropertyOptional({
+    description: 'ID Rekening Kas Asal (jika sourceType CASH)',
+  })
   @IsUUID()
   @IsOptional()
   sourceCashAccountId?: string;
@@ -154,7 +189,9 @@ export class CreatePettyCashReplenishmentDto {
   @IsNotEmpty()
   description!: string;
 
-  @ApiPropertyOptional({ description: 'Nomor Referensi Bukti Transfer / BKK Bank' })
+  @ApiPropertyOptional({
+    description: 'Nomor Referensi Bukti Transfer / BKK Bank',
+  })
   @IsString()
   @IsOptional()
   receiptNo?: string;
@@ -185,7 +222,11 @@ export class PettyCashFilterDto {
   @IsDateString()
   endDate?: string;
 
-  @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC', description: 'Urutan tanggal transaksi' })
+  @ApiPropertyOptional({
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+    description: 'Urutan tanggal transaksi',
+  })
   @IsOptional()
   @IsIn(['ASC', 'DESC'])
   sortDirection?: 'ASC' | 'DESC' = 'DESC';
@@ -210,7 +251,10 @@ export class PettyCashFilterDto {
   @IsUUID()
   bankAccountId?: string;
 
-  @ApiPropertyOptional({ enum: ['BANK_TRANSFER', 'CASH'], description: 'Filter metode pembayaran' })
+  @ApiPropertyOptional({
+    enum: ['BANK_TRANSFER', 'CASH'],
+    description: 'Filter metode pembayaran',
+  })
   @IsOptional()
   @IsIn(['BANK_TRANSFER', 'CASH'])
   paymentMethod?: 'BANK_TRANSFER' | 'CASH';
@@ -225,7 +269,10 @@ export class PettyCashFilterDto {
   @IsUUID()
   vehicleId?: string;
 
-  @ApiPropertyOptional({ description: 'Pencarian no transaksi, keterangan, penerima, atau nomor nota' })
+  @ApiPropertyOptional({
+    description:
+      'Pencarian no transaksi, keterangan, penerima, atau nomor nota',
+  })
   @IsOptional()
   @IsString()
   search?: string;

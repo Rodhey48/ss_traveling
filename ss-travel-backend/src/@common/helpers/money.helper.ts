@@ -6,7 +6,9 @@ export class MoneyHelper {
   /**
    * Mengonversi nilai ke instance Decimal yang aman
    */
-  public static toDecimal(value: string | number | Decimal | null | undefined): Decimal {
+  public static toDecimal(
+    value: string | number | Decimal | null | undefined,
+  ): Decimal {
     if (value === null || value === undefined || value === '') {
       return new Decimal(0);
     }
@@ -123,7 +125,10 @@ export class MoneyHelper {
    * Mengecek apakah bernilai positif (> 0)
    */
   public static isPositive(value: string | number | Decimal): boolean {
-    return MoneyHelper.toDecimal(value).isPositive() && !MoneyHelper.toDecimal(value).isZero();
+    return (
+      MoneyHelper.toDecimal(value).isPositive() &&
+      !MoneyHelper.toDecimal(value).isZero()
+    );
   }
 
   /**
@@ -143,7 +148,9 @@ export class MoneyHelper {
     a: string | number | Decimal,
     b: string | number | Decimal,
   ): boolean {
-    return MoneyHelper.toDecimal(a).greaterThanOrEqualTo(MoneyHelper.toDecimal(b));
+    return MoneyHelper.toDecimal(a).greaterThanOrEqualTo(
+      MoneyHelper.toDecimal(b),
+    );
   }
 
   /**

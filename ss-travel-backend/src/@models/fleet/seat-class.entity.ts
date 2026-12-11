@@ -24,7 +24,12 @@ export class SeatClassEntity extends BaseEntity {
   @Column({ type: 'varchar', length: 100 })
   name!: string; // misal: 'Sleeper Class', 'Luxury Seat 2-1', 'Executive Class'
 
-  @Column({ type: 'varchar', length: 50, nullable: true, name: 'default_layout' })
+  @Column({
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+    name: 'default_layout',
+  })
   defaultLayout?: string; // misal: '1-1', '2-1', '2-2'
 
   @Column({ type: 'text', nullable: true })

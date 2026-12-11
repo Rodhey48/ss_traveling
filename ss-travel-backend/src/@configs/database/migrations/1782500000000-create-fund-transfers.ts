@@ -80,12 +80,60 @@ export class CreateFundTransfers1782500000000 implements MigrationInterface {
     // 11111: Bank BCA Induk, 11112: Bank Mandiri Induk
     // 11121: Bank BCA Ops AKAP, 11122: Bank BCA Ops Wisata, 11123: Bank Mandiri Ops AKAP, 11124: Bank Mandiri Ops Wisata
     const newAccounts = [
-      { code: '11111', name: 'Bank BCA Induk (Pusat Penerimaan)', type: 'ASSET', normalBalance: 'DEBIT', parentCode: '11', isPostable: true, description: 'Rekening induk penerimaan tiket & charter via BCA' },
-      { code: '11112', name: 'Bank Mandiri Induk (Pusat Penerimaan)', type: 'ASSET', normalBalance: 'DEBIT', parentCode: '11', isPostable: true, description: 'Rekening induk penerimaan tiket & charter via Mandiri' },
-      { code: '11121', name: 'Bank BCA Operasional AKAP', type: 'ASSET', normalBalance: 'DEBIT', parentCode: '11', isPostable: true, description: 'Rekening operasional pengeluaran armada AKAP BCA' },
-      { code: '11122', name: 'Bank BCA Operasional Wisata', type: 'ASSET', normalBalance: 'DEBIT', parentCode: '11', isPostable: true, description: 'Rekening operasional pengeluaran armada Wisata BCA' },
-      { code: '11123', name: 'Bank Mandiri Operasional AKAP', type: 'ASSET', normalBalance: 'DEBIT', parentCode: '11', isPostable: true, description: 'Rekening operasional pengeluaran armada AKAP Mandiri' },
-      { code: '11124', name: 'Bank Mandiri Operasional Wisata', type: 'ASSET', normalBalance: 'DEBIT', parentCode: '11', isPostable: true, description: 'Rekening operasional pengeluaran armada Wisata Mandiri' },
+      {
+        code: '11111',
+        name: 'Bank BCA Induk (Pusat Penerimaan)',
+        type: 'ASSET',
+        normalBalance: 'DEBIT',
+        parentCode: '11',
+        isPostable: true,
+        description: 'Rekening induk penerimaan tiket & charter via BCA',
+      },
+      {
+        code: '11112',
+        name: 'Bank Mandiri Induk (Pusat Penerimaan)',
+        type: 'ASSET',
+        normalBalance: 'DEBIT',
+        parentCode: '11',
+        isPostable: true,
+        description: 'Rekening induk penerimaan tiket & charter via Mandiri',
+      },
+      {
+        code: '11121',
+        name: 'Bank BCA Operasional AKAP',
+        type: 'ASSET',
+        normalBalance: 'DEBIT',
+        parentCode: '11',
+        isPostable: true,
+        description: 'Rekening operasional pengeluaran armada AKAP BCA',
+      },
+      {
+        code: '11122',
+        name: 'Bank BCA Operasional Wisata',
+        type: 'ASSET',
+        normalBalance: 'DEBIT',
+        parentCode: '11',
+        isPostable: true,
+        description: 'Rekening operasional pengeluaran armada Wisata BCA',
+      },
+      {
+        code: '11123',
+        name: 'Bank Mandiri Operasional AKAP',
+        type: 'ASSET',
+        normalBalance: 'DEBIT',
+        parentCode: '11',
+        isPostable: true,
+        description: 'Rekening operasional pengeluaran armada AKAP Mandiri',
+      },
+      {
+        code: '11124',
+        name: 'Bank Mandiri Operasional Wisata',
+        type: 'ASSET',
+        normalBalance: 'DEBIT',
+        parentCode: '11',
+        isPostable: true,
+        description: 'Rekening operasional pengeluaran armada Wisata Mandiri',
+      },
     ];
 
     for (const acc of newAccounts) {
@@ -101,7 +149,17 @@ export class CreateFundTransfers1782500000000 implements MigrationInterface {
           ("id", "company_id", "code", "name", "type", "normal_balance", "is_postable", "parent_id", "description", "is_active")
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true)
          ON CONFLICT ("code") DO NOTHING`,
-        [accId, companyId, acc.code, acc.name, acc.type, acc.normalBalance, acc.isPostable, parentId, acc.description],
+        [
+          accId,
+          companyId,
+          acc.code,
+          acc.name,
+          acc.type,
+          acc.normalBalance,
+          acc.isPostable,
+          parentId,
+          acc.description,
+        ],
       );
     }
 
@@ -176,7 +234,17 @@ export class CreateFundTransfers1782500000000 implements MigrationInterface {
             ("id", "company_id", "code", "bank_name", "account_name", "account_number", "account_number_masked", "account_id", "currency", "description", "is_active")
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'IDR', $9, true)
            ON CONFLICT ("code") DO NOTHING`,
-          [bankId, companyId, ba.code, ba.bankName, ba.accountName, ba.accountNumber, ba.mask, glId, ba.desc],
+          [
+            bankId,
+            companyId,
+            ba.code,
+            ba.bankName,
+            ba.accountName,
+            ba.accountNumber,
+            ba.mask,
+            glId,
+            ba.desc,
+          ],
         );
       }
     }
@@ -184,7 +252,11 @@ export class CreateFundTransfers1782500000000 implements MigrationInterface {
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`DROP TABLE IF EXISTS "fund_transfers" CASCADE`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."fund_transfer_status_enum" CASCADE`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."fund_transfer_type_enum" CASCADE`);
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."fund_transfer_status_enum" CASCADE`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."fund_transfer_type_enum" CASCADE`,
+    );
   }
 }

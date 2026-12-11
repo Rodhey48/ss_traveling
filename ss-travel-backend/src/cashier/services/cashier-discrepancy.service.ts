@@ -87,7 +87,9 @@ export class CashierDiscrepancyService {
     }
 
     if (query.startDate) {
-      qb.andWhere('d.createdAt >= :startDate', { startDate: dateAtJakartaStart(query.startDate) });
+      qb.andWhere('d.createdAt >= :startDate', {
+        startDate: dateAtJakartaStart(query.startDate),
+      });
     }
     if (query.endDate) {
       qb.andWhere('d.createdAt < :endDateExclusive', {
@@ -123,7 +125,9 @@ export class CashierDiscrepancyService {
     });
 
     if (!disc) {
-      throw new NotFoundException(`Temuan selisih kas dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Temuan selisih kas dengan ID '${id}' tidak ditemukan.`,
+      );
     }
 
     return disc;
@@ -146,21 +150,20 @@ export class CashierDiscrepancyService {
       }
 
       const periodKey = this.getPeriodKey(new Date());
-      const discrepancyNo = await this.documentSequenceService.getNextDocumentNumber(
-        'DISCREPANCY',
-        periodKey,
-        `DISC/${periodKey}`,
-        4,
-        spj.companyId,
-        manager,
-      );
+      const discrepancyNo =
+        await this.documentSequenceService.getNextDocumentNumber(
+          'DISCREPANCY',
+          periodKey,
+          `DISC/${periodKey}`,
+          4,
+          spj.companyId,
+          manager,
+        );
 
       const diffAmount =
         dto.differenceAmount !== undefined
           ? dto.differenceAmount
-          : Number(
-              MoneyHelper.sub(dto.expectedAmount, dto.actualAmount),
-            );
+          : Number(MoneyHelper.sub(dto.expectedAmount, dto.actualAmount));
 
       const discrepancy = manager.create(CrewCashDiscrepancyEntity, {
         companyId: spj.companyId,
@@ -178,7 +181,8 @@ export class CashierDiscrepancyService {
         resolutionStatus: DiscrepancyResolutionStatus.PENDING_INVESTIGATION,
       });
 
-      const savedDiscrepancy: CrewCashDiscrepancyEntity = await manager.save(discrepancy);
+      const savedDiscrepancy: CrewCashDiscrepancyEntity =
+        await manager.save(discrepancy);
 
       // Ubah status SPJ menjadi DISCREPANCY
       spj.financialStatus = SpjFinancialStatus.DISCREPANCY;
@@ -186,15 +190,19 @@ export class CashierDiscrepancyService {
 
       // Jika settlement sudah ada, update statusnya
       if (dto.settlementId) {
-        const settlement = await manager.findOne<CrewCashSettlementEntity>(CrewCashSettlementEntity, {
-          where: { id: dto.settlementId },
-        });
+        const settlement = await manager.findOne<CrewCashSettlementEntity>(
+          CrewCashSettlementEntity,
+          {
+            where: { id: dto.settlementId },
+          },
+        );
         if (settlement) {
           settlement.status = CrewCashSettlementStatus.SUBMITTED;
           if (dto.sourceType === DiscrepancySourceType.UJ_EXPENSE_UNVERIFIED) {
             settlement.ujStatus = SettlementUjStatus.DISCREPANCY;
           } else {
-            settlement.revenueStatus = SettlementRevenueStatus.DISCREPANCY_RECORDED;
+            settlement.revenueStatus =
+              SettlementRevenueStatus.DISCREPANCY_RECORDED;
           }
           await manager.save(settlement);
         }
@@ -213,17 +221,26 @@ export class CashierDiscrepancyService {
     resolvedById: string,
   ): Promise<CrewCashDiscrepancyEntity> {
     return this.dataSource.transaction(async (manager) => {
-      const discrepancy = await manager.findOne<CrewCashDiscrepancyEntity>(CrewCashDiscrepancyEntity, {
-        where: { id },
-        relations: ['spj', 'spj.vehicle', 'settlement'],
-      });
+      const discrepancy = await manager.findOne<CrewCashDiscrepancyEntity>(
+        CrewCashDiscrepancyEntity,
+        {
+          where: { id },
+          relations: ['spj', 'spj.vehicle', 'settlement'],
+        },
+      );
 
       if (!discrepancy) {
-        throw new NotFoundException(`Temuan selisih kas '${id}' tidak ditemukan.`);
+        throw new NotFoundException(
+          `Temuan selisih kas '${id}' tidak ditemukan.`,
+        );
       }
 
-      if (discrepancy.resolutionStatus === DiscrepancyResolutionStatus.RESOLVED) {
-        throw new BadRequestException('Temuan selisih kas ini sudah diselesaikan sebelumnya.');
+      if (
+        discrepancy.resolutionStatus === DiscrepancyResolutionStatus.RESOLVED
+      ) {
+        throw new BadRequestException(
+          'Temuan selisih kas ini sudah diselesaikan sebelumnya.',
+        );
       }
 
       const spj = discrepancy.spj;
@@ -235,16 +252,29 @@ export class CashierDiscrepancyService {
 
       if (dto.decision === DiscrepancyResolutionDecision.COMPANY_WAIVER) {
         resolutionAccount = dto.resolutionAccountId
-          ? await manager.findOne<AccountEntity>(AccountEntity, { where: { id: dto.resolutionAccountId } })
-          : await manager.findOne<AccountEntity>(AccountEntity, { where: { code: '58101' } });
+          ? await manager.findOne<AccountEntity>(AccountEntity, {
+              where: { id: dto.resolutionAccountId },
+            })
+          : await manager.findOne<AccountEntity>(AccountEntity, {
+              where: { code: '58101' },
+            });
 
         if (!resolutionAccount) {
-          resolutionAccount = await manager.findOne<AccountEntity>(AccountEntity, { where: { code: '51101' } });
+          resolutionAccount = await manager.findOne<AccountEntity>(
+            AccountEntity,
+            { where: { code: '51101' } },
+          );
         }
-      } else if (dto.decision === DiscrepancyResolutionDecision.CHARGE_TO_CREW) {
+      } else if (
+        dto.decision === DiscrepancyResolutionDecision.CHARGE_TO_CREW
+      ) {
         resolutionAccount = dto.resolutionAccountId
-          ? await manager.findOne<AccountEntity>(AccountEntity, { where: { id: dto.resolutionAccountId } })
-          : await manager.findOne<AccountEntity>(AccountEntity, { where: { code: '12901' } });
+          ? await manager.findOne<AccountEntity>(AccountEntity, {
+              where: { id: dto.resolutionAccountId },
+            })
+          : await manager.findOne<AccountEntity>(AccountEntity, {
+              where: { code: '12901' },
+            });
       }
 
       discrepancy.resolutionStatus = DiscrepancyResolutionStatus.RESOLVED;
@@ -259,13 +289,18 @@ export class CashierDiscrepancyService {
       // Update dokumen settlement jika terhubung
       let settlement = discrepancy.settlement;
       if (!settlement && discrepancy.settlementId) {
-        settlement = await manager.findOne<CrewCashSettlementEntity>(CrewCashSettlementEntity, {
-          where: { id: discrepancy.settlementId },
-        });
+        settlement = await manager.findOne<CrewCashSettlementEntity>(
+          CrewCashSettlementEntity,
+          {
+            where: { id: discrepancy.settlementId },
+          },
+        );
       }
 
       if (settlement) {
-        if (discrepancy.sourceType === DiscrepancySourceType.UJ_EXPENSE_UNVERIFIED) {
+        if (
+          discrepancy.sourceType === DiscrepancySourceType.UJ_EXPENSE_UNVERIFIED
+        ) {
           settlement.ujStatus = SettlementUjStatus.BALANCED;
         } else {
           settlement.revenueStatus = SettlementRevenueStatus.MATCHED;
@@ -315,7 +350,18 @@ export class CashierDiscrepancyService {
   ) {
     const accounts = await this.accountRepo.find({
       where: {
-        code: In(['11101', '13101', '51101', '52101', '52102', '52103', '41101', '43101', '58101', '12901']),
+        code: In([
+          '11101',
+          '13101',
+          '51101',
+          '52101',
+          '52102',
+          '52103',
+          '41101',
+          '43101',
+          '58101',
+          '12901',
+        ]),
       },
     });
 
@@ -330,15 +376,23 @@ export class CashierDiscrepancyService {
     const tiketAcc = accountMap.get('41101');
 
     if (!kasPoolAcc || !ujAcc) {
-      throw new BadRequestException('Akun Kas Pool atau UJ Kru tidak ditemukan dalam COA.');
+      throw new BadRequestException(
+        'Akun Kas Pool atau UJ Kru tidak ditemukan dalam COA.',
+      );
     }
 
     // Auto-map Cost Center & Dimensi SPJ
     let costCenterId = spj.costCenterId;
     if (!costCenterId) {
-      const ccCode = spj.serviceType === TripServiceType.AKAP ? 'CC-OPS-AKAP' : 'CC-OPS-WISATA';
+      const ccCode =
+        spj.serviceType === TripServiceType.AKAP
+          ? 'CC-OPS-AKAP'
+          : 'CC-OPS-WISATA';
       if (typeof manager?.query === 'function') {
-        const ccRows = await manager.query(`SELECT id FROM "cost_centers" WHERE code = $1 LIMIT 1`, [ccCode]);
+        const ccRows = await manager.query(
+          `SELECT id FROM "cost_centers" WHERE code = $1 LIMIT 1`,
+          [ccCode],
+        );
         if (ccRows && ccRows.length > 0) costCenterId = ccRows[0].id;
       }
     }
@@ -380,7 +434,10 @@ export class CashierDiscrepancyService {
       });
     }
 
-    if (resolutionAccount && MoneyHelper.isGreaterThan(discrepancy.differenceAmount, 0)) {
+    if (
+      resolutionAccount &&
+      MoneyHelper.isGreaterThan(discrepancy.differenceAmount, 0)
+    ) {
       lines.push({
         accountId: resolutionAccount.id,
         debit: discrepancy.differenceAmount,
@@ -424,12 +481,11 @@ export class CashierDiscrepancyService {
       });
     }
 
-    const effectiveJournalDate =
-      spj.operationallyCompletedAt
-        ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
-        : spj.issuedAt
-          ? new Date(spj.issuedAt).toISOString().split('T')[0]
-          : new Date().toISOString().split('T')[0];
+    const effectiveJournalDate = spj.operationallyCompletedAt
+      ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
+      : spj.issuedAt
+        ? new Date(spj.issuedAt).toISOString().split('T')[0]
+        : new Date().toISOString().split('T')[0];
 
     return this.accountingPostingService.postJournal(
       {

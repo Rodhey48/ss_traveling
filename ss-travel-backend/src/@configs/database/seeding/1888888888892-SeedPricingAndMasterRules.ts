@@ -34,7 +34,8 @@ export class SeedPricingAndMasterRules1888888888892 implements MigrationInterfac
         name: 'Tarif Reguler Harian',
         startDate: '2026-01-01',
         endDate: '2026-12-31',
-        description: 'Tarif tiket standar operasional AKAP di luar hari raya / musim liburan',
+        description:
+          'Tarif tiket standar operasional AKAP di luar hari raya / musim liburan',
       },
       {
         id: uuidv4(),
@@ -42,7 +43,8 @@ export class SeedPricingAndMasterRules1888888888892 implements MigrationInterfac
         name: 'Tuslah Lebaran H-7 s.d. H+7',
         startDate: '2026-03-15',
         endDate: '2026-03-31',
-        description: 'Penyesuaian tarif angkutan mudik & balik Idul Fitri 1447H',
+        description:
+          'Penyesuaian tarif angkutan mudik & balik Idul Fitri 1447H',
       },
       {
         id: uuidv4(),
@@ -50,7 +52,8 @@ export class SeedPricingAndMasterRules1888888888892 implements MigrationInterfac
         name: 'Peak Season Liburan Sekolah',
         startDate: '2026-06-15',
         endDate: '2026-07-15',
-        description: 'Penyesuaian tarif musim libur kenaikan kelas & pertengahan tahun',
+        description:
+          'Penyesuaian tarif musim libur kenaikan kelas & pertengahan tahun',
       },
     ];
 
@@ -61,7 +64,15 @@ export class SeedPricingAndMasterRules1888888888892 implements MigrationInterfac
         `INSERT INTO "fare_seasons" ("id", "company_id", "code", "name", "start_date", "end_date", "description", "is_active")
          VALUES ($1, $2, $3, $4, $5, $6, $7, true)
          ON CONFLICT ("code") DO NOTHING`,
-        [s.id, companyId, s.code, s.name, s.startDate, s.endDate, s.description],
+        [
+          s.id,
+          companyId,
+          s.code,
+          s.name,
+          s.startDate,
+          s.endDate,
+          s.description,
+        ],
       );
     }
 
@@ -107,7 +118,15 @@ export class SeedPricingAndMasterRules1888888888892 implements MigrationInterfac
           await queryRunner.query(
             `INSERT INTO "fare_matrix" ("id", "company_id", "fare_season_id", "origin", "destination", "seat_class_id", "amount", "effective_from", "is_active")
              VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP, true)`,
-            [uuidv4(), companyId, seasonId, r.origin, r.destination, seatClassId, amount],
+            [
+              uuidv4(),
+              companyId,
+              seasonId,
+              r.origin,
+              r.destination,
+              seatClassId,
+              amount,
+            ],
           );
         }
       }
@@ -135,7 +154,8 @@ export class SeedPricingAndMasterRules1888888888892 implements MigrationInterfac
         city: 'JAKARTA',
         phone: '0812999902',
         email: 'agen.pulogebang@sstravel.com',
-        address: 'Terminal Bus Terpadu Pulo Gebang, Lantai 2 Loket No. 14, Jakarta Timur',
+        address:
+          'Terminal Bus Terpadu Pulo Gebang, Lantai 2 Loket No. 14, Jakarta Timur',
         settlementType: 'CASH_TO_CREW',
         contactPerson: 'Pak Wahyu',
       },
@@ -147,7 +167,8 @@ export class SeedPricingAndMasterRules1888888888892 implements MigrationInterfac
         city: 'YOGYAKARTA',
         phone: '0812999903',
         email: 'agen.giwangan@sstravel.com',
-        address: 'Terminal Penumpang Tipe A Giwangan, Loket 28, Umbulharjo, Yogyakarta',
+        address:
+          'Terminal Penumpang Tipe A Giwangan, Loket 28, Umbulharjo, Yogyakarta',
         settlementType: 'CASH_TO_CREW',
         contactPerson: 'Mas Danang',
       },
@@ -171,7 +192,8 @@ export class SeedPricingAndMasterRules1888888888892 implements MigrationInterfac
         city: 'ALL',
         phone: '02180625000',
         email: 'support@redbus.id',
-        address: 'South Quarter Tower C Lt. 10, Cilandak Barat, Jakarta Selatan',
+        address:
+          'South Quarter Tower C Lt. 10, Cilandak Barat, Jakarta Selatan',
         settlementType: 'BANK_TRANSFER',
         contactPerson: 'Partnership Team RedBus',
       },
@@ -196,13 +218,30 @@ export class SeedPricingAndMasterRules1888888888892 implements MigrationInterfac
         `INSERT INTO "agents" ("id", "company_id", "code", "name", "agent_type", "city", "phone", "email", "address", "settlement_type", "contact_person", "is_active")
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true)
          ON CONFLICT ("code") DO NOTHING`,
-        [a.id, companyId, a.code, a.name, a.agentType, a.city, a.phone, a.email, a.address, a.settlementType, a.contactPerson],
+        [
+          a.id,
+          companyId,
+          a.code,
+          a.name,
+          a.agentType,
+          a.city,
+          a.phone,
+          a.email,
+          a.address,
+          a.settlementType,
+          a.contactPerson,
+        ],
       );
     }
 
     // 7. Seed Commission Rules
     // For Offline: Flat commission per seat class (Sleeper: 30k, Luxury: 20k, Exec: 20k, Standard: 15k)
-    const offlineAgentCodes = ['AGT-CPT-01', 'AGT-PLG-01', 'AGT-GWG-01', 'AGT-JMB-01'];
+    const offlineAgentCodes = [
+      'AGT-CPT-01',
+      'AGT-PLG-01',
+      'AGT-GWG-01',
+      'AGT-JMB-01',
+    ];
     const flatRates: Record<string, number> = {
       SLEEPER: 30000.0,
       LUXURY_2_1: 20000.0,
@@ -314,7 +353,18 @@ export class SeedPricingAndMasterRules1888888888892 implements MigrationInterfac
         `INSERT INTO "restaurants" ("id", "company_id", "code", "name", "city", "address", "phone", "rate_per_pax", "settlement_type", "contact_person", "is_active")
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true)
          ON CONFLICT ("code") DO NOTHING`,
-        [rest.id, companyId, rest.code, rest.name, rest.city, rest.address, rest.phone, rest.ratePerPax, rest.settlementType, rest.contactPerson],
+        [
+          rest.id,
+          companyId,
+          rest.code,
+          rest.name,
+          rest.city,
+          rest.address,
+          rest.phone,
+          rest.ratePerPax,
+          rest.settlementType,
+          rest.contactPerson,
+        ],
       );
     }
 
@@ -370,4 +420,3 @@ export class SeedPricingAndMasterRules1888888888892 implements MigrationInterfac
     await queryRunner.query(`DELETE FROM "fare_seasons"`);
   }
 }
-

@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
@@ -31,7 +25,9 @@ export class FinancialReportsController {
 
   @Get('general-ledger')
   @RequirePermissions('GeneralLedger:read')
-  @ApiOperation({ summary: 'Laporan Buku Besar (General Ledger) per Akun dan Periode' })
+  @ApiOperation({
+    summary: 'Laporan Buku Besar (General Ledger) per Akun dan Periode',
+  })
   async getGeneralLedger(
     @Query() filter: GeneralLedgerFilterDto,
   ): Promise<ResponseInterface> {
@@ -45,12 +41,17 @@ export class FinancialReportsController {
 
   @Get('general-ledger/accounts/:accountId/lines')
   @RequirePermissions('GeneralLedger:read')
-  @ApiOperation({ summary: 'Daftar Mutasi Transaksi Buku Besar per Akun dengan Paginasi' })
+  @ApiOperation({
+    summary: 'Daftar Mutasi Transaksi Buku Besar per Akun dengan Paginasi',
+  })
   async getAccountLedgerLines(
     @Param('accountId') accountId: string,
     @Query() filter: AccountLedgerLinesFilterDto,
   ): Promise<ResponseInterface> {
-    const data = await this.financialReportsService.getAccountLedgerLines(accountId, filter);
+    const data = await this.financialReportsService.getAccountLedgerLines(
+      accountId,
+      filter,
+    );
     return {
       status: true,
       message: 'Mutasi transaksi buku besar akun berhasil dimuat',
@@ -60,7 +61,9 @@ export class FinancialReportsController {
 
   @Get('trial-balance')
   @RequirePermissions('GeneralLedger:read')
-  @ApiOperation({ summary: 'Laporan Neraca Saldo (Trial Balance) Periode Fiskal' })
+  @ApiOperation({
+    summary: 'Laporan Neraca Saldo (Trial Balance) Periode Fiskal',
+  })
   async getTrialBalance(
     @Query() filter: TrialBalanceFilterDto,
   ): Promise<ResponseInterface> {

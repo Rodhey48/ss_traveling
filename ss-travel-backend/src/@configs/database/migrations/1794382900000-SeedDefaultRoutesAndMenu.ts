@@ -6,8 +6,11 @@ export class SeedDefaultRoutesAndMenu1794382900000 implements MigrationInterface
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     // 1. Dapatkan company utama
-    const companies = await queryRunner.query(`SELECT id FROM "companies" LIMIT 1`);
-    const companyId = companies && companies.length > 0 ? companies[0].id : null;
+    const companies = await queryRunner.query(
+      `SELECT id FROM "companies" LIMIT 1`,
+    );
+    const companyId =
+      companies && companies.length > 0 ? companies[0].id : null;
 
     // 2. Insert standard routes
     const defaultRoutes = [
@@ -151,7 +154,9 @@ export class SeedDefaultRoutesAndMenu1794382900000 implements MigrationInterface
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DELETE FROM "role-menus" WHERE "menuId" IN (SELECT id FROM "menus" WHERE url = '/routes')`);
+    await queryRunner.query(
+      `DELETE FROM "role-menus" WHERE "menuId" IN (SELECT id FROM "menus" WHERE url = '/routes')`,
+    );
     await queryRunner.query(`DELETE FROM "menus" WHERE url = '/routes'`);
     await queryRunner.query(`DELETE FROM "routes" WHERE code LIKE 'RUT-%'`);
   }

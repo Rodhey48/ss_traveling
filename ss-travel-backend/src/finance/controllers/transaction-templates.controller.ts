@@ -27,9 +27,7 @@ import { ResponseInterface } from '../../@interfaces';
 @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Controller('finance/transaction-templates')
 export class TransactionTemplatesController {
-  constructor(
-    private readonly templatesService: TransactionTemplatesService,
-  ) {}
+  constructor(private readonly templatesService: TransactionTemplatesService) {}
 
   @Get()
   @RequirePermissions('Finance:read')

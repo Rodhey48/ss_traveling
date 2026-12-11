@@ -31,7 +31,9 @@ export class CrewSettlementsController {
 
   @Get('pending')
   @RequirePermissions('Finance:read')
-  @ApiOperation({ summary: 'Daftar hak kompensasi kru SPJ siap bayar via bank' })
+  @ApiOperation({
+    summary: 'Daftar hak kompensasi kru SPJ siap bayar via bank',
+  })
   async getPendingPayments(@Query() query: CrewSettlementFilterDto) {
     const data = await this.crewSettlementsService.getPendingPayments(query);
     return {
@@ -43,7 +45,9 @@ export class CrewSettlementsController {
 
   @Post('batches')
   @RequirePermissions('Finance:create')
-  @ApiOperation({ summary: 'Bayar hak kompensasi beberapa kru secara batch via Transfer Bank' })
+  @ApiOperation({
+    summary: 'Bayar hak kompensasi beberapa kru secara batch via Transfer Bank',
+  })
   async createBatch(
     @Body() dto: CreateCrewSettlementBatchDto,
     @Req() req: RequestInterface,
@@ -73,7 +77,9 @@ export class CrewSettlementsController {
 
   @Get('batches/:batchNo')
   @RequirePermissions('Finance:read')
-  @ApiOperation({ summary: 'Rincian batch pembayaran kru & teks WhatsApp bukti transfer' })
+  @ApiOperation({
+    summary: 'Rincian batch pembayaran kru & teks WhatsApp bukti transfer',
+  })
   async getBatchDetail(@Param('batchNo') batchNo: string) {
     const data = await this.crewSettlementsService.getBatchDetail(batchNo);
     return {

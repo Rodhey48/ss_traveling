@@ -12,39 +12,60 @@ import { Type } from 'class-transformer';
 import { TripServiceType } from '../../@models/trips/trip.enums';
 
 export class CreateRouteDto {
-  @ApiProperty({ example: 'RUT-JKT-YOG-MGL', description: 'Kode unik rute trayek' })
+  @ApiProperty({
+    example: 'RUT-JKT-YOG-MGL',
+    description: 'Kode unik rute trayek',
+  })
   @IsString()
   @IsNotEmpty()
   code!: string;
 
-  @ApiProperty({ example: 'Jakarta - Yogyakarta (Via Magelang)', description: 'Nama rute trayek perjalanan' })
+  @ApiProperty({
+    example: 'Jakarta - Yogyakarta (Via Magelang)',
+    description: 'Nama rute trayek perjalanan',
+  })
   @IsString()
   @IsNotEmpty()
   name!: string;
 
-  @ApiProperty({ example: 'JAKARTA', description: 'Titik awal / kota asal keberangkatan' })
+  @ApiProperty({
+    example: 'JAKARTA',
+    description: 'Titik awal / kota asal keberangkatan',
+  })
   @IsString()
   @IsNotEmpty()
   origin!: string;
 
-  @ApiProperty({ example: 'YOGYAKARTA', description: 'Titik akhir / kota tujuan kepulangan' })
+  @ApiProperty({
+    example: 'YOGYAKARTA',
+    description: 'Titik akhir / kota tujuan kepulangan',
+  })
   @IsString()
   @IsNotEmpty()
   destination!: string;
 
-  @ApiPropertyOptional({ example: 'Bawen - Magelang - Jombor', description: 'Lintasan / checkpoint via' })
+  @ApiPropertyOptional({
+    example: 'Bawen - Magelang - Jombor',
+    description: 'Lintasan / checkpoint via',
+  })
   @IsString()
   @IsOptional()
   via?: string;
 
-  @ApiPropertyOptional({ example: 540.5, description: 'Estimasi jarak tempuh rute (kilometer)' })
+  @ApiPropertyOptional({
+    example: 540.5,
+    description: 'Estimasi jarak tempuh rute (kilometer)',
+  })
   @IsNumber()
   @Min(0)
   @IsOptional()
   @Type(() => Number)
   distanceKm?: number;
 
-  @ApiPropertyOptional({ example: 9.5, description: 'Estimasi waktu perjalanan (jam)' })
+  @ApiPropertyOptional({
+    example: 9.5,
+    description: 'Estimasi waktu perjalanan (jam)',
+  })
   @IsNumber()
   @Min(0)
   @IsOptional()
@@ -63,7 +84,10 @@ export class CreateRouteDto {
 }
 
 export class UpdateRouteDto {
-  @ApiPropertyOptional({ example: 'RUT-JKT-YOG-MGL', description: 'Kode unik rute trayek' })
+  @ApiPropertyOptional({
+    example: 'RUT-JKT-YOG-MGL',
+    description: 'Kode unik rute trayek',
+  })
   @IsString()
   @IsOptional()
   code?: string;

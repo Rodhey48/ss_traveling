@@ -19,12 +19,8 @@ import {
 } from '../../@models/finance/journal-entry.entity';
 import { SpjEntity } from '../../@models/trips/spj.entity';
 import { SpjFinancialStatus } from '../../@models/trips/trip.enums';
-import {
-  CrewCashDiscrepancyEntity,
-} from '../../@models/cashier/crew-cash-discrepancy.entity';
-import {
-  DiscrepancyResolutionStatus,
-} from '../../@models/cashier/cashier.enums';
+import { CrewCashDiscrepancyEntity } from '../../@models/cashier/crew-cash-discrepancy.entity';
+import { DiscrepancyResolutionStatus } from '../../@models/cashier/cashier.enums';
 import { ApInvoiceEntity } from '../../@models/finance/ap-invoice.entity';
 import { ArInvoiceEntity } from '../../@models/finance/ar-invoice.entity';
 import { FinancialReportsService } from './financial-reports.service';
@@ -86,7 +82,9 @@ export class PeriodClosingService {
   /**
    * Menampilkan daftar periode fiskal beserta status kesiapan tutup buku
    */
-  async getPeriods(filter: PeriodClosingFilterDto): Promise<FiscalPeriodEntity[]> {
+  async getPeriods(
+    filter: PeriodClosingFilterDto,
+  ): Promise<FiscalPeriodEntity[]> {
     const qb = this.periodRepo
       .createQueryBuilder('p')
       .leftJoinAndSelect('p.fiscalYear', 'y')
@@ -117,7 +115,9 @@ export class PeriodClosingService {
     });
 
     if (!period) {
-      throw new NotFoundException(`Periode fiskal dengan ID '${periodId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Periode fiskal dengan ID '${periodId}' tidak ditemukan.`,
+      );
     }
 
     const checks: PeriodCloseCheckItemResult[] = [];
@@ -131,7 +131,9 @@ export class PeriodClosingService {
       where: { periodId: period.id },
     });
 
-    const draftJournals = journalsInPeriod.filter((j) => j.status === JournalStatus.DRAFT);
+    const draftJournals = journalsInPeriod.filter(
+      (j) => j.status === JournalStatus.DRAFT,
+    );
     const unbalancedJournals = journalsInPeriod.filter(
       (j) =>
         j.status === JournalStatus.POSTED &&
@@ -139,7 +141,8 @@ export class PeriodClosingService {
     );
 
     let jStatus = PeriodCheckStatus.PASSED;
-    let jDesc = 'Seluruh jurnal dalam periode ini seimbang dan telah terposting (POSTED).';
+    let jDesc =
+      'Seluruh jurnal dalam periode ini seimbang dan telah terposting (POSTED).';
     if (unbalancedJournals.length > 0 || draftJournals.length > 0) {
       jStatus = PeriodCheckStatus.BLOCKED;
       jDesc = `Ditemukan ${unbalancedJournals.length} jurnal tidak balance dan ${draftJournals.length} jurnal masih berstatus DRAFT.`;
@@ -183,7 +186,8 @@ export class PeriodClosingService {
       .getMany();
 
     let spjStatus = PeriodCheckStatus.PASSED;
-    let spjDesc = 'Seluruh SPJ pada periode ini telah tuntas diselesaikan di meja kasir pool.';
+    let spjDesc =
+      'Seluruh SPJ pada periode ini telah tuntas diselesaikan di meja kasir pool.';
     if (openSpjs.length > 0) {
       spjStatus = PeriodCheckStatus.WARNING;
       spjDesc = `Terdapat ${openSpjs.length} SPJ yang belum selesai rekonsiliasi (Warning: Bukan pemblokir tutup buku).`;
@@ -224,16 +228,23 @@ export class PeriodClosingService {
       [period.endDate],
     );
 
-    const balance11999 = account11999Raw.length > 0 ? account11999Raw[0].balance : '0.00';
+    const balance11999 =
+      account11999Raw.length > 0 ? account11999Raw[0].balance : '0.00';
 
     const pendingDiscrepancies = await this.discrepancyRepo.find({
-      where: { resolutionStatus: DiscrepancyResolutionStatus.PENDING_INVESTIGATION },
+      where: {
+        resolutionStatus: DiscrepancyResolutionStatus.PENDING_INVESTIGATION,
+      },
       relations: ['spj', 'reportedBy'],
     });
 
     let discStatus = PeriodCheckStatus.PASSED;
-    let discDesc = 'Saldo akun penampung selisih kas 11999 bernilai Rp 0 dan tidak ada investigasi terbuka.';
-    if (!MoneyHelper.isEqual(balance11999, 0) || pendingDiscrepancies.length > 0) {
+    let discDesc =
+      'Saldo akun penampung selisih kas 11999 bernilai Rp 0 dan tidak ada investigasi terbuka.';
+    if (
+      !MoneyHelper.isEqual(balance11999, 0) ||
+      pendingDiscrepancies.length > 0
+    ) {
       discStatus = PeriodCheckStatus.WARNING;
       discDesc = `Terdapat saldo terbuka Rp ${Number(balance11999).toLocaleString('id-ID')} di akun 11999 (${pendingDiscrepancies.length} kasus investigasi FM). Sesuai Skenario 4: Tidak memblokir tutup buku.`;
       warningReasons.push(discDesc);
@@ -280,7 +291,8 @@ export class PeriodClosingService {
       checkCode: 'CASH_BANK_RECON',
       checkName: 'Posisi Saldo Kas Operasional & Rekening Bank',
       status: PeriodCheckStatus.PASSED,
-      description: 'Posisi saldo seluruh akun kas fisik pool dan rekening bank telah terangkum.',
+      description:
+        'Posisi saldo seluruh akun kas fisik pool dan rekening bank telah terangkum.',
       details: {
         accounts: cashBankAccountsRaw.map((a: any) => ({
           code: a.code,
@@ -397,11 +409,15 @@ export class PeriodClosingService {
     });
 
     if (!period) {
-      throw new NotFoundException(`Periode fiskal '${periodId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Periode fiskal '${periodId}' tidak ditemukan.`,
+      );
     }
 
     if (period.status === FiscalPeriodStatus.CLOSED) {
-      throw new BadRequestException(`Periode '${period.name}' sudah berstatus CLOSED.`);
+      throw new BadRequestException(
+        `Periode '${period.name}' sudah berstatus CLOSED.`,
+      );
     }
 
     // Jalankan audit checklist
@@ -446,11 +462,15 @@ export class PeriodClosingService {
     });
 
     if (!period) {
-      throw new NotFoundException(`Periode fiskal '${periodId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Periode fiskal '${periodId}' tidak ditemukan.`,
+      );
     }
 
     if (period.status !== FiscalPeriodStatus.CLOSED) {
-      throw new BadRequestException(`Periode '${period.name}' tidak dalam status CLOSED.`);
+      throw new BadRequestException(
+        `Periode '${period.name}' tidak dalam status CLOSED.`,
+      );
     }
 
     period.status = FiscalPeriodStatus.REOPENED;

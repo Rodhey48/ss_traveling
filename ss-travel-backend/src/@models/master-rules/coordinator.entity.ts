@@ -37,7 +37,12 @@ export class CoordinatorEntity extends BaseEntity {
   })
   type!: CoordinatorType;
 
-  @Column({ type: 'varchar', length: 150, nullable: true, name: 'organization_name' })
+  @Column({
+    type: 'varchar',
+    length: 150,
+    nullable: true,
+    name: 'organization_name',
+  })
   organizationName?: string; // misal: 'Paguyuban Jalur Barat'
 
   @Column({ type: 'varchar', length: 50 })
@@ -68,6 +73,9 @@ export class CoordinatorEntity extends BaseEntity {
   @Column({ type: 'timestamptz', nullable: true, name: 'deletedAt' })
   deletedAt?: Date;
 
-  @OneToMany('CoordinatorFeeRuleEntity', (rule: CoordinatorFeeRuleEntity) => rule.coordinator)
+  @OneToMany(
+    'CoordinatorFeeRuleEntity',
+    (rule: CoordinatorFeeRuleEntity) => rule.coordinator,
+  )
   feeRules?: CoordinatorFeeRuleEntity[];
 }

@@ -33,7 +33,8 @@ export class CrewRatesController {
   @Get('snapshot')
   @RequirePermissions('Fares:read')
   @ApiOperation({
-    summary: 'Rate Snapshotting Standar Kompensasi Kru (Uang Makan & Premi Ritase/Harian)',
+    summary:
+      'Rate Snapshotting Standar Kompensasi Kru (Uang Makan & Premi Ritase/Harian)',
   })
   async getRateSnapshot(
     @Query() query: CrewRateSnapshotQueryDto,
@@ -49,7 +50,9 @@ export class CrewRatesController {
   @Get()
   @RequirePermissions('Fares:read')
   @ApiOperation({ summary: 'Mendapatkan daftar seluruh aturan tarif kru' })
-  async findAll(@Query() query: CrewRateQueryFilterDto): Promise<ResponseInterface> {
+  async findAll(
+    @Query() query: CrewRateQueryFilterDto,
+  ): Promise<ResponseInterface> {
     const data = await this.crewRatesService.findAll(query);
     return {
       status: true,

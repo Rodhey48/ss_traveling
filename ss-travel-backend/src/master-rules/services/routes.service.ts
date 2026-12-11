@@ -36,7 +36,9 @@ export class RoutesService {
       where: { id },
     });
     if (!route) {
-      throw new NotFoundException(`Rute trayek dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Rute trayek dengan ID '${id}' tidak ditemukan.`,
+      );
     }
     return route;
   }
@@ -78,11 +80,13 @@ export class RoutesService {
     }
 
     if (dto.origin) route.origin = dto.origin.trim().toUpperCase();
-    if (dto.destination) route.destination = dto.destination.trim().toUpperCase();
+    if (dto.destination)
+      route.destination = dto.destination.trim().toUpperCase();
     if (dto.name !== undefined) route.name = dto.name.trim();
     if (dto.via !== undefined) route.via = dto.via ? dto.via.trim() : undefined;
     if (dto.distanceKm !== undefined) route.distanceKm = dto.distanceKm;
-    if (dto.estimatedHours !== undefined) route.estimatedHours = dto.estimatedHours;
+    if (dto.estimatedHours !== undefined)
+      route.estimatedHours = dto.estimatedHours;
     if (dto.serviceType !== undefined) route.serviceType = dto.serviceType;
     if (dto.isActive !== undefined) route.isActive = dto.isActive;
 

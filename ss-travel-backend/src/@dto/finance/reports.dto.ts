@@ -29,16 +29,26 @@ export class GeneralLedgerFilterDto {
   @IsString()
   accountCode?: string;
 
-  @ApiPropertyOptional({ description: 'Tanggal awal (YYYY-MM-DD)', example: '2026-10-01' })
+  @ApiPropertyOptional({
+    description: 'Tanggal awal (YYYY-MM-DD)',
+    example: '2026-10-01',
+  })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format startDate harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format startDate harus YYYY-MM-DD',
+  })
   startDate?: string;
 
-  @ApiPropertyOptional({ description: 'Tanggal akhir (YYYY-MM-DD)', example: '2026-10-31' })
+  @ApiPropertyOptional({
+    description: 'Tanggal akhir (YYYY-MM-DD)',
+    example: '2026-10-31',
+  })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format endDate harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format endDate harus YYYY-MM-DD',
+  })
   endDate?: string;
 
   @ApiPropertyOptional({ description: 'ID Periode Fiskal' })
@@ -56,7 +66,9 @@ export class GeneralLedgerFilterDto {
   @IsUUID()
   costCenterId?: string;
 
-  @ApiPropertyOptional({ description: 'Hanya hitung saldo ringkasan tanpa baris transaksi lines' })
+  @ApiPropertyOptional({
+    description: 'Hanya hitung saldo ringkasan tanpa baris transaksi lines',
+  })
   @IsOptional()
   @IsBoolean()
   @Transform(({ value }) => value === 'true' || value === true)
@@ -64,16 +76,26 @@ export class GeneralLedgerFilterDto {
 }
 
 export class AccountLedgerLinesFilterDto {
-  @ApiPropertyOptional({ description: 'Tanggal awal (YYYY-MM-DD)', example: '2026-10-01' })
+  @ApiPropertyOptional({
+    description: 'Tanggal awal (YYYY-MM-DD)',
+    example: '2026-10-01',
+  })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format startDate harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format startDate harus YYYY-MM-DD',
+  })
   startDate?: string;
 
-  @ApiPropertyOptional({ description: 'Tanggal akhir (YYYY-MM-DD)', example: '2026-10-31' })
+  @ApiPropertyOptional({
+    description: 'Tanggal akhir (YYYY-MM-DD)',
+    example: '2026-10-31',
+  })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format endDate harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format endDate harus YYYY-MM-DD',
+  })
   endDate?: string;
 
   @ApiPropertyOptional({ description: 'ID Periode Fiskal' })
@@ -107,16 +129,26 @@ export class AccountLedgerLinesFilterDto {
 }
 
 export class TrialBalanceFilterDto {
-  @ApiPropertyOptional({ description: 'Tanggal awal (YYYY-MM-DD)', example: '2026-10-01' })
+  @ApiPropertyOptional({
+    description: 'Tanggal awal (YYYY-MM-DD)',
+    example: '2026-10-01',
+  })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format startDate harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format startDate harus YYYY-MM-DD',
+  })
   startDate?: string;
 
-  @ApiPropertyOptional({ description: 'Tanggal akhir (YYYY-MM-DD)', example: '2026-10-31' })
+  @ApiPropertyOptional({
+    description: 'Tanggal akhir (YYYY-MM-DD)',
+    example: '2026-10-31',
+  })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format endDate harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format endDate harus YYYY-MM-DD',
+  })
   endDate?: string;
 
   @ApiPropertyOptional({ description: 'ID Periode Fiskal' })
@@ -131,16 +163,26 @@ export class TrialBalanceFilterDto {
 }
 
 export class IncomeStatementFilterDto {
-  @ApiPropertyOptional({ description: 'Tanggal awal (YYYY-MM-DD)', example: '2026-10-01' })
+  @ApiPropertyOptional({
+    description: 'Tanggal awal (YYYY-MM-DD)',
+    example: '2026-10-01',
+  })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format startDate harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format startDate harus YYYY-MM-DD',
+  })
   startDate?: string;
 
-  @ApiPropertyOptional({ description: 'Tanggal akhir (YYYY-MM-DD)', example: '2026-10-31' })
+  @ApiPropertyOptional({
+    description: 'Tanggal akhir (YYYY-MM-DD)',
+    example: '2026-10-31',
+  })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format endDate harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format endDate harus YYYY-MM-DD',
+  })
   endDate?: string;
 
   @ApiPropertyOptional({ description: 'ID Periode Fiskal' })
@@ -160,10 +202,15 @@ export class IncomeStatementFilterDto {
 }
 
 export class BalanceSheetFilterDto {
-  @ApiPropertyOptional({ description: 'Posisi Per Tanggal (YYYY-MM-DD)', example: '2026-10-31' })
+  @ApiPropertyOptional({
+    description: 'Posisi Per Tanggal (YYYY-MM-DD)',
+    example: '2026-10-31',
+  })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format asOfDate harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format asOfDate harus YYYY-MM-DD',
+  })
   asOfDate?: string;
 
   @ApiPropertyOptional({ description: 'ID Periode Fiskal' })
@@ -178,19 +225,32 @@ export class BalanceSheetFilterDto {
 }
 
 export class TripProfitabilityFilterDto {
-  @ApiPropertyOptional({ description: 'Tanggal awal perjalanan (YYYY-MM-DD)', example: '2026-10-01' })
+  @ApiPropertyOptional({
+    description: 'Tanggal awal perjalanan (YYYY-MM-DD)',
+    example: '2026-10-01',
+  })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format startDate harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format startDate harus YYYY-MM-DD',
+  })
   startDate?: string;
 
-  @ApiPropertyOptional({ description: 'Tanggal akhir perjalanan (YYYY-MM-DD)', example: '2026-10-31' })
+  @ApiPropertyOptional({
+    description: 'Tanggal akhir perjalanan (YYYY-MM-DD)',
+    example: '2026-10-31',
+  })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Format endDate harus YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Format endDate harus YYYY-MM-DD',
+  })
   endDate?: string;
 
-  @ApiPropertyOptional({ enum: TripServiceType, description: 'Jenis Layanan (AKAP / PARIWISATA)' })
+  @ApiPropertyOptional({
+    enum: TripServiceType,
+    description: 'Jenis Layanan (AKAP / PARIWISATA)',
+  })
   @IsOptional()
   @IsEnum(TripServiceType)
   serviceType?: TripServiceType;
@@ -207,14 +267,17 @@ export class TripProfitabilityFilterDto {
 
   @ApiPropertyOptional({
     enum: TripProfitabilityViewMode,
-    description: 'Sudut pandang: BY_BUS (per unit fisik) atau BY_JOURNEY_GROUP (kelompok perjalanan ekonomi utuh)',
+    description:
+      'Sudut pandang: BY_BUS (per unit fisik) atau BY_JOURNEY_GROUP (kelompok perjalanan ekonomi utuh)',
     default: TripProfitabilityViewMode.BY_JOURNEY_GROUP,
   })
   @IsOptional()
   @IsEnum(TripProfitabilityViewMode)
   viewMode?: TripProfitabilityViewMode;
 
-  @ApiPropertyOptional({ description: 'Pencarian no SPJ, plat armada, atau rute' })
+  @ApiPropertyOptional({
+    description: 'Pencarian no SPJ, plat armada, atau rute',
+  })
   @IsOptional()
   @IsString()
   search?: string;

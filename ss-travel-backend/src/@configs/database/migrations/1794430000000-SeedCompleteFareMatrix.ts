@@ -6,7 +6,9 @@ export class SeedCompleteFareMatrix1794430000000 implements MigrationInterface {
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     // 1. Ambil Company ID
-    const companies = await queryRunner.query(`SELECT id FROM "companies" LIMIT 1`);
+    const companies = await queryRunner.query(
+      `SELECT id FROM "companies" LIMIT 1`,
+    );
     const companyId = companies?.[0]?.id;
     if (!companyId) return;
 
@@ -18,7 +20,9 @@ export class SeedCompleteFareMatrix1794430000000 implements MigrationInterface {
     if (!regulerSeasonId) return;
 
     // 3. Ambil Seat Classes
-    const seatClasses = await queryRunner.query(`SELECT id, code FROM "seat_classes"`);
+    const seatClasses = await queryRunner.query(
+      `SELECT id, code FROM "seat_classes"`,
+    );
     const scMap: Record<string, string> = {};
     for (const sc of seatClasses) {
       scMap[sc.code] = sc.id;
@@ -34,7 +38,9 @@ export class SeedCompleteFareMatrix1794430000000 implements MigrationInterface {
     };
 
     // 4. Ambil seluruh routes
-    const routes = await queryRunner.query(`SELECT id, code, origin, destination FROM "routes"`);
+    const routes = await queryRunner.query(
+      `SELECT id, code, origin, destination FROM "routes"`,
+    );
 
     for (const r of routes) {
       for (const [classCode, amount] of Object.entries(rates)) {
@@ -51,7 +57,16 @@ export class SeedCompleteFareMatrix1794430000000 implements MigrationInterface {
           await queryRunner.query(
             `INSERT INTO "fare_matrix" ("id", "company_id", "fare_season_id", "route_id", "origin", "destination", "seat_class_id", "amount", "effective_from", "is_active")
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP, true)`,
-            [uuidv4(), companyId, regulerSeasonId, r.id, r.origin, r.destination, scId, amount],
+            [
+              uuidv4(),
+              companyId,
+              regulerSeasonId,
+              r.id,
+              r.origin,
+              r.destination,
+              scId,
+              amount,
+            ],
           );
         }
       }
@@ -79,7 +94,15 @@ export class SeedCompleteFareMatrix1794430000000 implements MigrationInterface {
           await queryRunner.query(
             `INSERT INTO "fare_matrix" ("id", "company_id", "fare_season_id", "route_id", "origin", "destination", "seat_class_id", "amount", "effective_from", "is_active")
              VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, CURRENT_TIMESTAMP, true)`,
-            [uuidv4(), companyId, regulerSeasonId, pair.origin, pair.destination, scId, amount],
+            [
+              uuidv4(),
+              companyId,
+              regulerSeasonId,
+              pair.origin,
+              pair.destination,
+              scId,
+              amount,
+            ],
           );
         }
       }

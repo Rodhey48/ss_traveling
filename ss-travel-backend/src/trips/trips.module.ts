@@ -79,11 +79,7 @@ import { JWTService } from '../@services/jwt/jwt.service';
     FinanceModule,
     MasterRulesModule,
   ],
-  controllers: [
-    TripSchedulesController,
-    SpjController,
-    SpjFinanceController,
-  ],
+  controllers: [TripSchedulesController, SpjController, SpjFinanceController],
   providers: [
     TripSchedulesService,
     SpjService,

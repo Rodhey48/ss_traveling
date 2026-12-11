@@ -77,7 +77,9 @@ export class CreateApPaymentDto {
   @IsOptional()
   reference?: string;
 
-  @ApiPropertyOptional({ example: 'Pelunasan tagihan servis makan RM Taman Selera' })
+  @ApiPropertyOptional({
+    example: 'Pelunasan tagihan servis makan RM Taman Selera',
+  })
   @IsString()
   @IsOptional()
   notes?: string;
@@ -110,7 +112,11 @@ export class ApPaymentQueryDto {
   @IsOptional()
   endDate?: string;
 
-  @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC', description: 'Urutan tanggal pembayaran' })
+  @ApiPropertyOptional({
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+    description: 'Urutan tanggal pembayaran',
+  })
   @IsOptional()
   @IsIn(['ASC', 'DESC'])
   sortDirection?: 'ASC' | 'DESC' = 'DESC';

@@ -1,9 +1,4 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { BaseEntity } from '../base.entity';
 import { CrewCashRemittanceEntity } from './crew-cash-remittance.entity';
 import { SpjRevenueDeclarationEntity } from '../trips/spj-revenue-declaration.entity';

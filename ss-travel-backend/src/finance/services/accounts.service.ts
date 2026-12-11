@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AccountEntity, AccountType, NormalBalance } from '../../@models/finance/account.entity';
+import { AccountEntity } from '../../@models/finance/account.entity';
 import {
   CreateAccountDto,
   UpdateAccountDto,
@@ -37,7 +37,9 @@ export class AccountsService {
         where: { id: dto.parentId },
       });
       if (!parent) {
-        throw new NotFoundException(`Akun induk dengan ID '${dto.parentId}' tidak ditemukan.`);
+        throw new NotFoundException(
+          `Akun induk dengan ID '${dto.parentId}' tidak ditemukan.`,
+        );
       }
     }
 
@@ -50,7 +52,9 @@ export class AccountsService {
     return await this.accountRepo.save(account);
   }
 
-  async findAll(filter: AccountQueryFilterDto): Promise<AccountEntity[] | AccountTreeNode[]> {
+  async findAll(
+    filter: AccountQueryFilterDto,
+  ): Promise<AccountEntity[] | AccountTreeNode[]> {
     const isTree = filter.tree === true || filter.tree === 'true';
 
     const qb = this.accountRepo
@@ -63,12 +67,17 @@ export class AccountsService {
     }
 
     if (filter.isPostable !== undefined) {
-      const isPostableVal = filter.isPostable === true || filter.isPostable === 'true';
-      qb.andWhere('account.isPostable = :isPostable', { isPostable: isPostableVal });
+      const isPostableVal =
+        filter.isPostable === true || filter.isPostable === 'true';
+      qb.andWhere('account.isPostable = :isPostable', {
+        isPostable: isPostableVal,
+      });
     }
 
     if (filter.parentId) {
-      qb.andWhere('account.parentId = :parentId', { parentId: filter.parentId });
+      qb.andWhere('account.parentId = :parentId', {
+        parentId: filter.parentId,
+      });
     }
 
     const includeInactive =
@@ -113,7 +122,9 @@ export class AccountsService {
     });
 
     if (!account) {
-      throw new NotFoundException(`Akun dengan kode '${code}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Akun dengan kode '${code}' tidak ditemukan.`,
+      );
     }
 
     return account;
@@ -133,7 +144,9 @@ export class AccountsService {
 
     if (dto.parentId) {
       if (dto.parentId === id) {
-        throw new BadRequestException('Akun tidak dapat menjadi induk bagi dirinya sendiri.');
+        throw new BadRequestException(
+          'Akun tidak dapat menjadi induk bagi dirinya sendiri.',
+        );
       }
       // Check circular reference: ensure dto.parentId is not a descendant of account
       const isDescendant = await this.checkIsDescendant(id, dto.parentId);
@@ -146,7 +159,9 @@ export class AccountsService {
         where: { id: dto.parentId },
       });
       if (!parent) {
-        throw new NotFoundException(`Akun induk dengan ID '${dto.parentId}' tidak ditemukan.`);
+        throw new NotFoundException(
+          `Akun induk dengan ID '${dto.parentId}' tidak ditemukan.`,
+        );
       }
     }
 
@@ -199,7 +214,10 @@ export class AccountsService {
     return roots;
   }
 
-  private async checkIsDescendant(ancestorId: string, potentialDescendantId: string): Promise<boolean> {
+  private async checkIsDescendant(
+    ancestorId: string,
+    potentialDescendantId: string,
+  ): Promise<boolean> {
     let currentId: string | undefined = potentialDescendantId;
 
     while (currentId) {

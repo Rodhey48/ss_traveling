@@ -41,9 +41,17 @@ export class AgentsController {
   // ==========================================
 
   @Get('by-route')
-  @RequireAnyPermissions('Agents:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
+  @RequireAnyPermissions(
+    'Agents:read',
+    'TripSchedules:read',
+    'SPJ:read',
+    'SPJ:update',
+    'SPJ:create',
+    'Cashier:read',
+  )
   @ApiOperation({
-    summary: 'Smart Filter Agen sesuai Arah Rute Leg (Anti-Human Error, Addendum v1.7)',
+    summary:
+      'Smart Filter Agen sesuai Arah Rute Leg (Anti-Human Error, Addendum v1.7)',
   })
   async findAgentsByRoute(
     @Query() query: AgentRouteFilterQueryDto,
@@ -60,8 +68,17 @@ export class AgentsController {
   }
 
   @Get('calculate-commission')
-  @RequireAnyPermissions('Agents:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
-  @ApiOperation({ summary: 'Kalkulasi komisi penjualan agen (Flat per Tiket / Persentase)' })
+  @RequireAnyPermissions(
+    'Agents:read',
+    'TripSchedules:read',
+    'SPJ:read',
+    'SPJ:update',
+    'SPJ:create',
+    'Cashier:read',
+  )
+  @ApiOperation({
+    summary: 'Kalkulasi komisi penjualan agen (Flat per Tiket / Persentase)',
+  })
   async calculateCommission(
     @Query() query: CalculateCommissionQueryDto,
   ): Promise<ResponseInterface> {
@@ -78,9 +95,20 @@ export class AgentsController {
   // ==========================================
 
   @Get()
-  @RequireAnyPermissions('Agents:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
-  @ApiOperation({ summary: 'Mendapatkan daftar seluruh mitra agen (Offline & OTA)' })
-  async findAll(@Query() query: AgentQueryFilterDto): Promise<ResponseInterface> {
+  @RequireAnyPermissions(
+    'Agents:read',
+    'TripSchedules:read',
+    'SPJ:read',
+    'SPJ:update',
+    'SPJ:create',
+    'Cashier:read',
+  )
+  @ApiOperation({
+    summary: 'Mendapatkan daftar seluruh mitra agen (Offline & OTA)',
+  })
+  async findAll(
+    @Query() query: AgentQueryFilterDto,
+  ): Promise<ResponseInterface> {
     const data = await this.agentsService.findAll(query);
     return {
       status: true,
@@ -90,7 +118,14 @@ export class AgentsController {
   }
 
   @Get(':id')
-  @RequireAnyPermissions('Agents:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
+  @RequireAnyPermissions(
+    'Agents:read',
+    'TripSchedules:read',
+    'SPJ:read',
+    'SPJ:update',
+    'SPJ:create',
+    'Cashier:read',
+  )
   @ApiOperation({ summary: 'Mendapatkan detail agen mitra' })
   async findOne(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.agentsService.findOne(id);

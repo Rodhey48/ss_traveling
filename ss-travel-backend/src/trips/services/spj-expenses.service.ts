@@ -63,7 +63,7 @@ export class SpjExpensesService {
   async create(
     spjId: string,
     dto: CreateSpjExpenseDto,
-    userId: string,
+    _userId: string,
   ): Promise<SpjExpenseEntity> {
     const spj = await this.spjRepo.findOne({
       where: { id: spjId },
@@ -75,12 +75,16 @@ export class SpjExpensesService {
     }
 
     if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat mencatat pengeluaran pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat mencatat pengeluaran pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     const amount = MoneyHelper.toAmount(dto.amount);
     if (MoneyHelper.toDecimal(amount).lte(0)) {
-      throw new BadRequestException('Nominal biaya pengeluaran harus lebih besar dari 0.');
+      throw new BadRequestException(
+        'Nominal biaya pengeluaran harus lebih besar dari 0.',
+      );
     }
 
     const vehicleId = dto.vehicleId || spj.vehicleId;
@@ -146,18 +150,24 @@ export class SpjExpensesService {
     });
 
     if (!expense) {
-      throw new NotFoundException(`Pengeluaran ID '${expenseId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Pengeluaran ID '${expenseId}' tidak ditemukan.`,
+      );
     }
 
     if (expense.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat memverifikasi pengeluaran pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat memverifikasi pengeluaran pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     expense.status = dto.status;
     expense.verifiedBy = userId;
     expense.verifiedAt = new Date();
     if (dto.notes) {
-      expense.notes = expense.notes ? `${expense.notes} | ${dto.notes}` : dto.notes;
+      expense.notes = expense.notes
+        ? `${expense.notes} | ${dto.notes}`
+        : dto.notes;
     }
 
     return this.expenseRepo.save(expense);
@@ -166,18 +176,25 @@ export class SpjExpensesService {
   /**
    * Membatalkan / menghapus catatan pengeluaran
    */
-  async delete(expenseId: string, userId: string): Promise<{ success: boolean }> {
+  async delete(
+    expenseId: string,
+    _userId: string,
+  ): Promise<{ success: boolean }> {
     const expense = await this.expenseRepo.findOne({
       where: { id: expenseId },
       relations: ['ujExpenses', 'spj'],
     });
 
     if (!expense) {
-      throw new NotFoundException(`Pengeluaran ID '${expenseId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Pengeluaran ID '${expenseId}' tidak ditemukan.`,
+      );
     }
 
     if (expense.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat menghapus pengeluaran pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat menghapus pengeluaran pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     // Jika tadinya memotong UJ, kembalikan saldo UJ
@@ -244,7 +261,9 @@ export class SpjExpensesService {
       spjNo: spj.spjNo,
       isBilled,
       billedDetails,
-      legs: spj.legs?.sort((a, b) => (a.sequenceNo || 0) - (b.sequenceNo || 0)) || [],
+      legs:
+        spj.legs?.sort((a, b) => (a.sequenceNo || 0) - (b.sequenceNo || 0)) ||
+        [],
       restaurants,
     };
   }

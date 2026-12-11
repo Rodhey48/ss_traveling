@@ -26,9 +26,7 @@ import { RequestInterface, ResponseInterface } from '../../@interfaces';
 @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Controller('period-closing')
 export class PeriodClosingController {
-  constructor(
-    private readonly periodClosingService: PeriodClosingService,
-  ) {}
+  constructor(private readonly periodClosingService: PeriodClosingService) {}
 
   @Get('periods')
   @RequirePermissions('PeriodClosing:read')
@@ -46,12 +44,17 @@ export class PeriodClosingController {
 
   @Get(':periodId/checklist')
   @RequirePermissions('PeriodClosing:read')
-  @ApiOperation({ summary: 'Mendapatkan audit checklist tutup buku bulanan (6-point check)' })
+  @ApiOperation({
+    summary: 'Mendapatkan audit checklist tutup buku bulanan (6-point check)',
+  })
   async getChecklist(
     @Param('periodId') periodId: string,
     @Req() req: RequestInterface,
   ): Promise<ResponseInterface> {
-    const data = await this.periodClosingService.runChecklist(periodId, req.user?.id);
+    const data = await this.periodClosingService.runChecklist(
+      periodId,
+      req.user?.id,
+    );
     return {
       status: true,
       message: 'Checklist tutup buku berhasil dijalankan',
@@ -66,7 +69,10 @@ export class PeriodClosingController {
     @Param('periodId') periodId: string,
     @Req() req: RequestInterface,
   ): Promise<ResponseInterface> {
-    const data = await this.periodClosingService.runChecklist(periodId, req.user?.id);
+    const data = await this.periodClosingService.runChecklist(
+      periodId,
+      req.user?.id,
+    );
     return {
       status: true,
       message: 'Audit checklist tutup buku berhasil dieksekusi',
@@ -76,7 +82,9 @@ export class PeriodClosingController {
 
   @Post(':periodId/close')
   @RequirePermissions('PeriodClosing:update')
-  @ApiOperation({ summary: 'Eksekusi penutupan buku periode fiskal (Kunci Periode)' })
+  @ApiOperation({
+    summary: 'Eksekusi penutupan buku periode fiskal (Kunci Periode)',
+  })
   async closePeriod(
     @Param('periodId') periodId: string,
     @Body() dto: ClosePeriodDto,
@@ -96,7 +104,9 @@ export class PeriodClosingController {
 
   @Post(':periodId/reopen')
   @RequirePermissions('PeriodClosing:update')
-  @ApiOperation({ summary: 'Otorisasi pembukaan kembali periode fiskal tertutup (Reopen)' })
+  @ApiOperation({
+    summary: 'Otorisasi pembukaan kembali periode fiskal tertutup (Reopen)',
+  })
   async reopenPeriod(
     @Param('periodId') periodId: string,
     @Body() dto: ReopenPeriodDto,

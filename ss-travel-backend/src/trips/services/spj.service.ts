@@ -25,7 +25,10 @@ import { UsersEntity } from '../../@models/user/user.entity';
 import { BusinessUnitEntity } from '../../@models/organization/business-unit.entity';
 import { ProfitCenterEntity } from '../../@models/organization/profit-center.entity';
 import { CostCenterEntity } from '../../@models/organization/cost-center.entity';
-import { CrewRole, CrewServiceType } from '../../@models/master-rules/crew-rate-rule.entity';
+import {
+  CrewRole,
+  CrewServiceType,
+} from '../../@models/master-rules/crew-rate-rule.entity';
 import { DocumentSequenceService } from '../../finance/services/document-sequence.service';
 import { CrewRatesService } from '../../master-rules/services/crew-rates.service';
 import { CoordinationFeesService } from '../../finance/services/coordination-fees.service';
@@ -96,7 +99,11 @@ export class SpjService {
     durationDays = 1,
     origin = 'ALL',
     destination = 'ALL',
-  ): Promise<{ mealAllowance: number; incentive: number; fullSeatBonus: number }> {
+  ): Promise<{
+    mealAllowance: number;
+    incentive: number;
+    fullSeatBonus: number;
+  }> {
     try {
       const crewRole = this.mapRoleToCrewRole(role);
       const crewService =
@@ -127,12 +134,18 @@ export class SpjService {
     }
   }
 
-  async findAll(query: SpjQueryFilterDto): Promise<{ data: SpjEntity[]; total: number; page: number; limit: number }> {
+  async findAll(query: SpjQueryFilterDto): Promise<{
+    data: SpjEntity[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
     const page = query.page && query.page > 0 ? query.page : 1;
     const limit = query.limit && query.limit > 0 ? query.limit : 20;
     const skip = (page - 1) * limit;
 
-    const qb = this.spjRepo.createQueryBuilder('s')
+    const qb = this.spjRepo
+      .createQueryBuilder('s')
       .leftJoinAndSelect('s.route', 'route')
       .leftJoinAndSelect('s.vehicle', 'vehicle')
       .leftJoinAndSelect('s.tripSchedule', 'schedule')
@@ -149,15 +162,21 @@ export class SpjService {
       .orderBy('s.createdAt', 'DESC');
 
     if (query.serviceType) {
-      qb.andWhere('s.serviceType = :serviceType', { serviceType: query.serviceType });
+      qb.andWhere('s.serviceType = :serviceType', {
+        serviceType: query.serviceType,
+      });
     }
 
     if (query.operationalStatus) {
-      qb.andWhere('s.operationalStatus = :opStatus', { opStatus: query.operationalStatus });
+      qb.andWhere('s.operationalStatus = :opStatus', {
+        opStatus: query.operationalStatus,
+      });
     }
 
     if (query.financialStatus) {
-      qb.andWhere('s.financialStatus = :finStatus', { finStatus: query.financialStatus });
+      qb.andWhere('s.financialStatus = :finStatus', {
+        finStatus: query.financialStatus,
+      });
     }
 
     if (query.vehicleId) {
@@ -169,11 +188,15 @@ export class SpjService {
     }
 
     if (query.startDate) {
-      qb.andWhere('s.createdAt >= :startDate', { startDate: new Date(query.startDate) });
+      qb.andWhere('s.createdAt >= :startDate', {
+        startDate: new Date(query.startDate),
+      });
     }
 
     if (query.endDate) {
-      qb.andWhere('s.createdAt <= :endDate', { endDate: new Date(query.endDate) });
+      qb.andWhere('s.createdAt <= :endDate', {
+        endDate: new Date(query.endDate),
+      });
     }
 
     if (query.search) {
@@ -221,16 +244,22 @@ export class SpjService {
     });
 
     if (!spj) {
-      throw new NotFoundException(`Dokumen SPJ dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Dokumen SPJ dengan ID '${id}' tidak ditemukan.`,
+      );
     }
 
     return spj;
   }
 
   async create(dto: CreateSpjDto): Promise<SpjEntity> {
-    const vehicle = await this.vehicleRepo.findOne({ where: { id: dto.vehicleId } });
+    const vehicle = await this.vehicleRepo.findOne({
+      where: { id: dto.vehicleId },
+    });
     if (!vehicle) {
-      throw new NotFoundException(`Armada bus dengan ID '${dto.vehicleId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Armada bus dengan ID '${dto.vehicleId}' tidak ditemukan.`,
+      );
     }
 
     const periodKey = this.getPeriodKey(new Date());
@@ -277,7 +306,10 @@ export class SpjService {
     let pcId = dto.profitCenterId;
     if (!pcId) {
       const pc = await this.profitCenterRepo.findOne({
-        where: { code: dto.serviceType === TripServiceType.AKAP ? 'PC-AKAP' : 'PC-WISATA' },
+        where: {
+          code:
+            dto.serviceType === TripServiceType.AKAP ? 'PC-AKAP' : 'PC-WISATA',
+        },
       });
       if (pc) pcId = pc.id;
     }
@@ -285,7 +317,10 @@ export class SpjService {
     // Auto-map cost center berdasarkan serviceType jika tidak disediakan
     let ccId = dto.costCenterId;
     if (!ccId && this.costCenterRepo) {
-      const ccCode = dto.serviceType === TripServiceType.AKAP ? 'CC-OPS-AKAP' : 'CC-OPS-WISATA';
+      const ccCode =
+        dto.serviceType === TripServiceType.AKAP
+          ? 'CC-OPS-AKAP'
+          : 'CC-OPS-WISATA';
       const cc = await this.costCenterRepo.findOne({ where: { code: ccCode } });
       if (cc) ccId = cc.id;
     }
@@ -316,7 +351,9 @@ export class SpjService {
           direction: legDto.direction,
           origin: legDto.origin,
           destination: legDto.destination,
-          departureAt: legDto.departureAt ? new Date(legDto.departureAt) : undefined,
+          departureAt: legDto.departureAt
+            ? new Date(legDto.departureAt)
+            : undefined,
           arrivalAt: legDto.arrivalAt ? new Date(legDto.arrivalAt) : undefined,
           passengerCount: legDto.passengerCount || 0,
           status: SpjLegStatus.SCHEDULED,
@@ -412,16 +449,22 @@ export class SpjService {
     });
 
     if (!schedule) {
-      throw new NotFoundException(`Jadwal dengan ID '${scheduleId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Jadwal dengan ID '${scheduleId}' tidak ditemukan.`,
+      );
     }
 
     if (schedule.spjId) {
-      throw new BadRequestException(`Jadwal '${schedule.scheduleNo}' sudah memiliki dokumen SPJ.`);
+      throw new BadRequestException(
+        `Jadwal '${schedule.scheduleNo}' sudah memiliki dokumen SPJ.`,
+      );
     }
 
     const vehicleId = dto?.vehicleId || schedule.vehicleId;
     if (!vehicleId) {
-      throw new BadRequestException('Armada bus belum ditentukan untuk jadwal ini.');
+      throw new BadRequestException(
+        'Armada bus belum ditentukan untuk jadwal ini.',
+      );
     }
 
     const driver1Id = dto?.driver1Id || schedule.plannedDriver1Id;
@@ -429,14 +472,24 @@ export class SpjService {
     const conductorId = dto?.conductorId || schedule.plannedConductorId;
 
     if (!driver1Id && !driver2Id) {
-      throw new BadRequestException('Penerbitan SPJ memerlukan minimal 1 orang pengemudi (Driver).');
+      throw new BadRequestException(
+        'Penerbitan SPJ memerlukan minimal 1 orang pengemudi (Driver).',
+      );
     }
 
     // Durasi hari untuk pariwisata (berbasis tanggal kalender inklusif)
     const depDate = new Date(schedule.plannedDepartureAt);
     const retDate = new Date(schedule.plannedReturnAt);
-    const utc1 = Date.UTC(depDate.getFullYear(), depDate.getMonth(), depDate.getDate());
-    const utc2 = Date.UTC(retDate.getFullYear(), retDate.getMonth(), retDate.getDate());
+    const utc1 = Date.UTC(
+      depDate.getFullYear(),
+      depDate.getMonth(),
+      depDate.getDate(),
+    );
+    const utc2 = Date.UTC(
+      retDate.getFullYear(),
+      retDate.getMonth(),
+      retDate.getDate(),
+    );
     const durationDays = Math.max(
       1,
       Math.round((utc2 - utc1) / (1000 * 60 * 60 * 24)) + 1,
@@ -451,7 +504,9 @@ export class SpjService {
     // Multiplier hak kompensasi kru: AKAP (2 Leg PP atau 1 Leg), Wisata (Jumlah Hari)
     const legOrDayMultiplier =
       schedule.serviceType === TripServiceType.AKAP
-        ? (isRoundTrip ? 2 : 1)
+        ? isRoundTrip
+          ? 2
+          : 1
         : durationDays;
 
     // Kumpulkan Crew Assignments beserta Snapshot Rate (Addendum v1.19)
@@ -471,7 +526,9 @@ export class SpjService {
     }[] = [];
 
     for (const raw of rawCrewList) {
-      const custom = dto?.customCrewRates?.find((c) => c.crewId === raw.id || c.role === raw.role);
+      const custom = dto?.customCrewRates?.find(
+        (c) => c.crewId === raw.id || c.role === raw.role,
+      );
       if (custom) {
         crewAssignments.push({
           crewId: raw.id,
@@ -501,7 +558,14 @@ export class SpjService {
       }
     }
 
-    const legs: { sequenceNo: number; direction: SpjLegDirection; origin: string; destination: string; departureAt?: string; arrivalAt?: string }[] = [];
+    const legs: {
+      sequenceNo: number;
+      direction: SpjLegDirection;
+      origin: string;
+      destination: string;
+      departureAt?: string;
+      arrivalAt?: string;
+    }[] = [];
     if (isRoundTrip) {
       legs.push({
         sequenceNo: 1,
@@ -557,16 +621,23 @@ export class SpjService {
     const spj = await this.findOne(id);
 
     if (spj.operationalStatus !== SpjOperationalStatus.DRAFT) {
-      throw new BadRequestException(`Hanya SPJ berstatus DRAFT yang dapat diterbitkan.`);
+      throw new BadRequestException(
+        `Hanya SPJ berstatus DRAFT yang dapat diterbitkan.`,
+      );
     }
 
     // Validasi Minimal 1 Driver (Blueprint Bab 7.2 & Test Case 1)
     const hasDriver = spj.crewAssignments?.some(
-      (c) => (c.role === CrewAssignmentRole.DRIVER || c.role === CrewAssignmentRole.CO_DRIVER) && c.status === CrewAssignmentStatus.ASSIGNED,
+      (c) =>
+        (c.role === CrewAssignmentRole.DRIVER ||
+          c.role === CrewAssignmentRole.CO_DRIVER) &&
+        c.status === CrewAssignmentStatus.ASSIGNED,
     );
 
     if (!hasDriver) {
-      throw new BadRequestException('Penerbitan SPJ ditolak: Wajib memiliki minimal 1 orang pengemudi (DRIVER).');
+      throw new BadRequestException(
+        'Penerbitan SPJ ditolak: Wajib memiliki minimal 1 orang pengemudi (DRIVER).',
+      );
     }
 
     spj.operationalStatus = SpjOperationalStatus.ISSUED;
@@ -580,7 +651,9 @@ export class SpjService {
     const spj = await this.findOne(id);
 
     if (spj.operationalStatus !== SpjOperationalStatus.ISSUED) {
-      throw new BadRequestException(`Hanya SPJ berstatus ISSUED yang dapat diberangkatkan.`);
+      throw new BadRequestException(
+        `Hanya SPJ berstatus ISSUED yang dapat diberangkatkan.`,
+      );
     }
 
     spj.operationalStatus = SpjOperationalStatus.IN_PROGRESS;
@@ -610,7 +683,9 @@ export class SpjService {
     const spj = await this.findOne(id);
 
     if (spj.operationalStatus !== SpjOperationalStatus.IN_PROGRESS) {
-      throw new BadRequestException(`Hanya SPJ yang sedang berjalan (IN_PROGRESS) yang dapat diselesaikan.`);
+      throw new BadRequestException(
+        `Hanya SPJ yang sedang berjalan (IN_PROGRESS) yang dapat diselesaikan.`,
+      );
     }
 
     spj.operationalStatus = SpjOperationalStatus.COMPLETED;
@@ -643,7 +718,9 @@ export class SpjService {
 
     // Update jadwal jika terhubung
     if (spj.tripScheduleId) {
-      const schedule = await this.scheduleRepo.findOne({ where: { id: spj.tripScheduleId } });
+      const schedule = await this.scheduleRepo.findOne({
+        where: { id: spj.tripScheduleId },
+      });
       if (schedule) {
         schedule.status = TripScheduleStatus.COMPLETED;
         await this.scheduleRepo.save(schedule);
@@ -657,7 +734,10 @@ export class SpjService {
       try {
         await this.coordinationFeesService.syncSpjCoordinationFees(spj.id);
       } catch (korErr) {
-        console.error('Error syncing coordination fees on SPJ complete:', korErr);
+        console.error(
+          'Error syncing coordination fees on SPJ complete:',
+          korErr,
+        );
       }
     }
 
@@ -668,7 +748,11 @@ export class SpjService {
    * Buka kembali SPJ yang berstatus COMPLETED (UNDER_REVIEW) kembali ke IN_PROGRESS
    * Digunakan oleh Meja Kasir Pool / Tim Operasional jika ada tiket agen atau nota susulan
    */
-  async reopen(id: string, reason: string, userId?: string): Promise<SpjEntity> {
+  async reopen(
+    id: string,
+    reason: string,
+    userId?: string,
+  ): Promise<SpjEntity> {
     const spj = await this.findOne(id);
 
     if (spj.operationalStatus !== SpjOperationalStatus.COMPLETED) {
@@ -711,7 +795,9 @@ export class SpjService {
 
     // Kembalikan jadwal terkait ke IN_PROGRESS jika ada
     if (spj.tripScheduleId) {
-      const schedule = await this.scheduleRepo.findOne({ where: { id: spj.tripScheduleId } });
+      const schedule = await this.scheduleRepo.findOne({
+        where: { id: spj.tripScheduleId },
+      });
       if (schedule && schedule.status === TripScheduleStatus.COMPLETED) {
         schedule.status = TripScheduleStatus.IN_PROGRESS;
         await this.scheduleRepo.save(schedule);
@@ -731,12 +817,16 @@ export class SpjService {
     const spj = await this.findOne(id);
 
     if (spj.operationalStatus === SpjOperationalStatus.COMPLETED) {
-      throw new BadRequestException('SPJ yang telah selesai secara operasional tidak dapat dibatalkan.');
+      throw new BadRequestException(
+        'SPJ yang telah selesai secara operasional tidak dapat dibatalkan.',
+      );
     }
 
     spj.operationalStatus = SpjOperationalStatus.CANCELLED;
     if (reason) {
-      spj.notes = spj.notes ? `${spj.notes} [Dibatalkan: ${reason}]` : `[Dibatalkan: ${reason}]`;
+      spj.notes = spj.notes
+        ? `${spj.notes} [Dibatalkan: ${reason}]`
+        : `[Dibatalkan: ${reason}]`;
     }
 
     await this.spjRepo.save(spj);
@@ -751,7 +841,9 @@ export class SpjService {
 
     Object.assign(leg, {
       ...dto,
-      departureAt: dto.departureAt ? new Date(dto.departureAt) : leg.departureAt,
+      departureAt: dto.departureAt
+        ? new Date(dto.departureAt)
+        : leg.departureAt,
       arrivalAt: dto.arrivalAt ? new Date(dto.arrivalAt) : leg.arrivalAt,
     });
 
@@ -770,12 +862,18 @@ export class SpjService {
     });
 
     if (!oldAssignment) {
-      throw new NotFoundException(`Penugasan kru dengan ID '${dto.assignmentId}' tidak ditemukan pada SPJ ini.`);
+      throw new NotFoundException(
+        `Penugasan kru dengan ID '${dto.assignmentId}' tidak ditemukan pada SPJ ini.`,
+      );
     }
 
-    const replacementUser = await this.userRepo.findOne({ where: { id: dto.replacementCrewId } });
+    const replacementUser = await this.userRepo.findOne({
+      where: { id: dto.replacementCrewId },
+    });
     if (!replacementUser) {
-      throw new NotFoundException(`Kru pengganti dengan ID '${dto.replacementCrewId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Kru pengganti dengan ID '${dto.replacementCrewId}' tidak ditemukan.`,
+      );
     }
 
     // Tandai assignment lama
@@ -817,9 +915,13 @@ export class SpjService {
   ): Promise<{ oldSpj: SpjEntity; newSpj: SpjEntity }> {
     const oldSpj = await this.findOne(spjId);
 
-    const newVehicle = await this.vehicleRepo.findOne({ where: { id: dto.newVehicleId } });
+    const newVehicle = await this.vehicleRepo.findOne({
+      where: { id: dto.newVehicleId },
+    });
     if (!newVehicle) {
-      throw new NotFoundException(`Armada pengganti dengan ID '${dto.newVehicleId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Armada pengganti dengan ID '${dto.newVehicleId}' tidak ditemukan.`,
+      );
     }
 
     // 1. Tutup operasional SPJ lama
@@ -837,7 +939,8 @@ export class SpjService {
         if (leg.sequenceNo === 1) {
           leg.status = SpjLegStatus.COMPLETED;
           leg.arrivalAt = new Date();
-          leg.passengerCount = dto.transferPassengerCount || leg.passengerCount || 24;
+          leg.passengerCount =
+            dto.transferPassengerCount || leg.passengerCount || 24;
           await this.legRepo.save(leg);
         } else {
           leg.status = SpjLegStatus.CANCELLED;
@@ -890,13 +993,15 @@ export class SpjService {
 
     // 3b. Buat leg kepulangan (Leg 2) jika SPJ lama berjenis PP (Round Trip)
     if (oldSpj.legs && oldSpj.legs.length > 1) {
-      const oldReturnLeg = oldSpj.legs.find((l) => l.sequenceNo === 2) || oldSpj.legs[1];
+      const oldReturnLeg =
+        oldSpj.legs.find((l) => l.sequenceNo === 2) || oldSpj.legs[1];
       const returnLeg = this.legRepo.create({
         spjId: savedNewSpj.id,
         sequenceNo: 2,
         direction: SpjLegDirection.RETURN,
         origin: oldReturnLeg?.origin || 'Terminal Giwangan Yogyakarta',
-        destination: oldReturnLeg?.destination || (oldSpj.route?.origin || 'Pool Ciputat'),
+        destination:
+          oldReturnLeg?.destination || oldSpj.route?.origin || 'Pool Ciputat',
         departureAt: oldReturnLeg?.departureAt || new Date(),
         status: SpjLegStatus.SCHEDULED,
         passengerCount: 0,
@@ -907,7 +1012,10 @@ export class SpjService {
     // 4. Salin kru ke SPJ baru jika kru utama melanjutkan perjalanan & alihkan hak kompensasi dari SPJ lama (Anti-Double Counting)
     if (dto.continueWithExistingCrew && oldSpj.crewAssignments) {
       for (const crew of oldSpj.crewAssignments) {
-        if (crew.status === CrewAssignmentStatus.ACTIVE || crew.status === CrewAssignmentStatus.ASSIGNED) {
+        if (
+          crew.status === CrewAssignmentStatus.ACTIVE ||
+          crew.status === CrewAssignmentStatus.ASSIGNED
+        ) {
           const newCrewAssignment = this.crewRepo.create({
             spjId: savedNewSpj.id,
             crewId: crew.crewId,

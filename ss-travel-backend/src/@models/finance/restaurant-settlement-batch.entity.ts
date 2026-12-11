@@ -1,10 +1,4 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  OneToMany,
-  JoinColumn,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, OneToMany, JoinColumn } from 'typeorm';
 import { BaseEntity } from '../base.entity';
 import { CompanyEntity } from '../organization/company.entity';
 import { UsersEntity } from '../user/user.entity';
@@ -39,7 +33,12 @@ export class RestaurantSettlementBatchEntity extends BaseEntity {
   @JoinColumn({ name: 'restaurant_id' })
   restaurant?: RestaurantEntity;
 
-  @Column({ type: 'varchar', length: 150, nullable: true, name: 'restaurant_name' })
+  @Column({
+    type: 'varchar',
+    length: 150,
+    nullable: true,
+    name: 'restaurant_name',
+  })
   restaurantName?: string;
 
   @Column({ type: 'int', name: 'total_spjs', default: 0 })
@@ -67,11 +66,19 @@ export class RestaurantSettlementBatchEntity extends BaseEntity {
   @Column({ type: 'uuid', name: 'bank_account_id', nullable: true })
   bankAccountId?: string;
 
-  @ManyToOne(() => CashAccountEntity, { createForeignKeyConstraints: false, nullable: true })
+  @ManyToOne(() => CashAccountEntity, {
+    createForeignKeyConstraints: false,
+    nullable: true,
+  })
   @JoinColumn({ name: 'bank_account_id' })
   bankAccount?: CashAccountEntity;
 
-  @Column({ type: 'varchar', length: 100, nullable: true, name: 'reference_number' })
+  @Column({
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+    name: 'reference_number',
+  })
   referenceNumber?: string;
 
   @Column({ type: 'text', nullable: true, name: 'receipt_url' })

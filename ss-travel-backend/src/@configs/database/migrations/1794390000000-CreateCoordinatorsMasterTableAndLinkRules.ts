@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateCoordinatorsMasterTableAndLinkRules1794390000000
-  implements MigrationInterface
-{
+export class CreateCoordinatorsMasterTableAndLinkRules1794390000000 implements MigrationInterface {
   name = 'CreateCoordinatorsMasterTableAndLinkRules1794390000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -135,25 +133,47 @@ export class CreateCoordinatorsMasterTableAndLinkRules1794390000000
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // 1. Rollback FK dan kolom di coordination_fee_batches
-    await queryRunner.query(`ALTER TABLE "coordination_fee_batches" DROP CONSTRAINT IF EXISTS "FK_coordination_fee_batches_coordinator"`);
-    await queryRunner.query(`ALTER TABLE "coordination_fee_batches" DROP COLUMN IF EXISTS "coordinator_phone"`);
-    await queryRunner.query(`ALTER TABLE "coordination_fee_batches" DROP COLUMN IF EXISTS "coordinator_bank_account_holder"`);
-    await queryRunner.query(`ALTER TABLE "coordination_fee_batches" DROP COLUMN IF EXISTS "coordinator_bank_account_no"`);
-    await queryRunner.query(`ALTER TABLE "coordination_fee_batches" DROP COLUMN IF EXISTS "coordinator_bank_name"`);
-    await queryRunner.query(`ALTER TABLE "coordination_fee_batches" DROP COLUMN IF EXISTS "coordinator_id"`);
+    await queryRunner.query(
+      `ALTER TABLE "coordination_fee_batches" DROP CONSTRAINT IF EXISTS "FK_coordination_fee_batches_coordinator"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "coordination_fee_batches" DROP COLUMN IF EXISTS "coordinator_phone"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "coordination_fee_batches" DROP COLUMN IF EXISTS "coordinator_bank_account_holder"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "coordination_fee_batches" DROP COLUMN IF EXISTS "coordinator_bank_account_no"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "coordination_fee_batches" DROP COLUMN IF EXISTS "coordinator_bank_name"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "coordination_fee_batches" DROP COLUMN IF EXISTS "coordinator_id"`,
+    );
 
     // 2. Rollback FK dan kolom di spj_coordination_fees
-    await queryRunner.query(`ALTER TABLE "spj_coordination_fees" DROP CONSTRAINT IF EXISTS "FK_spj_coordination_fees_coordinator"`);
-    await queryRunner.query(`ALTER TABLE "spj_coordination_fees" DROP COLUMN IF EXISTS "coordinator_id"`);
+    await queryRunner.query(
+      `ALTER TABLE "spj_coordination_fees" DROP CONSTRAINT IF EXISTS "FK_spj_coordination_fees_coordinator"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "spj_coordination_fees" DROP COLUMN IF EXISTS "coordinator_id"`,
+    );
 
     // 3. Rollback FK dan kolom di coordinator_fee_rules
-    await queryRunner.query(`ALTER TABLE "coordinator_fee_rules" DROP CONSTRAINT IF EXISTS "FK_coordinator_fee_rules_coordinator"`);
-    await queryRunner.query(`ALTER TABLE "coordinator_fee_rules" DROP COLUMN IF EXISTS "coordinator_id"`);
+    await queryRunner.query(
+      `ALTER TABLE "coordinator_fee_rules" DROP CONSTRAINT IF EXISTS "FK_coordinator_fee_rules_coordinator"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "coordinator_fee_rules" DROP COLUMN IF EXISTS "coordinator_id"`,
+    );
 
     // 4. Drop tabel coordinators
     await queryRunner.query(`DROP TABLE IF EXISTS "coordinators"`);
 
     // 5. Drop ENUM
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."coordinator_type_enum"`);
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."coordinator_type_enum"`,
+    );
   }
 }

@@ -34,7 +34,9 @@ export class FiscalPeriodsService {
       where: { year: dto.year },
     });
     if (existing) {
-      throw new ConflictException(`Tahun fiskal '${dto.year}' sudah terdaftar.`);
+      throw new ConflictException(
+        `Tahun fiskal '${dto.year}' sudah terdaftar.`,
+      );
     }
 
     const fiscalYear = this.yearRepo.create({
@@ -50,12 +52,36 @@ export class FiscalPeriodsService {
 
     // Auto-generate 12 standard monthly periods
     const monthNames = [
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
     ];
 
-    const isLeapYear = (dto.year % 4 === 0 && dto.year % 100 !== 0) || dto.year % 400 === 0;
-    const daysInMonth = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    const isLeapYear =
+      (dto.year % 4 === 0 && dto.year % 100 !== 0) || dto.year % 400 === 0;
+    const daysInMonth = [
+      31,
+      isLeapYear ? 29 : 28,
+      31,
+      30,
+      31,
+      30,
+      31,
+      31,
+      30,
+      31,
+      30,
+      31,
+    ];
 
     for (let i = 0; i < 12; i++) {
       const periodNo = i + 1;
@@ -94,7 +120,9 @@ export class FiscalPeriodsService {
     });
 
     if (!year) {
-      throw new NotFoundException(`Tahun fiskal dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Tahun fiskal dengan ID '${id}' tidak ditemukan.`,
+      );
     }
 
     if (year.periods) {
@@ -104,7 +132,9 @@ export class FiscalPeriodsService {
     return year;
   }
 
-  async findAllPeriods(filter: FiscalPeriodQueryFilterDto): Promise<FiscalPeriodEntity[]> {
+  async findAllPeriods(
+    filter: FiscalPeriodQueryFilterDto,
+  ): Promise<FiscalPeriodEntity[]> {
     const qb = this.periodRepo
       .createQueryBuilder('period')
       .leftJoinAndSelect('period.fiscalYear', 'fiscalYear')
@@ -130,7 +160,9 @@ export class FiscalPeriodsService {
     });
 
     if (!period) {
-      throw new NotFoundException(`Periode fiskal dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Periode fiskal dengan ID '${id}' tidak ditemukan.`,
+      );
     }
 
     return period;
@@ -150,7 +182,9 @@ export class FiscalPeriodsService {
       period.closeReason = dto.reason;
     } else if (dto.status === FiscalPeriodStatus.REOPENED) {
       if (!dto.reason) {
-        throw new BadRequestException('Alasan pembukaan kembali periode wajib disertakan.');
+        throw new BadRequestException(
+          'Alasan pembukaan kembali periode wajib disertakan.',
+        );
       }
       period.status = FiscalPeriodStatus.REOPENED;
       period.closeReason = `[REOPENED] ${dto.reason}`;
@@ -168,7 +202,9 @@ export class FiscalPeriodsService {
    * Helper method to validate if a date falls into an OPEN (or REOPENED) fiscal period.
    * Throws BadRequestException if period is closed or not found.
    */
-  async findOpenPeriodForDate(dateInput: string | Date): Promise<FiscalPeriodEntity> {
+  async findOpenPeriodForDate(
+    dateInput: string | Date,
+  ): Promise<FiscalPeriodEntity> {
     const dateStr =
       dateInput instanceof Date
         ? dateInput.toISOString().slice(0, 10)

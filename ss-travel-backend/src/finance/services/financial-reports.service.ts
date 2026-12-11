@@ -1,9 +1,6 @@
-import {
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Between, LessThan, DataSource } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import {
   AccountEntity,
   AccountType,
@@ -14,9 +11,7 @@ import {
   JournalStatus,
 } from '../../@models/finance/journal-entry.entity';
 import { JournalLineEntity } from '../../@models/finance/journal-line.entity';
-import {
-  FiscalPeriodEntity,
-} from '../../@models/finance/fiscal-period.entity';
+import { FiscalPeriodEntity } from '../../@models/finance/fiscal-period.entity';
 import { MoneyHelper } from '../../@common/helpers/money.helper';
 import {
   GeneralLedgerFilterDto,
@@ -219,7 +214,9 @@ export class FinancialReportsService {
     if (periodId) {
       const period = await this.periodRepo.findOne({ where: { id: periodId } });
       if (!period) {
-        throw new NotFoundException(`Periode fiskal '${periodId}' tidak ditemukan.`);
+        throw new NotFoundException(
+          `Periode fiskal '${periodId}' tidak ditemukan.`,
+        );
       }
       return {
         startDate: period.startDate,
@@ -249,7 +246,9 @@ export class FinancialReportsService {
    * Mengambil saldo awal, baris mutasi jurnal POSTED, running balance, dan saldo akhir per akun.
    * Mendukung summaryOnly: true untuk mengagregasi mutasi tanpa memuat baris transaksi (lines: []).
    */
-  async getGeneralLedger(filter: GeneralLedgerFilterDto): Promise<GeneralLedgerResponse> {
+  async getGeneralLedger(
+    filter: GeneralLedgerFilterDto,
+  ): Promise<GeneralLedgerResponse> {
     const { startDate, endDate, periodName } = await this.resolveDateRange(
       filter.startDate,
       filter.endDate,
@@ -257,7 +256,9 @@ export class FinancialReportsService {
     );
 
     // Filter Akun
-    const accountQb = this.accountRepo.createQueryBuilder('acc').where('acc.isPostable = true');
+    const accountQb = this.accountRepo
+      .createQueryBuilder('acc')
+      .where('acc.isPostable = true');
     if (filter.accountId) {
       accountQb.andWhere('acc.id = :accId', { accId: filter.accountId });
     }
@@ -278,16 +279,22 @@ export class FinancialReportsService {
         .createQueryBuilder('line')
         .innerJoin('line.journalEntry', 'j')
         .where('line.accountId = :accId', { accId: acc.id })
-        .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
+        .andWhere('j.status IN (:...statuses)', {
+          statuses: [JournalStatus.POSTED, JournalStatus.REVERSED],
+        })
         .andWhere('j.journalDate < :startDate', { startDate })
         .select('SUM(CAST(line.debit AS numeric))', 'totalDebit')
         .addSelect('SUM(CAST(line.credit AS numeric))', 'totalCredit');
 
       if (filter.businessUnitId) {
-        openQb.andWhere('line.businessUnitId = :buId', { buId: filter.businessUnitId });
+        openQb.andWhere('line.businessUnitId = :buId', {
+          buId: filter.businessUnitId,
+        });
       }
       if (filter.costCenterId) {
-        openQb.andWhere('line.costCenterId = :ccId', { ccId: filter.costCenterId });
+        openQb.andWhere('line.costCenterId = :ccId', {
+          ccId: filter.costCenterId,
+        });
       }
 
       const openingRaw = await openQb.getRawOne();
@@ -308,20 +315,29 @@ export class FinancialReportsService {
           .createQueryBuilder('line')
           .innerJoin('line.journalEntry', 'j')
           .where('line.accountId = :accId', { accId: acc.id })
-          .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
-          .andWhere('j.journalDate >= :startDate AND j.journalDate <= :endDate', {
-            startDate,
-            endDate,
+          .andWhere('j.status IN (:...statuses)', {
+            statuses: [JournalStatus.POSTED, JournalStatus.REVERSED],
           })
+          .andWhere(
+            'j.journalDate >= :startDate AND j.journalDate <= :endDate',
+            {
+              startDate,
+              endDate,
+            },
+          )
           .select('SUM(CAST(line.debit AS numeric))', 'totalDebit')
           .addSelect('SUM(CAST(line.credit AS numeric))', 'totalCredit')
           .addSelect('COUNT(line.id)', 'count');
 
         if (filter.businessUnitId) {
-          periodQb.andWhere('line.businessUnitId = :buId', { buId: filter.businessUnitId });
+          periodQb.andWhere('line.businessUnitId = :buId', {
+            buId: filter.businessUnitId,
+          });
         }
         if (filter.costCenterId) {
-          periodQb.andWhere('line.costCenterId = :ccId', { ccId: filter.costCenterId });
+          periodQb.andWhere('line.costCenterId = :ccId', {
+            ccId: filter.costCenterId,
+          });
         }
 
         const periodRaw = await periodQb.getRawOne();
@@ -331,9 +347,15 @@ export class FinancialReportsService {
 
         let endingBalance = openingBalance;
         if (acc.normalBalance === NormalBalance.DEBIT) {
-          endingBalance = MoneyHelper.add(openingBalance, MoneyHelper.sub(accTotalDebit, accTotalCredit));
+          endingBalance = MoneyHelper.add(
+            openingBalance,
+            MoneyHelper.sub(accTotalDebit, accTotalCredit),
+          );
         } else {
-          endingBalance = MoneyHelper.add(openingBalance, MoneyHelper.sub(accTotalCredit, accTotalDebit));
+          endingBalance = MoneyHelper.add(
+            openingBalance,
+            MoneyHelper.sub(accTotalCredit, accTotalDebit),
+          );
         }
 
         const hasMovement =
@@ -367,17 +389,23 @@ export class FinancialReportsService {
         .createQueryBuilder('line')
         .innerJoinAndSelect('line.journalEntry', 'j')
         .where('line.accountId = :accId', { accId: acc.id })
-        .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
+        .andWhere('j.status IN (:...statuses)', {
+          statuses: [JournalStatus.POSTED, JournalStatus.REVERSED],
+        })
         .andWhere('j.journalDate >= :startDate AND j.journalDate <= :endDate', {
           startDate,
           endDate,
         });
 
       if (filter.businessUnitId) {
-        linesQb.andWhere('line.businessUnitId = :buId', { buId: filter.businessUnitId });
+        linesQb.andWhere('line.businessUnitId = :buId', {
+          buId: filter.businessUnitId,
+        });
       }
       if (filter.costCenterId) {
-        linesQb.andWhere('line.costCenterId = :ccId', { ccId: filter.costCenterId });
+        linesQb.andWhere('line.costCenterId = :ccId', {
+          ccId: filter.costCenterId,
+        });
       }
 
       linesQb
@@ -473,7 +501,9 @@ export class FinancialReportsService {
   ): Promise<PaginatedAccountLedgerLinesResponse> {
     const acc = await this.accountRepo.findOne({ where: { id: accountId } });
     if (!acc) {
-      throw new NotFoundException(`Akun dengan ID '${accountId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Akun dengan ID '${accountId}' tidak ditemukan.`,
+      );
     }
 
     const { startDate, endDate, periodName } = await this.resolveDateRange(
@@ -487,16 +517,22 @@ export class FinancialReportsService {
       .createQueryBuilder('line')
       .innerJoin('line.journalEntry', 'j')
       .where('line.accountId = :accId', { accId: acc.id })
-      .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
+      .andWhere('j.status IN (:...statuses)', {
+        statuses: [JournalStatus.POSTED, JournalStatus.REVERSED],
+      })
       .andWhere('j.journalDate < :startDate', { startDate })
       .select('SUM(CAST(line.debit AS numeric))', 'totalDebit')
       .addSelect('SUM(CAST(line.credit AS numeric))', 'totalCredit');
 
     if (filter.businessUnitId) {
-      openQb.andWhere('line.businessUnitId = :buId', { buId: filter.businessUnitId });
+      openQb.andWhere('line.businessUnitId = :buId', {
+        buId: filter.businessUnitId,
+      });
     }
     if (filter.costCenterId) {
-      openQb.andWhere('line.costCenterId = :ccId', { ccId: filter.costCenterId });
+      openQb.andWhere('line.costCenterId = :ccId', {
+        ccId: filter.costCenterId,
+      });
     }
 
     const openingRaw = await openQb.getRawOne();
@@ -515,17 +551,26 @@ export class FinancialReportsService {
       .createQueryBuilder('line')
       .innerJoin('line.journalEntry', 'j')
       .where('line.accountId = :accId', { accId: acc.id })
-      .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
-      .andWhere('j.journalDate >= :startDate AND j.journalDate <= :endDate', { startDate, endDate })
+      .andWhere('j.status IN (:...statuses)', {
+        statuses: [JournalStatus.POSTED, JournalStatus.REVERSED],
+      })
+      .andWhere('j.journalDate >= :startDate AND j.journalDate <= :endDate', {
+        startDate,
+        endDate,
+      })
       .select('SUM(CAST(line.debit AS numeric))', 'totalDebit')
       .addSelect('SUM(CAST(line.credit AS numeric))', 'totalCredit')
       .addSelect('COUNT(line.id)', 'count');
 
     if (filter.businessUnitId) {
-      totalMutationQb.andWhere('line.businessUnitId = :buId', { buId: filter.businessUnitId });
+      totalMutationQb.andWhere('line.businessUnitId = :buId', {
+        buId: filter.businessUnitId,
+      });
     }
     if (filter.costCenterId) {
-      totalMutationQb.andWhere('line.costCenterId = :ccId', { ccId: filter.costCenterId });
+      totalMutationQb.andWhere('line.costCenterId = :ccId', {
+        ccId: filter.costCenterId,
+      });
     }
 
     const mutationRaw = await totalMutationQb.getRawOne();
@@ -535,9 +580,15 @@ export class FinancialReportsService {
 
     let endingBalance = openingBalance;
     if (acc.normalBalance === NormalBalance.DEBIT) {
-      endingBalance = MoneyHelper.add(openingBalance, MoneyHelper.sub(periodTotalDebit, periodTotalCredit));
+      endingBalance = MoneyHelper.add(
+        openingBalance,
+        MoneyHelper.sub(periodTotalDebit, periodTotalCredit),
+      );
     } else {
-      endingBalance = MoneyHelper.add(openingBalance, MoneyHelper.sub(periodTotalCredit, periodTotalDebit));
+      endingBalance = MoneyHelper.add(
+        openingBalance,
+        MoneyHelper.sub(periodTotalCredit, periodTotalDebit),
+      );
     }
 
     // 3. Paginasi
@@ -551,14 +602,23 @@ export class FinancialReportsService {
       .createQueryBuilder('line')
       .innerJoinAndSelect('line.journalEntry', 'j')
       .where('line.accountId = :accId', { accId: acc.id })
-      .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
-      .andWhere('j.journalDate >= :startDate AND j.journalDate <= :endDate', { startDate, endDate });
+      .andWhere('j.status IN (:...statuses)', {
+        statuses: [JournalStatus.POSTED, JournalStatus.REVERSED],
+      })
+      .andWhere('j.journalDate >= :startDate AND j.journalDate <= :endDate', {
+        startDate,
+        endDate,
+      });
 
     if (filter.businessUnitId) {
-      linesQb.andWhere('line.businessUnitId = :buId', { buId: filter.businessUnitId });
+      linesQb.andWhere('line.businessUnitId = :buId', {
+        buId: filter.businessUnitId,
+      });
     }
     if (filter.costCenterId) {
-      linesQb.andWhere('line.costCenterId = :ccId', { ccId: filter.costCenterId });
+      linesQb.andWhere('line.costCenterId = :ccId', {
+        ccId: filter.costCenterId,
+      });
     }
 
     linesQb
@@ -578,9 +638,15 @@ export class FinancialReportsService {
 
       for (const pl of priorLines) {
         if (acc.normalBalance === NormalBalance.DEBIT) {
-          startingRunningBalance = MoneyHelper.add(startingRunningBalance, MoneyHelper.sub(pl.debit, pl.credit));
+          startingRunningBalance = MoneyHelper.add(
+            startingRunningBalance,
+            MoneyHelper.sub(pl.debit, pl.credit),
+          );
         } else {
-          startingRunningBalance = MoneyHelper.add(startingRunningBalance, MoneyHelper.sub(pl.credit, pl.debit));
+          startingRunningBalance = MoneyHelper.add(
+            startingRunningBalance,
+            MoneyHelper.sub(pl.credit, pl.debit),
+          );
         }
       }
     }
@@ -591,9 +657,15 @@ export class FinancialReportsService {
 
     for (const line of pageLines) {
       if (acc.normalBalance === NormalBalance.DEBIT) {
-        currentBalance = MoneyHelper.add(currentBalance, MoneyHelper.sub(line.debit, line.credit));
+        currentBalance = MoneyHelper.add(
+          currentBalance,
+          MoneyHelper.sub(line.debit, line.credit),
+        );
       } else {
-        currentBalance = MoneyHelper.add(currentBalance, MoneyHelper.sub(line.credit, line.debit));
+        currentBalance = MoneyHelper.add(
+          currentBalance,
+          MoneyHelper.sub(line.credit, line.debit),
+        );
       }
 
       lineReports.push({
@@ -643,7 +715,9 @@ export class FinancialReportsService {
    * 2. NERACA SALDO (Trial Balance)
    * Menyajikan Saldo Awal, Mutasi Periode, dan Saldo Akhir untuk seluruh akun COA.
    */
-  async getTrialBalance(filter: TrialBalanceFilterDto): Promise<TrialBalanceResponse> {
+  async getTrialBalance(
+    filter: TrialBalanceFilterDto,
+  ): Promise<TrialBalanceResponse> {
     const { startDate, endDate, periodName } = await this.resolveDateRange(
       filter.startDate,
       filter.endDate,
@@ -670,7 +744,9 @@ export class FinancialReportsService {
         .createQueryBuilder('line')
         .innerJoin('line.journalEntry', 'j')
         .where('line.accountId = :accId', { accId: acc.id })
-        .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
+        .andWhere('j.status IN (:...statuses)', {
+          statuses: [JournalStatus.POSTED, JournalStatus.REVERSED],
+        })
         .andWhere('j.journalDate < :startDate', { startDate })
         .select('SUM(CAST(line.debit AS numeric))', 'debit')
         .addSelect('SUM(CAST(line.credit AS numeric))', 'credit')
@@ -693,7 +769,9 @@ export class FinancialReportsService {
         .createQueryBuilder('line')
         .innerJoin('line.journalEntry', 'j')
         .where('line.accountId = :accId', { accId: acc.id })
-        .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
+        .andWhere('j.status IN (:...statuses)', {
+          statuses: [JournalStatus.POSTED, JournalStatus.REVERSED],
+        })
         .andWhere('j.journalDate >= :startDate AND j.journalDate <= :endDate', {
           startDate,
           endDate,
@@ -778,7 +856,9 @@ export class FinancialReportsService {
    * 3. LAPORAN LABA RUGI (Income Statement / P&L)
    * Menghitung Pendapatan, Beban Langsung Armada, Beban Kru, Beban Operasional, dan Laba Bersih.
    */
-  async getIncomeStatement(filter: IncomeStatementFilterDto): Promise<IncomeStatementResponse> {
+  async getIncomeStatement(
+    filter: IncomeStatementFilterDto,
+  ): Promise<IncomeStatementResponse> {
     const { startDate, endDate, periodName } = await this.resolveDateRange(
       filter.startDate,
       filter.endDate,
@@ -846,11 +926,13 @@ export class FinancialReportsService {
         const amt = MoneyHelper.toAmount(r.netCredit);
         totalRevenue = MoneyHelper.add(totalRevenue, amt);
 
-        let groupKey = prefix2;
+        const groupKey = prefix2;
         let groupName = 'Pendapatan Lain-lain';
         if (prefix2 === '41') groupName = 'Pendapatan Tiket AKAP Reguler';
-        else if (prefix2 === '42') groupName = 'Pendapatan Sewa Bus Pariwisata / Charter';
-        else if (prefix2 === '43') groupName = 'Pendapatan Kargo & Paket Bagasi';
+        else if (prefix2 === '42')
+          groupName = 'Pendapatan Sewa Bus Pariwisata / Charter';
+        else if (prefix2 === '43')
+          groupName = 'Pendapatan Kargo & Paket Bagasi';
         else if (prefix2 === '44') groupName = 'Pendapatan Shuttle & Rental';
         else if (prefix2 === '81') groupName = 'Pendapatan Non-Operasional';
 
@@ -882,14 +964,22 @@ export class FinancialReportsService {
           const groupKey = '54';
           const groupName = 'Beban Komisi Agen & Korlap';
           if (!agentGroups[groupKey]) {
-            agentGroups[groupKey] = { groupCode: groupKey, groupName, subtotal: '0.00', accounts: [] };
+            agentGroups[groupKey] = {
+              groupCode: groupKey,
+              groupName,
+              subtotal: '0.00',
+              accounts: [],
+            };
           }
           agentGroups[groupKey].accounts.push({
             accountCode: r.accountCode,
             accountName: r.accountName,
             amount: amt,
           });
-          agentGroups[groupKey].subtotal = MoneyHelper.add(agentGroups[groupKey].subtotal, amt);
+          agentGroups[groupKey].subtotal = MoneyHelper.add(
+            agentGroups[groupKey].subtotal,
+            amt,
+          );
         } else if (prefix2 === '51' || prefix2 === '52') {
           // Beban Langsung Armada & Tol
           directCosts = MoneyHelper.add(directCosts, amt);
@@ -899,55 +989,89 @@ export class FinancialReportsService {
               ? 'Beban Bahan Bakar (BBM) & Servis Makan'
               : 'Beban Tol, Parkir & Penyeberangan';
           if (!fleetGroups[groupKey]) {
-            fleetGroups[groupKey] = { groupCode: groupKey, groupName, subtotal: '0.00', accounts: [] };
+            fleetGroups[groupKey] = {
+              groupCode: groupKey,
+              groupName,
+              subtotal: '0.00',
+              accounts: [],
+            };
           }
           fleetGroups[groupKey].accounts.push({
             accountCode: r.accountCode,
             accountName: r.accountName,
             amount: amt,
           });
-          fleetGroups[groupKey].subtotal = MoneyHelper.add(fleetGroups[groupKey].subtotal, amt);
+          fleetGroups[groupKey].subtotal = MoneyHelper.add(
+            fleetGroups[groupKey].subtotal,
+            amt,
+          );
         } else if (prefix2 === '53') {
           // Beban Kru
           directCosts = MoneyHelper.add(directCosts, amt);
           const groupKey = prefix2;
           const groupName = 'Beban Kompensasi & Hak Kru Operasional';
           if (!crewGroups[groupKey]) {
-            crewGroups[groupKey] = { groupCode: groupKey, groupName, subtotal: '0.00', accounts: [] };
+            crewGroups[groupKey] = {
+              groupCode: groupKey,
+              groupName,
+              subtotal: '0.00',
+              accounts: [],
+            };
           }
           crewGroups[groupKey].accounts.push({
             accountCode: r.accountCode,
             accountName: r.accountName,
             amount: amt,
           });
-          crewGroups[groupKey].subtotal = MoneyHelper.add(crewGroups[groupKey].subtotal, amt);
+          crewGroups[groupKey].subtotal = MoneyHelper.add(
+            crewGroups[groupKey].subtotal,
+            amt,
+          );
         } else if (prefix2 === '55') {
           // Bengkel & Perawatan
           const groupKey = prefix2;
           const groupName = 'Beban Pemeliharaan, Bengkel & Derek';
           if (!mntGroups[groupKey]) {
-            mntGroups[groupKey] = { groupCode: groupKey, groupName, subtotal: '0.00', accounts: [] };
+            mntGroups[groupKey] = {
+              groupCode: groupKey,
+              groupName,
+              subtotal: '0.00',
+              accounts: [],
+            };
           }
           mntGroups[groupKey].accounts.push({
             accountCode: r.accountCode,
             accountName: r.accountName,
             amount: amt,
           });
-          mntGroups[groupKey].subtotal = MoneyHelper.add(mntGroups[groupKey].subtotal, amt);
+          mntGroups[groupKey].subtotal = MoneyHelper.add(
+            mntGroups[groupKey].subtotal,
+            amt,
+          );
         } else if (prefix2 === '56' || prefix2 === '57') {
           // Penyusutan & Umum
           const groupKey = prefix2;
           const groupName =
-            prefix2 === '56' ? 'Beban Penyusutan Aset Tetap' : 'Beban Umum, Operasional & Pool';
+            prefix2 === '56'
+              ? 'Beban Penyusutan Aset Tetap'
+              : 'Beban Umum, Operasional & Pool';
           if (!generalGroups[groupKey]) {
-            generalGroups[groupKey] = { groupCode: groupKey, groupName, subtotal: '0.00', accounts: [] };
+            generalGroups[groupKey] = {
+              groupCode: groupKey,
+              groupName,
+              subtotal: '0.00',
+              accounts: [],
+            };
           }
           generalGroups[groupKey].accounts.push({
             accountCode: r.accountCode,
             accountName: r.accountName,
             amount: amt,
           });
-          generalGroups[groupKey].subtotal = MoneyHelper.add(generalGroups[groupKey].subtotal, amt);
+          generalGroups[groupKey].subtotal = MoneyHelper.add(
+            generalGroups[groupKey].subtotal,
+            amt,
+          );
         } else {
           // Lain-lain & Bunga / Non-ops
           const groupKey = prefix2;
@@ -958,14 +1082,22 @@ export class FinancialReportsService {
                 ? 'Beban Pembiayaan & Leasing'
                 : 'Beban Non-Operasional';
           if (!otherGroups[groupKey]) {
-            otherGroups[groupKey] = { groupCode: groupKey, groupName, subtotal: '0.00', accounts: [] };
+            otherGroups[groupKey] = {
+              groupCode: groupKey,
+              groupName,
+              subtotal: '0.00',
+              accounts: [],
+            };
           }
           otherGroups[groupKey].accounts.push({
             accountCode: r.accountCode,
             accountName: r.accountName,
             amount: amt,
           });
-          otherGroups[groupKey].subtotal = MoneyHelper.add(otherGroups[groupKey].subtotal, amt);
+          otherGroups[groupKey].subtotal = MoneyHelper.add(
+            otherGroups[groupKey].subtotal,
+            amt,
+          );
         }
       }
     }
@@ -1008,12 +1140,16 @@ export class FinancialReportsService {
    * 4. NERACA (Balance Sheet)
    * Menyajikan posisi Aset, Liabilitas, dan Ekuitas per tanggal tertentu.
    */
-  async getBalanceSheet(filter: BalanceSheetFilterDto): Promise<BalanceSheetResponse> {
+  async getBalanceSheet(
+    filter: BalanceSheetFilterDto,
+  ): Promise<BalanceSheetResponse> {
     const asOfDate = filter.asOfDate || new Date().toISOString().slice(0, 10);
 
     let periodName: string | undefined;
     if (filter.periodId) {
-      const p = await this.periodRepo.findOne({ where: { id: filter.periodId } });
+      const p = await this.periodRepo.findOne({
+        where: { id: filter.periodId },
+      });
       periodName = p?.name;
     }
 
@@ -1059,12 +1195,18 @@ export class FinancialReportsService {
 
       if (r.accountType === 'REVENUE') {
         const netRev = MoneyHelper.sub(r.totalCredit, r.totalDebit);
-        totalCumulativeRevenue = MoneyHelper.add(totalCumulativeRevenue, netRev);
+        totalCumulativeRevenue = MoneyHelper.add(
+          totalCumulativeRevenue,
+          netRev,
+        );
         continue;
       }
       if (r.accountType === 'EXPENSE') {
         const netExp = MoneyHelper.sub(r.totalDebit, r.totalCredit);
-        totalCumulativeExpense = MoneyHelper.add(totalCumulativeExpense, netExp);
+        totalCumulativeExpense = MoneyHelper.add(
+          totalCumulativeExpense,
+          netExp,
+        );
         continue;
       }
 
@@ -1085,11 +1227,18 @@ export class FinancialReportsService {
           else if (prefix2 === '12') catName = 'Piutang Usaha (AR)';
           else if (prefix2 === '13') catName = 'Uang Muka Operasional Kru';
           else if (prefix2 === '14') catName = 'Persediaan Suku Cadang';
-          else if (prefix2 === '15') catName = 'Aset Tetap (Armada & Peralatan)';
-          else if (prefix2 === '16') catName = 'Akumulasi Penyusutan Aset Tetap';
+          else if (prefix2 === '15')
+            catName = 'Aset Tetap (Armada & Peralatan)';
+          else if (prefix2 === '16')
+            catName = 'Akumulasi Penyusutan Aset Tetap';
 
           if (!assetCategories[prefix2]) {
-            assetCategories[prefix2] = { categoryCode: prefix2, categoryName: catName, subtotal: '0.00', items: [] };
+            assetCategories[prefix2] = {
+              categoryCode: prefix2,
+              categoryName: catName,
+              subtotal: '0.00',
+              items: [],
+            };
           }
           assetCategories[prefix2].items.push({
             accountCode: r.accountCode,
@@ -1110,19 +1259,29 @@ export class FinancialReportsService {
           if (prefix2 === '21') catName = 'Utang Usaha Vendor (AP)';
           else if (prefix2 === '22') catName = 'Utang Keagenan & Pihak Ketiga';
           else if (prefix2 === '23') catName = 'Utang Kompensasi Kru';
-          else if (prefix2 === '24') catName = 'Pendapatan Diterima di Muka (DP Wisata)';
+          else if (prefix2 === '24')
+            catName = 'Pendapatan Diterima di Muka (DP Wisata)';
           else if (prefix2 === '25') catName = 'Utang Pajak';
-          else if (prefix2 === '26') catName = 'Utang Pembiayaan Leasing Armada';
+          else if (prefix2 === '26')
+            catName = 'Utang Pembiayaan Leasing Armada';
 
           if (!liabCategories[prefix2]) {
-            liabCategories[prefix2] = { categoryCode: prefix2, categoryName: catName, subtotal: '0.00', items: [] };
+            liabCategories[prefix2] = {
+              categoryCode: prefix2,
+              categoryName: catName,
+              subtotal: '0.00',
+              items: [],
+            };
           }
           liabCategories[prefix2].items.push({
             accountCode: r.accountCode,
             accountName: r.accountName,
             amount: netLiab,
           });
-          liabCategories[prefix2].subtotal = MoneyHelper.add(liabCategories[prefix2].subtotal, netLiab);
+          liabCategories[prefix2].subtotal = MoneyHelper.add(
+            liabCategories[prefix2].subtotal,
+            netLiab,
+          );
         }
       } else if (r.accountType === 'EQUITY') {
         const netEquity = MoneyHelper.sub(r.totalCredit, r.totalDebit);
@@ -1134,20 +1293,31 @@ export class FinancialReportsService {
           else if (prefix2 === '32') catName = 'Saldo Laba Ditahan';
 
           if (!equityCategories[prefix2]) {
-            equityCategories[prefix2] = { categoryCode: prefix2, categoryName: catName, subtotal: '0.00', items: [] };
+            equityCategories[prefix2] = {
+              categoryCode: prefix2,
+              categoryName: catName,
+              subtotal: '0.00',
+              items: [],
+            };
           }
           equityCategories[prefix2].items.push({
             accountCode: r.accountCode,
             accountName: r.accountName,
             amount: netEquity,
           });
-          equityCategories[prefix2].subtotal = MoneyHelper.add(equityCategories[prefix2].subtotal, netEquity);
+          equityCategories[prefix2].subtotal = MoneyHelper.add(
+            equityCategories[prefix2].subtotal,
+            netEquity,
+          );
         }
       }
     }
 
     // Hitung Laba/Rugi Berjalan dari inception s.d. asOfDate
-    const currentPeriodNetIncome = MoneyHelper.sub(totalCumulativeRevenue, totalCumulativeExpense);
+    const currentPeriodNetIncome = MoneyHelper.sub(
+      totalCumulativeRevenue,
+      totalCumulativeExpense,
+    );
     const totalEquity = MoneyHelper.add(totalEquityRaw, currentPeriodNetIncome);
 
     const isBalanced = MoneyHelper.isEqual(

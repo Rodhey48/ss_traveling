@@ -14,10 +14,7 @@ import { CashAccountEntity } from './cash-account.entity';
 import { JournalEntryEntity } from './journal-entry.entity';
 import { SpjEntity } from '../trips/spj.entity';
 import { ArAllocationEntity } from './ar-allocation.entity';
-import {
-  ArReceiptStatus,
-  FinancePaymentMethod,
-} from './finance.enums';
+import { ArReceiptStatus, FinancePaymentMethod } from './finance.enums';
 
 @Entity('ar_receipts')
 export class ArReceiptEntity extends BaseEntity {

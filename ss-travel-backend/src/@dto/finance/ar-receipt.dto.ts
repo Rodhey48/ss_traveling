@@ -13,9 +13,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  FinancePaymentMethod,
-} from '../../@models/finance/finance.enums';
+import { FinancePaymentMethod } from '../../@models/finance/finance.enums';
 
 export class ArAllocationInputDto {
   @ApiProperty({ example: 'uuid-ar-invoice' })
@@ -83,7 +81,9 @@ export class CreateArReceiptDto {
   @IsOptional()
   downPaymentTripId?: string;
 
-  @ApiPropertyOptional({ example: 'Pelunasan piutang sewa wisata PT Mitra Sejahtera Abadi' })
+  @ApiPropertyOptional({
+    example: 'Pelunasan piutang sewa wisata PT Mitra Sejahtera Abadi',
+  })
   @IsString()
   @IsOptional()
   notes?: string;
@@ -144,7 +144,9 @@ export class CreateDownPaymentReceiptDto {
   @IsOptional()
   reference?: string;
 
-  @ApiPropertyOptional({ example: 'DP 30% Sewa Bus Wisata SS-02 (5 Hari Solo-Yogya)' })
+  @ApiPropertyOptional({
+    example: 'DP 30% Sewa Bus Wisata SS-02 (5 Hari Solo-Yogya)',
+  })
   @IsString()
   @IsOptional()
   notes?: string;
@@ -171,7 +173,11 @@ export class ArReceiptQueryDto {
   @IsOptional()
   endDate?: string;
 
-  @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC', description: 'Urutan tanggal penerimaan' })
+  @ApiPropertyOptional({
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+    description: 'Urutan tanggal penerimaan',
+  })
   @IsOptional()
   @IsIn(['ASC', 'DESC'])
   sortDirection?: 'ASC' | 'DESC' = 'DESC';

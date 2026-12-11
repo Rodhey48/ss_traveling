@@ -29,12 +29,17 @@ export class CreateSpjRevenueDeclarationDto {
   @IsEnum(SpjRevenueDeclarationType)
   declarationType!: SpjRevenueDeclarationType;
 
-  @ApiProperty({ description: 'Nominal bruto penerimaan', example: '350000.00' })
+  @ApiProperty({
+    description: 'Nominal bruto penerimaan',
+    example: '350000.00',
+  })
   @IsNotEmpty()
   @IsNumberString()
   amount!: string;
 
-  @ApiPropertyOptional({ description: 'Nomor manifest atau resi surat jalan kargo' })
+  @ApiPropertyOptional({
+    description: 'Nomor manifest atau resi surat jalan kargo',
+  })
   @IsOptional()
   @IsString()
   sourceReference?: string;
@@ -49,7 +54,8 @@ export class CreateSpjRevenueDeclarationDto {
   crewCommissionPercentage?: string;
 
   @ApiPropertyOptional({
-    description: 'Nominal hak komisi kru kargo (jika diisi nominal rupiah langsung)',
+    description:
+      'Nominal hak komisi kru kargo (jika diisi nominal rupiah langsung)',
     example: '70000.00',
   })
   @IsOptional()
@@ -101,18 +107,27 @@ export class CreateSpjRevenueDeclarationDto {
   @IsUUID()
   seatClassId?: string;
 
-  @ApiPropertyOptional({ description: 'Jumlah lembar tiket terjual', example: 5 })
+  @ApiPropertyOptional({
+    description: 'Jumlah lembar tiket terjual',
+    example: 5,
+  })
   @IsOptional()
   @IsInt()
   @Min(1)
   ticketCount?: number;
 
-  @ApiPropertyOptional({ description: 'Harga satuan per lembar tiket', example: '250000.00' })
+  @ApiPropertyOptional({
+    description: 'Harga satuan per lembar tiket',
+    example: '250000.00',
+  })
   @IsOptional()
   @IsNumberString()
   ticketPrice?: string;
 
-  @ApiPropertyOptional({ description: 'Total hak komisi agen', example: '100000.00' })
+  @ApiPropertyOptional({
+    description: 'Total hak komisi agen',
+    example: '100000.00',
+  })
   @IsOptional()
   @IsNumberString()
   agentCommissionAmount?: string;
@@ -125,7 +140,9 @@ export class CreateSpjRevenueDeclarationDto {
   @IsEnum(AgentSettlementType)
   settlementType?: AgentSettlementType;
 
-  @ApiPropertyOptional({ description: 'ID Rekening Bank jika setor via transfer bank' })
+  @ApiPropertyOptional({
+    description: 'ID Rekening Bank jika setor via transfer bank',
+  })
   @IsOptional()
   @IsUUID()
   bankAccountId?: string;
@@ -147,7 +164,9 @@ export class VerifySpjRevenueDeclarationDto {
   @IsEnum(SpjRevenueDeclarationStatus)
   status!: SpjRevenueDeclarationStatus;
 
-  @ApiPropertyOptional({ description: 'ID Rekening Bank jika verifikasi pelunasan transfer bank' })
+  @ApiPropertyOptional({
+    description: 'ID Rekening Bank jika verifikasi pelunasan transfer bank',
+  })
   @IsOptional()
   @IsUUID()
   bankAccountId?: string;

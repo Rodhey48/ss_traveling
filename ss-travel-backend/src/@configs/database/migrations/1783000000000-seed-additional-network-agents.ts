@@ -1,9 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 
-export class SeedAdditionalNetworkAgents1783000000000
-  implements MigrationInterface
-{
+export class SeedAdditionalNetworkAgents1783000000000 implements MigrationInterface {
   name = 'SeedAdditionalNetworkAgents1783000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -33,7 +31,8 @@ export class SeedAdditionalNetworkAgents1783000000000
         city: 'JAKARTA',
         phone: '0812999911',
         email: 'agen.lebakbulus@sstravel.com',
-        address: 'Terminal Lintasan Lebak Bulus, Kios No. 05, Cilandak, Jakarta Selatan',
+        address:
+          'Terminal Lintasan Lebak Bulus, Kios No. 05, Cilandak, Jakarta Selatan',
         settlementType: 'CASH_TO_CREW',
         contactPerson: 'Bpk. Mulyadi',
       },
@@ -44,7 +43,8 @@ export class SeedAdditionalNetworkAgents1783000000000
         city: 'JAKARTA',
         phone: '0812999912',
         email: 'agen.kalideres@sstravel.com',
-        address: 'Terminal Bus Antarkota Kalideres, Loket AKAP No. 18, Jakarta Barat',
+        address:
+          'Terminal Bus Antarkota Kalideres, Loket AKAP No. 18, Jakarta Barat',
         settlementType: 'CASH_TO_CREW',
         contactPerson: 'Pak Hendra',
       },
@@ -55,7 +55,8 @@ export class SeedAdditionalNetworkAgents1783000000000
         city: 'JAKARTA',
         phone: '0812999913',
         email: 'agen.rambutan@sstravel.com',
-        address: 'Terminal Kampung Rambutan, Lantai Dasar Loket 12, Ciracas, Jakarta Timur',
+        address:
+          'Terminal Kampung Rambutan, Lantai Dasar Loket 12, Ciracas, Jakarta Timur',
         settlementType: 'CASH_TO_CREW',
         contactPerson: 'Mas Faisal',
       },
@@ -66,7 +67,8 @@ export class SeedAdditionalNetworkAgents1783000000000
         city: 'JAKARTA',
         phone: '0812999914',
         email: 'agen.grogol@sstravel.com',
-        address: 'Jl. Daan Mogot KM 1.5 No. 42, Grogol Petamburan, Jakarta Barat',
+        address:
+          'Jl. Daan Mogot KM 1.5 No. 42, Grogol Petamburan, Jakarta Barat',
         settlementType: 'CASH_TO_CREW',
         contactPerson: 'Ibu Ratna',
       },
@@ -77,7 +79,8 @@ export class SeedAdditionalNetworkAgents1783000000000
         city: 'JAKARTA',
         phone: '0812999915',
         email: 'agen.pondokpinang@sstravel.com',
-        address: 'Jl. Ciputat Raya No. 88, Pondok Pinang, Kebayoran Lama, Jakarta Selatan',
+        address:
+          'Jl. Ciputat Raya No. 88, Pondok Pinang, Kebayoran Lama, Jakarta Selatan',
         settlementType: 'CASH_TO_CREW',
         contactPerson: 'Pak Suwarno',
       },
@@ -99,7 +102,8 @@ export class SeedAdditionalNetworkAgents1783000000000
         city: 'BEKASI',
         phone: '0812999917',
         email: 'agen.bekasi@sstravel.com',
-        address: 'Terminal Induk Kota Bekasi, Kios Loket 08, Duren Jaya, Bekasi Timur',
+        address:
+          'Terminal Induk Kota Bekasi, Kios Loket 08, Duren Jaya, Bekasi Timur',
         settlementType: 'CASH_TO_CREW',
         contactPerson: 'Pak Joko',
       },
@@ -123,7 +127,8 @@ export class SeedAdditionalNetworkAgents1783000000000
         city: 'KLATEN',
         phone: '0812999921',
         email: 'agen.klaten@sstravel.com',
-        address: 'Terminal Bus Buntalan, Jl. Bypass Klaten Selatan, Kabupaten Klaten',
+        address:
+          'Terminal Bus Buntalan, Jl. Bypass Klaten Selatan, Kabupaten Klaten',
         settlementType: 'CASH_TO_CREW',
         contactPerson: 'Mas Arif',
       },
@@ -134,7 +139,8 @@ export class SeedAdditionalNetworkAgents1783000000000
         city: 'SOLO',
         phone: '0812999922',
         email: 'agen.tirtonadi@sstravel.com',
-        address: 'Terminal Tirtonadi, Lantai 1 Loket AKAP No. 24, Banjarsari, Surakarta',
+        address:
+          'Terminal Tirtonadi, Lantai 1 Loket AKAP No. 24, Banjarsari, Surakarta',
         settlementType: 'CASH_TO_CREW',
         contactPerson: 'Pak Suparman',
       },
@@ -156,7 +162,8 @@ export class SeedAdditionalNetworkAgents1783000000000
         city: 'YOGYAKARTA',
         phone: '0812999924',
         email: 'agen.wates@sstravel.com',
-        address: 'Terminal Wates, Jl. Wates - Purworejo KM 2, Pengasih, Kulon Progo',
+        address:
+          'Terminal Wates, Jl. Wates - Purworejo KM 2, Pengasih, Kulon Progo',
         settlementType: 'CASH_TO_CREW',
         contactPerson: 'Pak Nugroho',
       },
@@ -178,7 +185,8 @@ export class SeedAdditionalNetworkAgents1783000000000
         city: 'MAGELANG',
         phone: '0812999926',
         email: 'agen.muntilan@sstravel.com',
-        address: 'Terminal Drs. Prajitno Muntilan, Kios Loket 04, Muntilan, Magelang',
+        address:
+          'Terminal Drs. Prajitno Muntilan, Kios Loket 04, Muntilan, Magelang',
         settlementType: 'CASH_TO_CREW',
         contactPerson: 'Pak Trisno',
       },
@@ -191,7 +199,8 @@ export class SeedAdditionalNetworkAgents1783000000000
         city: 'ALL',
         phone: '02139730888',
         email: 'partner.bus@tiket.com',
-        address: 'Wisma Barito Pacific Tower B Lt. 12, Slipi, Palmerah, Jakarta Barat',
+        address:
+          'Wisma Barito Pacific Tower B Lt. 12, Slipi, Palmerah, Jakarta Barat',
         settlementType: 'BANK_TRANSFER',
         contactPerson: 'Commercial Bus Lead Tiket.com',
       },
@@ -280,9 +289,8 @@ export class SeedAdditionalNetworkAgents1783000000000
       'AGT-MNT-01',
       'AGT-TIKET',
     ];
-    await queryRunner.query(
-      `DELETE FROM "agents" WHERE "code" = ANY($1)`,
-      [codes],
-    );
+    await queryRunner.query(`DELETE FROM "agents" WHERE "code" = ANY($1)`, [
+      codes,
+    ]);
   }
 }

@@ -9,7 +9,6 @@ import {
   IsArray,
   ValidateNested,
   IsBoolean,
-  Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
@@ -20,7 +19,6 @@ import {
   SpjLegDirection,
   SpjLegStatus,
   CrewAssignmentRole,
-  CrewAssignmentStatus,
 } from '../../@models/trips/trip.enums';
 
 export class CreateSpjLegDto {
@@ -264,7 +262,9 @@ export class ReopenSpjDto {
     description: 'Alasan pembukaan kembali SPJ (Audit Trail)',
     example: 'Koreksi penambahan tiket agen susulan transfer bank',
   })
-  @IsNotEmpty({ message: 'Alasan pembukaan kembali SPJ wajib diisi untuk audit trail' })
+  @IsNotEmpty({
+    message: 'Alasan pembukaan kembali SPJ wajib diisi untuk audit trail',
+  })
   @IsString()
   reason!: string;
 }

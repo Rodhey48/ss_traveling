@@ -1,9 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 
-export class AddCrewSettlementsMenu1794450000000
-  implements MigrationInterface
-{
+export class AddCrewSettlementsMenu1794450000000 implements MigrationInterface {
   name = 'AddCrewSettlementsMenu1794450000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -46,12 +44,40 @@ export class AddCrewSettlementsMenu1794450000000
     }
 
     const targetRoles = [
-      { name: 'SUPER_ADMIN', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true } },
-      { name: 'DIRECTOR', perms: { isRead: true, isCreate: false, isUpdate: false, isDelete: false } },
-      { name: 'FINANCE_MANAGER', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true } },
-      { name: 'ACCOUNTANT', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true } },
-      { name: 'FINANCE_AR_AP', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true } },
-      { name: 'OPS_ADMIN', perms: { isRead: true, isCreate: false, isUpdate: false, isDelete: false } },
+      {
+        name: 'SUPER_ADMIN',
+        perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true },
+      },
+      {
+        name: 'DIRECTOR',
+        perms: {
+          isRead: true,
+          isCreate: false,
+          isUpdate: false,
+          isDelete: false,
+        },
+      },
+      {
+        name: 'FINANCE_MANAGER',
+        perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true },
+      },
+      {
+        name: 'ACCOUNTANT',
+        perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true },
+      },
+      {
+        name: 'FINANCE_AR_AP',
+        perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true },
+      },
+      {
+        name: 'OPS_ADMIN',
+        perms: {
+          isRead: true,
+          isCreate: false,
+          isUpdate: false,
+          isDelete: false,
+        },
+      },
     ];
 
     for (const tr of targetRoles) {
@@ -66,7 +92,15 @@ export class AddCrewSettlementsMenu1794450000000
             `INSERT INTO "role-menus"
               ("id", "roleId", "menuId", "isRead", "isCreate", "isUpdate", "isDelete", "is_active", "createdAt", "updatedAt")
              VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW(), NOW())`,
-            [uuidv4(), rId, menuId, tr.perms.isRead, tr.perms.isCreate, tr.perms.isUpdate, tr.perms.isDelete],
+            [
+              uuidv4(),
+              rId,
+              menuId,
+              tr.perms.isRead,
+              tr.perms.isCreate,
+              tr.perms.isUpdate,
+              tr.perms.isDelete,
+            ],
           );
         }
       }
@@ -79,7 +113,9 @@ export class AddCrewSettlementsMenu1794450000000
     );
     if (menu && menu.length > 0) {
       const menuId = menu[0].id;
-      await queryRunner.query(`DELETE FROM "role-menus" WHERE "menuId" = $1`, [menuId]);
+      await queryRunner.query(`DELETE FROM "role-menus" WHERE "menuId" = $1`, [
+        menuId,
+      ]);
       await queryRunner.query(`DELETE FROM "menus" WHERE id = $1`, [menuId]);
     }
   }

@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Between, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { Repository } from 'typeorm';
 import {
   TripScheduleEntity,
   TripServiceType,
@@ -70,12 +70,16 @@ export class TripSchedulesService {
    * Validasi anti-bentrok jadwal armada & kru (Overlap Conflict)
    * serta deteksi sisa istirahat (Buffer Rest Time minimal 3 jam = 180 menit)
    */
-  async checkConflictsAndBuffer(dto: ConflictCheckDto): Promise<ConflictCheckResult> {
+  async checkConflictsAndBuffer(
+    dto: ConflictCheckDto,
+  ): Promise<ConflictCheckResult> {
     const departure = new Date(dto.departureAt);
     const returnAt = new Date(dto.returnAt);
 
     if (departure >= returnAt) {
-      throw new BadRequestException('Waktu keberangkatan harus lebih awal dari waktu kepulangan.');
+      throw new BadRequestException(
+        'Waktu keberangkatan harus lebih awal dari waktu kepulangan.',
+      );
     }
 
     const conflicts: string[] = [];
@@ -84,21 +88,32 @@ export class TripSchedulesService {
 
     // 1. Cek bentrok Armada Bus
     if (dto.vehicleId) {
-      const vehicle = await this.vehicleRepo.findOne({ where: { id: dto.vehicleId } });
-      const vehicleName = vehicle ? `${vehicle.code} (${vehicle.plateNumber})` : 'Bus';
+      const vehicle = await this.vehicleRepo.findOne({
+        where: { id: dto.vehicleId },
+      });
+      const vehicleName = vehicle
+        ? `${vehicle.code} (${vehicle.plateNumber})`
+        : 'Bus';
 
-      const qbVehicle = this.scheduleRepo.createQueryBuilder('s')
+      const qbVehicle = this.scheduleRepo
+        .createQueryBuilder('s')
         .where('s.vehicleId = :vehicleId', { vehicleId: dto.vehicleId })
         .andWhere('s.status IN (:...activeStatuses)', {
-          activeStatuses: [TripScheduleStatus.CONFIRMED, TripScheduleStatus.IN_PROGRESS],
+          activeStatuses: [
+            TripScheduleStatus.CONFIRMED,
+            TripScheduleStatus.IN_PROGRESS,
+          ],
         });
 
       if (dto.excludeScheduleId) {
-        qbVehicle.andWhere('s.id != :excludeId', { excludeId: dto.excludeScheduleId });
+        qbVehicle.andWhere('s.id != :excludeId', {
+          excludeId: dto.excludeScheduleId,
+        });
       }
 
       // Overlap formula: (startA <= endB) AND (endA >= startB)
-      qbVehicle.andWhere('s.plannedDepartureAt <= :returnAt', { returnAt })
+      qbVehicle
+        .andWhere('s.plannedDepartureAt <= :returnAt', { returnAt })
         .andWhere('s.plannedReturnAt >= :departure', { departure });
 
       const overlapBus = await qbVehicle.getMany();
@@ -109,17 +124,26 @@ export class TripSchedulesService {
       }
 
       // Cek Buffer Rest Time Bus (sebelum departure dan sesudah return)
-      const prevScheduleBus = await this.scheduleRepo.createQueryBuilder('s')
+      const prevScheduleBus = await this.scheduleRepo
+        .createQueryBuilder('s')
         .where('s.vehicleId = :vehicleId', { vehicleId: dto.vehicleId })
         .andWhere('s.status IN (:...activeStatuses)', {
-          activeStatuses: [TripScheduleStatus.CONFIRMED, TripScheduleStatus.IN_PROGRESS, TripScheduleStatus.COMPLETED],
+          activeStatuses: [
+            TripScheduleStatus.CONFIRMED,
+            TripScheduleStatus.IN_PROGRESS,
+            TripScheduleStatus.COMPLETED,
+          ],
         })
         .andWhere('s.plannedReturnAt <= :departure', { departure })
         .orderBy('s.plannedReturnAt', 'DESC')
         .getOne();
 
       if (prevScheduleBus) {
-        const gap = Math.round((departure.getTime() - new Date(prevScheduleBus.plannedReturnAt).getTime()) / (1000 * 60));
+        const gap = Math.round(
+          (departure.getTime() -
+            new Date(prevScheduleBus.plannedReturnAt).getTime()) /
+            (1000 * 60),
+        );
         if (gap >= 0 && gap < BUFFER_MINUTES) {
           warnings.push({
             type: 'VEHICLE',
@@ -138,9 +162,13 @@ export class TripSchedulesService {
         const crew = await this.userRepo.findOne({ where: { id: crewId } });
         const crewName = crew ? crew.name : 'Kru';
 
-        const qbCrew = this.scheduleRepo.createQueryBuilder('s')
+        const qbCrew = this.scheduleRepo
+          .createQueryBuilder('s')
           .where('s.status IN (:...activeStatuses)', {
-            activeStatuses: [TripScheduleStatus.CONFIRMED, TripScheduleStatus.IN_PROGRESS],
+            activeStatuses: [
+              TripScheduleStatus.CONFIRMED,
+              TripScheduleStatus.IN_PROGRESS,
+            ],
           })
           .andWhere(
             '(s.plannedDriver1Id = :crewId OR s.plannedDriver2Id = :crewId OR s.plannedConductorId = :crewId)',
@@ -148,10 +176,13 @@ export class TripSchedulesService {
           );
 
         if (dto.excludeScheduleId) {
-          qbCrew.andWhere('s.id != :excludeId', { excludeId: dto.excludeScheduleId });
+          qbCrew.andWhere('s.id != :excludeId', {
+            excludeId: dto.excludeScheduleId,
+          });
         }
 
-        qbCrew.andWhere('s.plannedDepartureAt <= :returnAt', { returnAt })
+        qbCrew
+          .andWhere('s.plannedDepartureAt <= :returnAt', { returnAt })
           .andWhere('s.plannedReturnAt >= :departure', { departure });
 
         const overlapCrew = await qbCrew.getMany();
@@ -162,9 +193,14 @@ export class TripSchedulesService {
         }
 
         // Cek buffer rest time Kru
-        const prevScheduleCrew = await this.scheduleRepo.createQueryBuilder('s')
+        const prevScheduleCrew = await this.scheduleRepo
+          .createQueryBuilder('s')
           .where('s.status IN (:...activeStatuses)', {
-            activeStatuses: [TripScheduleStatus.CONFIRMED, TripScheduleStatus.IN_PROGRESS, TripScheduleStatus.COMPLETED],
+            activeStatuses: [
+              TripScheduleStatus.CONFIRMED,
+              TripScheduleStatus.IN_PROGRESS,
+              TripScheduleStatus.COMPLETED,
+            ],
           })
           .andWhere(
             '(s.plannedDriver1Id = :crewId OR s.plannedDriver2Id = :crewId OR s.plannedConductorId = :crewId)',
@@ -175,7 +211,11 @@ export class TripSchedulesService {
           .getOne();
 
         if (prevScheduleCrew) {
-          const gap = Math.round((departure.getTime() - new Date(prevScheduleCrew.plannedReturnAt).getTime()) / (1000 * 60));
+          const gap = Math.round(
+            (departure.getTime() -
+              new Date(prevScheduleCrew.plannedReturnAt).getTime()) /
+              (1000 * 60),
+          );
           if (gap >= 0 && gap < BUFFER_MINUTES) {
             warnings.push({
               type: 'CREW',
@@ -196,12 +236,18 @@ export class TripSchedulesService {
     };
   }
 
-  async findAll(query: TripScheduleQueryFilterDto): Promise<{ data: TripScheduleEntity[]; total: number; page: number; limit: number }> {
+  async findAll(query: TripScheduleQueryFilterDto): Promise<{
+    data: TripScheduleEntity[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
     const page = query.page && query.page > 0 ? query.page : 1;
     const limit = query.limit && query.limit > 0 ? query.limit : 20;
     const skip = (page - 1) * limit;
 
-    const qb = this.scheduleRepo.createQueryBuilder('s')
+    const qb = this.scheduleRepo
+      .createQueryBuilder('s')
       .leftJoinAndSelect('s.route', 'route')
       .leftJoinAndSelect('s.vehicle', 'vehicle')
       .leftJoinAndSelect('s.customer', 'customer')
@@ -214,7 +260,9 @@ export class TripSchedulesService {
       .orderBy('s.plannedDepartureAt', 'ASC');
 
     if (query.serviceType) {
-      qb.andWhere('s.serviceType = :serviceType', { serviceType: query.serviceType });
+      qb.andWhere('s.serviceType = :serviceType', {
+        serviceType: query.serviceType,
+      });
     }
 
     if (query.status) {
@@ -226,7 +274,9 @@ export class TripSchedulesService {
     }
 
     if (query.driverId) {
-      qb.andWhere('(s.plannedDriver1Id = :dId OR s.plannedDriver2Id = :dId)', { dId: query.driverId });
+      qb.andWhere('(s.plannedDriver1Id = :dId OR s.plannedDriver2Id = :dId)', {
+        dId: query.driverId,
+      });
     }
 
     if (query.startDate) {
@@ -258,11 +308,15 @@ export class TripSchedulesService {
     };
   }
 
-  async findCalendar(startDate: string, endDate: string): Promise<TripScheduleEntity[]> {
+  async findCalendar(
+    startDate: string,
+    endDate: string,
+  ): Promise<TripScheduleEntity[]> {
     const start = new Date(startDate);
     const end = new Date(endDate);
 
-    return this.scheduleRepo.createQueryBuilder('s')
+    return this.scheduleRepo
+      .createQueryBuilder('s')
       .leftJoinAndSelect('s.route', 'route')
       .leftJoinAndSelect('s.vehicle', 'vehicle')
       .leftJoinAndSelect('s.customer', 'customer')
@@ -299,12 +353,16 @@ export class TripSchedulesService {
     return schedule;
   }
 
-  async create(dto: CreateTripScheduleDto): Promise<{ schedule: TripScheduleEntity; warnings: BufferWarning[] }> {
+  async create(
+    dto: CreateTripScheduleDto,
+  ): Promise<{ schedule: TripScheduleEntity; warnings: BufferWarning[] }> {
     const departure = new Date(dto.plannedDepartureAt);
     const returnAt = new Date(dto.plannedReturnAt);
 
     if (departure >= returnAt) {
-      throw new BadRequestException('Waktu keberangkatan harus lebih awal dari waktu kepulangan.');
+      throw new BadRequestException(
+        'Waktu keberangkatan harus lebih awal dari waktu kepulangan.',
+      );
     }
 
     // Jalankan conflict check jika sudah ada armada atau kru
@@ -347,7 +405,9 @@ export class TripSchedulesService {
     // otomatis ambil nomor urut berikutnya sampai unik (maksimal 20 percobaan)
     let attempts = 0;
     while (attempts < 20) {
-      const existing = await this.scheduleRepo.findOne({ where: { scheduleNo } });
+      const existing = await this.scheduleRepo.findOne({
+        where: { scheduleNo },
+      });
       if (!existing) break;
       scheduleNo = await this.sequenceService.getNextDocumentNumber(
         documentType,
@@ -374,7 +434,10 @@ export class TripSchedulesService {
     // Dapatkan cost center otomatis berdasarkan tipe layanan jika tidak diinput
     let ccId = dto.costCenterId;
     if (!ccId) {
-      const ccCode = dto.serviceType === TripServiceType.AKAP ? 'CC-OPS-AKAP' : 'CC-OPS-WISATA';
+      const ccCode =
+        dto.serviceType === TripServiceType.AKAP
+          ? 'CC-OPS-AKAP'
+          : 'CC-OPS-WISATA';
       const cc = await this.costCenterRepo.findOne({ where: { code: ccCode } });
       if (cc) ccId = cc.id;
     }
@@ -412,7 +475,10 @@ export class TripSchedulesService {
     };
   }
 
-  async update(id: string, dto: UpdateTripScheduleDto): Promise<{ schedule: TripScheduleEntity; warnings: BufferWarning[] }> {
+  async update(
+    id: string,
+    dto: UpdateTripScheduleDto,
+  ): Promise<{ schedule: TripScheduleEntity; warnings: BufferWarning[] }> {
     const schedule = await this.findOne(id);
 
     if (schedule.spjId || schedule.status === TripScheduleStatus.IN_PROGRESS) {
@@ -422,21 +488,42 @@ export class TripSchedulesService {
       );
     }
 
-    if (schedule.status === TripScheduleStatus.COMPLETED || schedule.status === TripScheduleStatus.CANCELLED) {
-      throw new BadRequestException(`Jadwal dengan status '${schedule.status}' tidak dapat diubah lagi.`);
+    if (
+      schedule.status === TripScheduleStatus.COMPLETED ||
+      schedule.status === TripScheduleStatus.CANCELLED
+    ) {
+      throw new BadRequestException(
+        `Jadwal dengan status '${schedule.status}' tidak dapat diubah lagi.`,
+      );
     }
 
-    const departure = dto.plannedDepartureAt ? new Date(dto.plannedDepartureAt) : schedule.plannedDepartureAt;
-    const returnAt = dto.plannedReturnAt ? new Date(dto.plannedReturnAt) : schedule.plannedReturnAt;
+    const departure = dto.plannedDepartureAt
+      ? new Date(dto.plannedDepartureAt)
+      : schedule.plannedDepartureAt;
+    const returnAt = dto.plannedReturnAt
+      ? new Date(dto.plannedReturnAt)
+      : schedule.plannedReturnAt;
 
     if (departure >= returnAt) {
-      throw new BadRequestException('Waktu keberangkatan harus lebih awal dari waktu kepulangan.');
+      throw new BadRequestException(
+        'Waktu keberangkatan harus lebih awal dari waktu kepulangan.',
+      );
     }
 
-    const vehicleId = dto.vehicleId !== undefined ? dto.vehicleId : schedule.vehicleId;
-    const driver1 = dto.plannedDriver1Id !== undefined ? dto.plannedDriver1Id : schedule.plannedDriver1Id;
-    const driver2 = dto.plannedDriver2Id !== undefined ? dto.plannedDriver2Id : schedule.plannedDriver2Id;
-    const cond = dto.plannedConductorId !== undefined ? dto.plannedConductorId : schedule.plannedConductorId;
+    const vehicleId =
+      dto.vehicleId !== undefined ? dto.vehicleId : schedule.vehicleId;
+    const driver1 =
+      dto.plannedDriver1Id !== undefined
+        ? dto.plannedDriver1Id
+        : schedule.plannedDriver1Id;
+    const driver2 =
+      dto.plannedDriver2Id !== undefined
+        ? dto.plannedDriver2Id
+        : schedule.plannedDriver2Id;
+    const cond =
+      dto.plannedConductorId !== undefined
+        ? dto.plannedConductorId
+        : schedule.plannedConductorId;
 
     const crewIds: string[] = [];
     if (driver1) crewIds.push(driver1);
@@ -461,7 +548,10 @@ export class TripSchedulesService {
       ...dto,
       plannedDepartureAt: departure,
       plannedReturnAt: returnAt,
-      totalPackagePrice: dto.totalPackagePrice !== undefined ? String(dto.totalPackagePrice) : schedule.totalPackagePrice,
+      totalPackagePrice:
+        dto.totalPackagePrice !== undefined
+          ? String(dto.totalPackagePrice)
+          : schedule.totalPackagePrice,
     });
 
     await this.scheduleRepo.save(schedule);
@@ -477,11 +567,15 @@ export class TripSchedulesService {
     const schedule = await this.findOne(id);
 
     if (schedule.status !== TripScheduleStatus.DRAFT) {
-      throw new BadRequestException(`Hanya jadwal berstatus DRAFT yang dapat dikonfirmasi.`);
+      throw new BadRequestException(
+        `Hanya jadwal berstatus DRAFT yang dapat dikonfirmasi.`,
+      );
     }
 
     if (!schedule.vehicleId) {
-      throw new BadRequestException(`Jadwal harus memiliki armada bus yang ditugaskan sebelum dikonfirmasi.`);
+      throw new BadRequestException(
+        `Jadwal harus memiliki armada bus yang ditugaskan sebelum dikonfirmasi.`,
+      );
     }
 
     schedule.status = TripScheduleStatus.CONFIRMED;
@@ -489,7 +583,9 @@ export class TripSchedulesService {
 
     // Update customer CRM jika sewa wisata
     if (schedule.customerId) {
-      const customer = await this.customerRepo.findOne({ where: { id: schedule.customerId } });
+      const customer = await this.customerRepo.findOne({
+        where: { id: schedule.customerId },
+      });
       if (customer) {
         customer.totalTripsCount = (customer.totalTripsCount || 0) + 1;
         customer.lastTripDate = schedule.plannedDepartureAt;
@@ -503,13 +599,20 @@ export class TripSchedulesService {
   async cancel(id: string, reason?: string): Promise<TripScheduleEntity> {
     const schedule = await this.findOne(id);
 
-    if (schedule.status === TripScheduleStatus.IN_PROGRESS || schedule.status === TripScheduleStatus.COMPLETED) {
-      throw new BadRequestException(`Jadwal yang sedang berjalan atau sudah selesai tidak dapat dibatalkan langsung.`);
+    if (
+      schedule.status === TripScheduleStatus.IN_PROGRESS ||
+      schedule.status === TripScheduleStatus.COMPLETED
+    ) {
+      throw new BadRequestException(
+        `Jadwal yang sedang berjalan atau sudah selesai tidak dapat dibatalkan langsung.`,
+      );
     }
 
     schedule.status = TripScheduleStatus.CANCELLED;
     if (reason) {
-      schedule.notes = schedule.notes ? `${schedule.notes} [Dibatalkan: ${reason}]` : `[Dibatalkan: ${reason}]`;
+      schedule.notes = schedule.notes
+        ? `${schedule.notes} [Dibatalkan: ${reason}]`
+        : `[Dibatalkan: ${reason}]`;
     }
 
     await this.scheduleRepo.save(schedule);
@@ -519,12 +622,19 @@ export class TripSchedulesService {
   async delete(id: string): Promise<{ success: boolean; message: string }> {
     const schedule = await this.findOne(id);
 
-    if (schedule.status !== TripScheduleStatus.DRAFT && schedule.status !== TripScheduleStatus.CANCELLED) {
-      throw new BadRequestException(`Hanya jadwal berstatus DRAFT atau CANCELLED yang dapat dihapus.`);
+    if (
+      schedule.status !== TripScheduleStatus.DRAFT &&
+      schedule.status !== TripScheduleStatus.CANCELLED
+    ) {
+      throw new BadRequestException(
+        `Hanya jadwal berstatus DRAFT atau CANCELLED yang dapat dihapus.`,
+      );
     }
 
     if (schedule.spjId) {
-      throw new BadRequestException(`Jadwal telah menerbitkan dokumen SPJ, tidak dapat dihapus.`);
+      throw new BadRequestException(
+        `Jadwal telah menerbitkan dokumen SPJ, tidak dapat dihapus.`,
+      );
     }
 
     await this.scheduleRepo.remove(schedule);

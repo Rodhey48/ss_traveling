@@ -1,6 +1,8 @@
 import Header from '@/components/shared/header';
 import Sidebar from '@/components/shared/sidebar';
 import ApiLoadingBar from '@/components/shared/api-loading-bar';
+import PageSuspenseLoader from '@/components/shared/page-suspense-loader';
+import { Suspense } from 'react';
 import { Outlet } from 'react-router-dom';
 
 export default function DashboardLayout() {
@@ -21,7 +23,9 @@ export default function DashboardLayout() {
         <div className="flex flex-1 overflow-hidden">
           <Sidebar />
           <main className="flex-1 overflow-y-auto relative z-10 focus:outline-none">
-            <Outlet />
+            <Suspense fallback={<PageSuspenseLoader />}>
+              <Outlet />
+            </Suspense>
           </main>
         </div>
       </div>

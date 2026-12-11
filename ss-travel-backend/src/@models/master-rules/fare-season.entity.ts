@@ -34,6 +34,9 @@ export class FareSeasonEntity extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   description?: string;
 
-  @OneToMany('FareMatrixEntity', (matrix: FareMatrixEntity) => matrix.fareSeason)
+  @OneToMany(
+    'FareMatrixEntity',
+    (matrix: FareMatrixEntity) => matrix.fareSeason,
+  )
   matrices?: FareMatrixEntity[];
 }

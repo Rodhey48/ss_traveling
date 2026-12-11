@@ -5,7 +5,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In, SelectQueryBuilder } from 'typeorm';
+import { Repository, DataSource, In } from 'typeorm';
 import {
   ApInvoiceEntity,
   ApInvoiceLineEntity,
@@ -88,7 +88,9 @@ export class ApService {
       where: { id: restaurantId },
     });
     if (!restaurant) {
-      throw new NotFoundException(`Restoran dengan ID '${restaurantId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Restoran dengan ID '${restaurantId}' tidak ditemukan.`,
+      );
     }
 
     // 1. Ambil semua trip_id yang sudah pernah ditagihkan di ap_invoice_lines untuk vendor restoran ini (status non-CANCELLED)
@@ -115,9 +117,13 @@ export class ApService {
         },
         select: ['spjId'],
       });
-    const paidBatchSpjIds = paidBatchRecords.map((r) => r.spjId).filter(Boolean);
+    const paidBatchSpjIds = paidBatchRecords
+      .map((r) => r.spjId)
+      .filter(Boolean);
 
-    const excludedTripIds = Array.from(new Set([...billedTripIds, ...paidBatchSpjIds]));
+    const excludedTripIds = Array.from(
+      new Set([...billedTripIds, ...paidBatchSpjIds]),
+    );
 
     // 2. Kueri SPJ AKAP
     const spjQuery = this.spjRepo
@@ -130,7 +136,9 @@ export class ApService {
       .orderBy('spj.createdAt', 'DESC');
 
     if (excludedTripIds.length > 0) {
-      spjQuery.andWhere('spj.id NOT IN (:...excludedTripIds)', { excludedTripIds });
+      spjQuery.andWhere('spj.id NOT IN (:...excludedTripIds)', {
+        excludedTripIds,
+      });
     }
 
     const availableSpjs = await spjQuery.getMany();
@@ -138,7 +146,9 @@ export class ApService {
     return availableSpjs.map((spj) => {
       // Ambil leg pertama atau leg yang relevan
       const firstLeg = spj.legs && spj.legs.length > 0 ? spj.legs[0] : null;
-      const driver = spj.crewAssignments?.find((ca) => ca.role === 'DRIVER')?.crew?.name || '-';
+      const driver =
+        spj.crewAssignments?.find((ca) => ca.role === 'DRIVER')?.crew?.name ||
+        '-';
 
       const manifestCount = firstLeg?.passengerCount || 0;
       const mealPaxCount = firstLeg?.mealPaxCount || manifestCount;
@@ -168,13 +178,15 @@ export class ApService {
    */
   async createRestaurantBill(
     dto: CreateRestaurantBillDto,
-    actorId?: string,
+    _actorId?: string,
   ): Promise<ApInvoiceEntity> {
     const restaurant = await this.restaurantRepo.findOne({
       where: { id: dto.restaurantId },
     });
     if (!restaurant) {
-      throw new NotFoundException(`Restoran mitra '${dto.restaurantId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Restoran mitra '${dto.restaurantId}' tidak ditemukan.`,
+      );
     }
 
     // Akun Utang Restoran Mitra 21101
@@ -182,7 +194,9 @@ export class ApService {
       where: { code: '21101' },
     });
     if (!apAccount) {
-      throw new NotFoundException(`Akun Utang 21101 Utang Vendor Restoran Mitra tidak ditemukan.`);
+      throw new NotFoundException(
+        `Akun Utang 21101 Utang Vendor Restoran Mitra tidak ditemukan.`,
+      );
     }
 
     // Akun Beban Servis Makan 51102
@@ -190,7 +204,9 @@ export class ApService {
       where: { code: '51102' },
     });
     if (!expenseAccount) {
-      throw new NotFoundException(`Akun Beban 51102 Beban Servis Makan Penumpang tidak ditemukan.`);
+      throw new NotFoundException(
+        `Akun Beban 51102 Beban Servis Makan Penumpang tidak ditemukan.`,
+      );
     }
 
     // Validasi Anti-Double Billing
@@ -199,7 +215,9 @@ export class ApService {
       .createQueryBuilder('line')
       .innerJoin('line.invoice', 'inv')
       .where('inv.vendorId = :vendorId', { vendorId: dto.restaurantId })
-      .andWhere('inv.status != :cancelled', { cancelled: ApInvoiceStatus.CANCELLED })
+      .andWhere('inv.status != :cancelled', {
+        cancelled: ApInvoiceStatus.CANCELLED,
+      })
       .andWhere('line.tripId IN (:...tripIds)', { tripIds })
       .getMany();
 
@@ -255,10 +273,15 @@ export class ApService {
       for (let i = 0; i < dto.spjItems.length; i++) {
         const item = dto.spjItems[i];
         const spj = spjMap.get(item.tripId);
-        const leg = spj?.legs?.find((l) => (item.tripLegId ? l.id === item.tripLegId : true)) || spj?.legs?.[0];
+        const leg =
+          spj?.legs?.find((l) =>
+            item.tripLegId ? l.id === item.tripLegId : true,
+          ) || spj?.legs?.[0];
 
         const manifestPax = leg?.passengerCount || 0;
-        const lineAmount = parseFloat(MoneyHelper.mul(item.couponCount, restaurant.ratePerPax));
+        const lineAmount = parseFloat(
+          MoneyHelper.mul(item.couponCount, restaurant.ratePerPax),
+        );
         subtotal = parseFloat(MoneyHelper.add(subtotal, lineAmount));
 
         // Warning catatan jika kupon > manifes
@@ -269,9 +292,13 @@ export class ApService {
 
         let costCenterId = spj?.costCenterId;
         if (!costCenterId && spj) {
-          const ccCode = spj.serviceType === 'AKAP' ? 'CC-OPS-AKAP' : 'CC-OPS-WISATA';
+          const ccCode =
+            spj.serviceType === 'AKAP' ? 'CC-OPS-AKAP' : 'CC-OPS-WISATA';
           if (typeof manager?.query === 'function') {
-            const ccRows = await manager.query(`SELECT id FROM "cost_centers" WHERE code = $1 LIMIT 1`, [ccCode]);
+            const ccRows = await manager.query(
+              `SELECT id FROM "cost_centers" WHERE code = $1 LIMIT 1`,
+              [ccCode],
+            );
             if (ccRows && ccRows.length > 0) costCenterId = ccRows[0].id;
           }
         }
@@ -338,16 +365,23 @@ export class ApService {
   /**
    * Pembuatan tagihan AP umum (Bengkel, Derek Tol Skenario 3, Komisi Agen, dll)
    */
-  async createApInvoice(dto: CreateApInvoiceDto, actorId?: string): Promise<ApInvoiceEntity> {
+  async createApInvoice(
+    dto: CreateApInvoiceDto,
+    _actorId?: string,
+  ): Promise<ApInvoiceEntity> {
     const apAccount = await this.accountRepo.findOne({
       where: { id: dto.apAccountId },
     });
     if (!apAccount) {
-      throw new NotFoundException(`Akun Utang '${dto.apAccountId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Akun Utang '${dto.apAccountId}' tidak ditemukan.`,
+      );
     }
 
     if (!dto.lines || dto.lines.length === 0) {
-      throw new BadRequestException('Tagihan AP harus memiliki minimal 1 baris rincian.');
+      throw new BadRequestException(
+        'Tagihan AP harus memiliki minimal 1 baris rincian.',
+      );
     }
 
     const invoiceDate = new Date(dto.invoiceDate);
@@ -363,7 +397,9 @@ export class ApService {
           where: { id: dto.templateId },
         });
         if (!template) {
-          throw new NotFoundException(`Template transaksi '${dto.templateId}' tidak ditemukan.`);
+          throw new NotFoundException(
+            `Template transaksi '${dto.templateId}' tidak ditemukan.`,
+          );
         }
 
         if (template.requiresVehicle) {
@@ -433,7 +469,9 @@ export class ApService {
 
       for (let i = 0; i < dto.lines.length; i++) {
         const item = dto.lines[i];
-        const lineAmount = parseFloat(MoneyHelper.mul(item.qty, item.unitPrice));
+        const lineAmount = parseFloat(
+          MoneyHelper.mul(item.qty, item.unitPrice),
+        );
         subtotal = parseFloat(MoneyHelper.add(subtotal, lineAmount));
 
         const line = manager.create(ApInvoiceLineEntity, {
@@ -487,18 +525,25 @@ export class ApService {
    * Debit: Beban-beban (51102 / 55101 / 54101)
    * Kredit: Utang Usaha Vendor (21101 / 21102 / 22101)
    */
-  async approveApInvoice(id: string, actorId?: string): Promise<ApInvoiceEntity> {
+  async approveApInvoice(
+    id: string,
+    actorId?: string,
+  ): Promise<ApInvoiceEntity> {
     const invoice = await this.invoiceRepo.findOne({
       where: { id },
       relations: ['lines', 'apAccount'],
     });
 
     if (!invoice) {
-      throw new NotFoundException(`Tagihan AP dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Tagihan AP dengan ID '${id}' tidak ditemukan.`,
+      );
     }
 
     if (invoice.status !== ApInvoiceStatus.DRAFT) {
-      throw new BadRequestException(`Hanya tagihan berstatus DRAFT yang dapat disetujui.`);
+      throw new BadRequestException(
+        `Hanya tagihan berstatus DRAFT yang dapat disetujui.`,
+      );
     }
 
     return await this.dataSource.transaction(async (manager) => {
@@ -513,23 +558,33 @@ export class ApService {
         const lineTripId = line.tripId;
 
         if (lineTripId) {
-          const trip = await manager.findOne(SpjEntity, { where: { id: lineTripId } });
+          const trip = await manager.findOne(SpjEntity, {
+            where: { id: lineTripId },
+          });
           if (trip) {
             if (!lineCostCenterId) lineCostCenterId = trip.costCenterId;
             if (!lineBusinessUnitId) lineBusinessUnitId = trip.businessUnitId;
           }
         } else if (line.vehicleId && !lineCostCenterId) {
-          const defaultCc = await manager.findOne(CostCenterEntity, { where: { code: 'CC-OPS-AKAP' } });
+          const defaultCc = await manager.findOne(CostCenterEntity, {
+            where: { code: 'CC-OPS-AKAP' },
+          });
           if (defaultCc) lineCostCenterId = defaultCc.id;
         }
 
         if (!lineBusinessUnitId && lineCostCenterId) {
-          const cc = await manager.findOne(CostCenterEntity, { where: { id: lineCostCenterId } });
+          const cc = await manager.findOne(CostCenterEntity, {
+            where: { id: lineCostCenterId },
+          });
           if (cc?.code?.includes('AKAP')) {
-            const bu = await manager.findOne(BusinessUnitEntity, { where: { code: 'AKAP' } });
+            const bu = await manager.findOne(BusinessUnitEntity, {
+              where: { code: 'AKAP' },
+            });
             if (bu) lineBusinessUnitId = bu.id;
           } else if (cc?.code?.includes('WISATA')) {
-            const bu = await manager.findOne(BusinessUnitEntity, { where: { code: 'WISATA' } });
+            const bu = await manager.findOne(BusinessUnitEntity, {
+              where: { code: 'WISATA' },
+            });
             if (bu) lineBusinessUnitId = bu.id;
           }
         }
@@ -591,14 +646,20 @@ export class ApService {
   /**
    * Pembatalan Tagihan AP
    */
-  async cancelApInvoice(id: string, reason?: string, actorId?: string): Promise<ApInvoiceEntity> {
+  async cancelApInvoice(
+    id: string,
+    reason?: string,
+    actorId?: string,
+  ): Promise<ApInvoiceEntity> {
     const invoice = await this.invoiceRepo.findOne({ where: { id } });
     if (!invoice) {
       throw new NotFoundException(`Tagihan AP '${id}' tidak ditemukan.`);
     }
 
     if (MoneyHelper.isGreaterThan(invoice.paidAmount, 0)) {
-      throw new BadRequestException('Tagihan yang sudah memiliki riwayat pembayaran tidak dapat dibatalkan.');
+      throw new BadRequestException(
+        'Tagihan yang sudah memiliki riwayat pembayaran tidak dapat dibatalkan.',
+      );
     }
 
     if (invoice.status === ApInvoiceStatus.CANCELLED) {
@@ -606,7 +667,10 @@ export class ApService {
     }
 
     return await this.dataSource.transaction(async (manager) => {
-      if (invoice.status === ApInvoiceStatus.APPROVED && invoice.journalEntryId) {
+      if (
+        invoice.status === ApInvoiceStatus.APPROVED &&
+        invoice.journalEntryId
+      ) {
         await this.journalReversalService.reverseJournal(
           invoice.journalEntryId,
           {
@@ -628,9 +692,14 @@ export class ApService {
    * Debit: Utang Usaha Vendor (21101 / 21102 / 22101)
    * Kredit: Bank BCA (11104) atau Kas Pool (11101)
    */
-  async createPayment(dto: CreateApPaymentDto, actorId?: string): Promise<ApPaymentEntity> {
+  async createPayment(
+    dto: CreateApPaymentDto,
+    actorId?: string,
+  ): Promise<ApPaymentEntity> {
     if (!dto.allocations || dto.allocations.length === 0) {
-      throw new BadRequestException('Pembayaran harus dialokasikan minimal ke 1 tagihan AP.');
+      throw new BadRequestException(
+        'Pembayaran harus dialokasikan minimal ke 1 tagihan AP.',
+      );
     }
 
     const totalAllocated = dto.allocations.reduce<number>(
@@ -650,7 +719,9 @@ export class ApService {
 
     if (dto.paymentMethod === FinancePaymentMethod.BANK_TRANSFER) {
       if (!dto.bankAccountId) {
-        throw new BadRequestException('ID Rekening Bank wajib diisi untuk transfer bank.');
+        throw new BadRequestException(
+          'ID Rekening Bank wajib diisi untuk transfer bank.',
+        );
       }
       const bank = await this.bankAccountRepo.findOne({
         where: { id: dto.bankAccountId },
@@ -660,12 +731,15 @@ export class ApService {
       paymentAccountDesc = `Bank ${bank.bankName} (${bank.accountNumberMasked})`;
     } else {
       if (!dto.cashAccountId) {
-        throw new BadRequestException('ID Kas Operasional wajib diisi untuk pembayaran tunai.');
+        throw new BadRequestException(
+          'ID Kas Operasional wajib diisi untuk pembayaran tunai.',
+        );
       }
       const cash = await this.cashAccountRepo.findOne({
         where: { id: dto.cashAccountId },
       });
-      if (!cash) throw new NotFoundException('Kas operasional tidak ditemukan.');
+      if (!cash)
+        throw new NotFoundException('Kas operasional tidak ditemukan.');
       creditAccountId = cash.accountId;
       paymentAccountDesc = `Kas ${cash.name}`;
     }
@@ -730,7 +804,9 @@ export class ApService {
         });
 
         if (!invoice) {
-          throw new NotFoundException(`Tagihan AP '${alloc.invoiceId}' tidak ditemukan.`);
+          throw new NotFoundException(
+            `Tagihan AP '${alloc.invoiceId}' tidak ditemukan.`,
+          );
         }
 
         if (
@@ -742,7 +818,9 @@ export class ApService {
           );
         }
 
-        const remaining = parseFloat(MoneyHelper.sub(invoice.totalAmount, invoice.paidAmount));
+        const remaining = parseFloat(
+          MoneyHelper.sub(invoice.totalAmount, invoice.paidAmount),
+        );
         if (MoneyHelper.isGreaterThan(alloc.amount, remaining)) {
           throw new BadRequestException(
             `Alokasi pembayaran Rp ${alloc.amount} melebihi sisa tagihan Rp ${remaining} pada faktur '${invoice.billNo}'.`,
@@ -758,7 +836,9 @@ export class ApService {
         await manager.save(ApAllocationEntity, allocation);
 
         // Update tagihan
-        invoice.paidAmount = parseFloat(MoneyHelper.add(invoice.paidAmount, alloc.amount));
+        invoice.paidAmount = parseFloat(
+          MoneyHelper.add(invoice.paidAmount, alloc.amount),
+        );
         if (MoneyHelper.isEqual(invoice.paidAmount, invoice.totalAmount)) {
           invoice.status = ApInvoiceStatus.PAID;
         } else {
@@ -830,7 +910,9 @@ export class ApService {
       .addOrderBy('inv.createdAt', query.sortDirection || 'DESC');
 
     if (query.vendorType) {
-      qb.andWhere('inv.vendorType = :vendorType', { vendorType: query.vendorType });
+      qb.andWhere('inv.vendorType = :vendorType', {
+        vendorType: query.vendorType,
+      });
     }
 
     if (query.status) {
@@ -893,7 +975,9 @@ export class ApService {
     });
 
     if (!invoice) {
-      throw new NotFoundException(`Tagihan AP dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Tagihan AP dengan ID '${id}' tidak ditemukan.`,
+      );
     }
 
     return invoice;
@@ -923,7 +1007,9 @@ export class ApService {
       .addOrderBy('pay.createdAt', query.sortDirection || 'DESC');
 
     if (query.vendorType) {
-      qb.andWhere('pay.vendorType = :vendorType', { vendorType: query.vendorType });
+      qb.andWhere('pay.vendorType = :vendorType', {
+        vendorType: query.vendorType,
+      });
     }
 
     if (query.paymentMethod) {

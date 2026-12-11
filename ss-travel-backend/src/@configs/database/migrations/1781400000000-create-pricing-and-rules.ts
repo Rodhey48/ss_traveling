@@ -220,21 +220,39 @@ export class CreatePricingAndRules1781400000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS "coordinator_fee_rules" CASCADE`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "coordinator_fee_rules" CASCADE`,
+    );
     await queryRunner.query(`DROP TABLE IF EXISTS "restaurants" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "crew_rate_rules" CASCADE`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "agent_commission_rules" CASCADE`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "agent_commission_rules" CASCADE`,
+    );
     await queryRunner.query(`DROP TABLE IF EXISTS "agents" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "fare_matrix" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "fare_seasons" CASCADE`);
 
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."coordinator_fee_rules_zone_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."restaurants_settlement_type_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."crew_rate_rules_rate_type_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."crew_rate_rules_service_type_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."crew_rate_rules_role_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."agent_commission_rules_rule_type_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."agents_settlement_type_enum"`);
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."coordinator_fee_rules_zone_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."restaurants_settlement_type_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."crew_rate_rules_rate_type_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."crew_rate_rules_service_type_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."crew_rate_rules_role_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."agent_commission_rules_rule_type_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."agents_settlement_type_enum"`,
+    );
     await queryRunner.query(`DROP TYPE IF EXISTS "public"."agents_type_enum"`);
   }
 }

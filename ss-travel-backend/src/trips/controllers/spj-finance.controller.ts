@@ -59,7 +59,10 @@ export class SpjFinanceController {
 
   @Get(':id/uj')
   @RequirePermissions('SPJ:read')
-  @ApiOperation({ summary: 'Ambil data amplop UJ (pencairan, pengeluaran, pengembalian, saldo)' })
+  @ApiOperation({
+    summary:
+      'Ambil data amplop UJ (pencairan, pengeluaran, pengembalian, saldo)',
+  })
   async getUj(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.ujService.getOrCreateUj(id);
     return {
@@ -71,7 +74,9 @@ export class SpjFinanceController {
 
   @Post(':id/uj/disburse')
   @RequirePermissions('SPJ:disburse_uj')
-  @ApiOperation({ summary: 'Cairkan dana UJ (Initial pool atau Tambahan bank di jalan)' })
+  @ApiOperation({
+    summary: 'Cairkan dana UJ (Initial pool atau Tambahan bank di jalan)',
+  })
   async disburseUj(
     @Param('id') id: string,
     @Body() dto: CreateSpjUjDisbursementDto,
@@ -87,7 +92,9 @@ export class SpjFinanceController {
 
   @Post(':id/uj/return')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Catat pengembalian sisa UJ dari kru ke kasir pool' })
+  @ApiOperation({
+    summary: 'Catat pengembalian sisa UJ dari kru ke kasir pool',
+  })
   async returnUj(
     @Param('id') id: string,
     @Body() dto: CreateSpjUjReturnDto,
@@ -103,7 +110,9 @@ export class SpjFinanceController {
 
   @Post(':id/uj/additional-request')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Ajukan permintaan tambahan UJ di tengah perjalanan' })
+  @ApiOperation({
+    summary: 'Ajukan permintaan tambahan UJ di tengah perjalanan',
+  })
   async requestAdditionalUj(
     @Param('id') id: string,
     @Body() dto: CreateSpjUjAdditionalRequestDto,
@@ -139,7 +148,9 @@ export class SpjFinanceController {
 
   @Post(':id/uj/rollover')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Skenario 3: Estafet Rollover UJ saat breakdown bus di tol' })
+  @ApiOperation({
+    summary: 'Skenario 3: Estafet Rollover UJ saat breakdown bus di tol',
+  })
   async rolloverUj(
     @Param('id') id: string,
     @Body() dto: UjRolloverDto,
@@ -159,7 +170,9 @@ export class SpjFinanceController {
 
   @Get(':id/expenses')
   @RequirePermissions('SPJ:read')
-  @ApiOperation({ summary: 'Daftar pengeluaran operasional SPJ (BBM, Tol, Parkir, dll.)' })
+  @ApiOperation({
+    summary: 'Daftar pengeluaran operasional SPJ (BBM, Tol, Parkir, dll.)',
+  })
   async getExpenses(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.expensesService.findBySpjId(id);
     return {
@@ -187,7 +200,9 @@ export class SpjFinanceController {
 
   @Put('expenses/:expenseId/verify')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Verifikasi nota pengeluaran oleh kasir pool / akuntan' })
+  @ApiOperation({
+    summary: 'Verifikasi nota pengeluaran oleh kasir pool / akuntan',
+  })
   async verifyExpense(
     @Param('expenseId') expenseId: string,
     @Body() dto: VerifySpjExpenseDto,
@@ -221,8 +236,13 @@ export class SpjFinanceController {
 
   @Get(':id/meal-service')
   @RequirePermissions('SPJ:read')
-  @ApiOperation({ summary: 'Ambil status servis makan penumpang dan tagihan AP restoran mitra' })
-  async getMealServiceStatus(@Param('id') id: string): Promise<ResponseInterface> {
+  @ApiOperation({
+    summary:
+      'Ambil status servis makan penumpang dan tagihan AP restoran mitra',
+  })
+  async getMealServiceStatus(
+    @Param('id') id: string,
+  ): Promise<ResponseInterface> {
     const data = await this.expensesService.getMealServiceStatus(id);
     return {
       status: true,
@@ -233,7 +253,10 @@ export class SpjFinanceController {
 
   @Put(':id/legs/:legId/meal-service')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Update jumlah kupon makan ditukarkan dan catatan selisih kupon per leg' })
+  @ApiOperation({
+    summary:
+      'Update jumlah kupon makan ditukarkan dan catatan selisih kupon per leg',
+  })
   async updateLegMealService(
     @Param('id') id: string,
     @Param('legId') legId: string,
@@ -258,7 +281,9 @@ export class SpjFinanceController {
 
   @Get(':id/revenues')
   @RequirePermissions('SPJ:read')
-  @ApiOperation({ summary: 'Daftar deklarasi penerimaan tiket fisik, titipan agen, dan kargo' })
+  @ApiOperation({
+    summary: 'Daftar deklarasi penerimaan tiket fisik, titipan agen, dan kargo',
+  })
   async getRevenues(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.revenueService.findBySpjId(id);
     return {
@@ -270,7 +295,9 @@ export class SpjFinanceController {
 
   @Post(':id/revenues')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Kru deklarasi kas tiket langsung & resi kargo (Anti-Netting)' })
+  @ApiOperation({
+    summary: 'Kru deklarasi kas tiket langsung & resi kargo (Anti-Netting)',
+  })
   async createRevenue(
     @Param('id') id: string,
     @Body() dto: CreateSpjRevenueDeclarationDto,
@@ -286,7 +313,10 @@ export class SpjFinanceController {
 
   @Put('revenues/:revenueId/verify')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Verifikasi kesesuaian fisik setoran kas penerimaan oleh kasir pool' })
+  @ApiOperation({
+    summary:
+      'Verifikasi kesesuaian fisik setoran kas penerimaan oleh kasir pool',
+  })
   async verifyRevenue(
     @Param('revenueId') revenueId: string,
     @Body() dto: VerifySpjRevenueDeclarationDto,
@@ -320,7 +350,10 @@ export class SpjFinanceController {
 
   @Get(':id/crew-payments')
   @RequirePermissions('SPJ:read')
-  @ApiOperation({ summary: 'Daftar hak kompensasi kru (Uang Makan, Premi Ritase, Bonus Full Seat, Komisi Kargo)' })
+  @ApiOperation({
+    summary:
+      'Daftar hak kompensasi kru (Uang Makan, Premi Ritase, Bonus Full Seat, Komisi Kargo)',
+  })
   async getCrewPayments(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.crewMealPaymentsService.findBySpjId(id);
     return {
@@ -352,7 +385,9 @@ export class SpjFinanceController {
 
   @Post(':id/crew-payments/sync')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Sinkronisasi hak kompensasi dari snapshot penugasan kru' })
+  @ApiOperation({
+    summary: 'Sinkronisasi hak kompensasi dari snapshot penugasan kru',
+  })
   async syncCrewPayments(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.crewMealPaymentsService.syncFromCrewAssignments(id);
     return {
@@ -364,7 +399,10 @@ export class SpjFinanceController {
 
   @Post(':id/crew-payments/perpal')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Tambah Uang Perpal Kru (Uang Makan Tambahan Menginap di Terminal / Luar Kota)' })
+  @ApiOperation({
+    summary:
+      'Tambah Uang Perpal Kru (Uang Makan Tambahan Menginap di Terminal / Luar Kota)',
+  })
   async addPerpalPayment(
     @Param('id') id: string,
     @Body() dto: AddPerpalPaymentDto,
@@ -384,7 +422,9 @@ export class SpjFinanceController {
 
   @Post(':id/crew-payments/full-seat-bonus')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Klaim Bonus Full Seat Kru (Okupansi Penumpang 100%)' })
+  @ApiOperation({
+    summary: 'Klaim Bonus Full Seat Kru (Okupansi Penumpang 100%)',
+  })
   async claimFullSeatBonus(
     @Param('id') id: string,
     @Body() dto: ClaimFullSeatBonusDto,
@@ -404,7 +444,9 @@ export class SpjFinanceController {
 
   @Post('crew-payments/:paymentId/early-disburse')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Skenario 2: Pencairan uang premi/makan di muka via bank transfer' })
+  @ApiOperation({
+    summary: 'Skenario 2: Pencairan uang premi/makan di muka via bank transfer',
+  })
   async disburseEarly(
     @Param('paymentId') paymentId: string,
     @Body() dto: DisburseEarlyMealPaymentDto,
@@ -424,7 +466,9 @@ export class SpjFinanceController {
 
   @Delete('crew-payments/:paymentId')
   @RequirePermissions('SPJ:update')
-  @ApiOperation({ summary: 'Hapus / batalkan baris kompensasi kru yang belum cair' })
+  @ApiOperation({
+    summary: 'Hapus / batalkan baris kompensasi kru yang belum cair',
+  })
   async deleteCrewPayment(
     @Param('paymentId') paymentId: string,
     @Req() req: RequestInterface,
@@ -436,4 +480,3 @@ export class SpjFinanceController {
     };
   }
 }
-

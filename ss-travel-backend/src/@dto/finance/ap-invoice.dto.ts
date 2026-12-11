@@ -117,7 +117,10 @@ export class CreateApInvoiceDto {
   @IsNotEmpty()
   apAccountId!: string;
 
-  @ApiPropertyOptional({ enum: ApSourceType, example: ApSourceType.RESTAURANT_PERIODIC })
+  @ApiPropertyOptional({
+    enum: ApSourceType,
+    example: ApSourceType.RESTAURANT_PERIODIC,
+  })
   @IsEnum(ApSourceType)
   @IsOptional()
   sourceType?: ApSourceType;
@@ -132,7 +135,9 @@ export class CreateApInvoiceDto {
   @IsOptional()
   templateId?: string;
 
-  @ApiPropertyOptional({ example: 'Tagihan servis makan periode 15-21 Okt 2026' })
+  @ApiPropertyOptional({
+    example: 'Tagihan servis makan periode 15-21 Okt 2026',
+  })
   @IsString()
   @IsOptional()
   notes?: string;
@@ -224,7 +229,11 @@ export class ApInvoiceQueryDto {
   @IsOptional()
   endDate?: string;
 
-  @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC', description: 'Urutan tanggal faktur' })
+  @ApiPropertyOptional({
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+    description: 'Urutan tanggal faktur',
+  })
   @IsOptional()
   @IsIn(['ASC', 'DESC'])
   sortDirection?: 'ASC' | 'DESC' = 'DESC';

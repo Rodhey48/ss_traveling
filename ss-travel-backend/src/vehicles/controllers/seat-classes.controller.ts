@@ -31,14 +31,28 @@ export class SeatClassesController {
   constructor(private readonly vehiclesService: VehiclesService) {}
 
   @Get()
-  @RequireAnyPermissions('Vehicles:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
+  @RequireAnyPermissions(
+    'Vehicles:read',
+    'TripSchedules:read',
+    'SPJ:read',
+    'SPJ:update',
+    'SPJ:create',
+    'Cashier:read',
+  )
   @ApiOperation({ summary: 'Get all master seat classes' })
   async findAll(): Promise<ResponseInterface> {
     return this.vehiclesService.findAllSeatClasses();
   }
 
   @Get(':id')
-  @RequireAnyPermissions('Vehicles:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
+  @RequireAnyPermissions(
+    'Vehicles:read',
+    'TripSchedules:read',
+    'SPJ:read',
+    'SPJ:update',
+    'SPJ:create',
+    'Cashier:read',
+  )
   @ApiOperation({ summary: 'Get single master seat class details' })
   async findOne(@Param('id') id: string): Promise<ResponseInterface> {
     return this.vehiclesService.findOneSeatClass(id);

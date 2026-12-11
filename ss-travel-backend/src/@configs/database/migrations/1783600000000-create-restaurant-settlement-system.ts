@@ -1,9 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 
-export class CreateRestaurantSettlementSystem1783600000000
-  implements MigrationInterface
-{
+export class CreateRestaurantSettlementSystem1783600000000 implements MigrationInterface {
   name = 'CreateRestaurantSettlementSystem1783600000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -109,7 +107,12 @@ export class CreateRestaurantSettlementSystem1783600000000
         roleMap.set(r.name, r.id);
       }
 
-      const targetRoles = ['SUPER_ADMIN', 'FINANCE_MANAGER', 'ACCOUNTANT', 'FINANCE_AR_AP'];
+      const targetRoles = [
+        'SUPER_ADMIN',
+        'FINANCE_MANAGER',
+        'ACCOUNTANT',
+        'FINANCE_AR_AP',
+      ];
       for (const roleName of targetRoles) {
         const rId = roleMap.get(roleName);
         if (rId) {
@@ -126,7 +129,11 @@ export class CreateRestaurantSettlementSystem1783600000000
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`DROP TABLE IF EXISTS "spj_meal_records" CASCADE`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "restaurant_settlement_batches" CASCADE`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."spj_meal_record_status_enum"`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "restaurant_settlement_batches" CASCADE`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."spj_meal_record_status_enum"`,
+    );
   }
 }

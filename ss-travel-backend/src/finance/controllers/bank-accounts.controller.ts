@@ -33,9 +33,16 @@ export class BankAccountsController {
   constructor(private readonly cashBankService: CashBankService) {}
 
   @Get()
-  @RequireAnyPermissions('CashBank:read', 'SPJ:read', 'SPJ:update', 'SPJ:create')
+  @RequireAnyPermissions(
+    'CashBank:read',
+    'SPJ:read',
+    'SPJ:update',
+    'SPJ:create',
+  )
   @ApiOperation({ summary: 'Daftar rekening bank korporat' })
-  async findAll(@Query() filter: BankAccountQueryFilterDto): Promise<ResponseInterface> {
+  async findAll(
+    @Query() filter: BankAccountQueryFilterDto,
+  ): Promise<ResponseInterface> {
     const data = await this.cashBankService.findAllBankAccounts(filter);
     return {
       status: true,
@@ -56,7 +63,6 @@ export class BankAccountsController {
     };
   }
 
-
   @Get(':id/statement')
   @RequirePermissions('CashBank:read')
   @ApiOperation({ summary: 'Rekening koran digital rekening bank' })
@@ -65,7 +71,11 @@ export class BankAccountsController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
   ): Promise<ResponseInterface> {
-    const data = await this.cashBankService.getBankStatement(id, startDate, endDate);
+    const data = await this.cashBankService.getBankStatement(
+      id,
+      startDate,
+      endDate,
+    );
     return {
       status: true,
       message: 'Berhasil memuat rekening koran bank',

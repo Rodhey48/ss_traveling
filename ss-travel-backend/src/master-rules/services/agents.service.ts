@@ -1,12 +1,11 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ILike, Repository } from 'typeorm';
-import { AgentEntity, AgentType } from '../../@models/master-rules/agent.entity';
+import { Repository } from 'typeorm';
+import { AgentEntity } from '../../@models/master-rules/agent.entity';
 import {
   AgentCommissionRuleEntity,
   CommissionRuleType,
@@ -50,7 +49,8 @@ export class AgentsService {
   // ==========================================
 
   async findAll(query: AgentQueryFilterDto): Promise<AgentEntity[]> {
-    const qb = this.agentRepo.createQueryBuilder('a')
+    const qb = this.agentRepo
+      .createQueryBuilder('a')
       .leftJoinAndSelect('a.commissionRules', 'rules')
       .leftJoinAndSelect('rules.seatClass', 'sc')
       .orderBy('a.agent_type', 'ASC')
@@ -85,11 +85,15 @@ export class AgentsService {
    * - Keberangkatan Barat -> Timur (Jakarta/Tangerang/Bogor/Bekasi -> Jateng/DIY): Agen Barat + Online OTA
    * - Kepulangan Timur -> Barat (Yogyakarta/Solo/Klaten/Magelang -> Barat): Agen Timur + Online OTA
    */
-  async findAgentsByRoute(origin: string, destination?: string): Promise<AgentEntity[]> {
+  async findAgentsByRoute(
+    origin: string,
+    destination?: string,
+  ): Promise<AgentEntity[]> {
     const orig = (origin || '').trim().toUpperCase();
-    const dest = (destination || '').trim().toUpperCase();
+    const _dest = (destination || '').trim().toUpperCase();
 
-    const qb = this.agentRepo.createQueryBuilder('a')
+    const qb = this.agentRepo
+      .createQueryBuilder('a')
       .leftJoinAndSelect('a.commissionRules', 'rules')
       .where('a.is_active = true');
 
@@ -150,7 +154,9 @@ export class AgentsService {
       relations: ['commissionRules', 'commissionRules.seatClass'],
     });
     if (!agent) {
-      throw new NotFoundException(`Mitra agen dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Mitra agen dengan ID '${id}' tidak ditemukan.`,
+      );
     }
     return agent;
   }
@@ -160,7 +166,9 @@ export class AgentsService {
       where: { code: dto.code.trim().toUpperCase() },
     });
     if (existing) {
-      throw new ConflictException(`Agen dengan kode '${dto.code}' sudah terdaftar.`);
+      throw new ConflictException(
+        `Agen dengan kode '${dto.code}' sudah terdaftar.`,
+      );
     }
 
     const agent = this.agentRepo.create({
@@ -182,7 +190,9 @@ export class AgentsService {
         where: { code: codeUpper },
       });
       if (existing && existing.id !== id) {
-        throw new ConflictException(`Mitra agen dengan kode '${codeUpper}' sudah terdaftar.`);
+        throw new ConflictException(
+          `Mitra agen dengan kode '${codeUpper}' sudah terdaftar.`,
+        );
       }
       agent.code = codeUpper;
     }
@@ -208,7 +218,9 @@ export class AgentsService {
   // AGENT COMMISSION RULES
   // ==========================================
 
-  async findRulesByAgent(agentId: string): Promise<AgentCommissionRuleEntity[]> {
+  async findRulesByAgent(
+    agentId: string,
+  ): Promise<AgentCommissionRuleEntity[]> {
     await this.findOne(agentId); // validate agent
     return this.commissionRuleRepo.find({
       where: { agentId },
@@ -237,8 +249,12 @@ export class AgentsService {
       seatClassId: dto.seatClassId || undefined,
       ruleType: dto.ruleType,
       commissionValue: dto.commissionValue,
-      effectiveFrom: dto.effectiveFrom ? new Date(dto.effectiveFrom) : new Date(),
-      effectiveUntil: dto.effectiveUntil ? new Date(dto.effectiveUntil) : undefined,
+      effectiveFrom: dto.effectiveFrom
+        ? new Date(dto.effectiveFrom)
+        : new Date(),
+      effectiveUntil: dto.effectiveUntil
+        ? new Date(dto.effectiveUntil)
+        : undefined,
       isActive: dto.isActive !== undefined ? dto.isActive : true,
     });
 
@@ -254,13 +270,19 @@ export class AgentsService {
       relations: ['seatClass'],
     });
     if (!rule) {
-      throw new NotFoundException(`Aturan komisi dengan ID '${ruleId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Aturan komisi dengan ID '${ruleId}' tidak ditemukan.`,
+      );
     }
 
     Object.assign(rule, {
       ...dto,
-      effectiveFrom: dto.effectiveFrom ? new Date(dto.effectiveFrom) : rule.effectiveFrom,
-      effectiveUntil: dto.effectiveUntil ? new Date(dto.effectiveUntil) : rule.effectiveUntil,
+      effectiveFrom: dto.effectiveFrom
+        ? new Date(dto.effectiveFrom)
+        : rule.effectiveFrom,
+      effectiveUntil: dto.effectiveUntil
+        ? new Date(dto.effectiveUntil)
+        : rule.effectiveUntil,
     });
 
     return this.commissionRuleRepo.save(rule);
@@ -269,9 +291,13 @@ export class AgentsService {
   async deleteCommissionRule(
     ruleId: string,
   ): Promise<{ success: boolean; message: string }> {
-    const rule = await this.commissionRuleRepo.findOne({ where: { id: ruleId } });
+    const rule = await this.commissionRuleRepo.findOne({
+      where: { id: ruleId },
+    });
     if (!rule) {
-      throw new NotFoundException(`Aturan komisi dengan ID '${ruleId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Aturan komisi dengan ID '${ruleId}' tidak ditemukan.`,
+      );
     }
     await this.commissionRuleRepo.remove(rule);
     return {

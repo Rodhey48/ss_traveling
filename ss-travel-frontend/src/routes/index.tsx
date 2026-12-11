@@ -1,40 +1,44 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import SignInPage from '@/pages/auth/signin';
-import DashboardPage from '@/pages/dashboard';
-import UsersPage from '@/pages/users';
-import RolesPage from '@/pages/roles';
-import MenusPage from '@/pages/menus';
-import VehiclesPage from '@/pages/vehicles';
-import CustomersPage from '@/pages/customers';
-import OrganizationPage from '@/pages/organization';
-import AccountsPage from '@/pages/accounts';
-import CashBankPage from '@/pages/cash-bank';
-import FiscalPeriodsPage from '@/pages/fiscal-periods';
-import FaresPage from '@/pages/fares';
-import AgentsPage from '@/pages/agents';
-import CrewRatesPage from '@/pages/crew-rates';
-import PartnersPage from '@/pages/partners';
-import RoutesPage from '@/pages/routes';
-import JournalsPage from '@/pages/journals';
-import SchedulesPage from '@/pages/schedules';
-import SpjsPage from '@/pages/spjs';
-import SpjFinancePage from '@/pages/spjs/finance';
-import CashierPage from '@/pages/cashier';
-import PettyCashPage from '@/pages/petty-cash';
-import TreasuryPage from '@/pages/treasury';
-import TreasuryAccountDetailPage from '@/pages/treasury/account-detail';
-import ApInvoicesPage from '@/pages/ap-invoices';
-import ArInvoicesPage from '@/pages/ar-invoices';
-import TripProfitabilityPage from '@/pages/reports/trip-profitability';
-import GeneralLedgerPage from '@/pages/reports/general-ledger';
-import PeriodClosingPage from '@/pages/period-closing';
-import CoordinationFeesPage from '@/pages/finance/coordination-fees';
-import RestaurantSettlementsPage from '@/pages/finance/restaurant-settlements';
-import CrewSettlementsPage from '@/pages/finance/crew-settlements';
-import TransactionTemplatesPage from '@/pages/finance/transaction-templates';
 import DashboardLayout from '@/layouts/dashboard-layout';
 import { ProtectedRoute } from './protected-route';
 import { GuestRoute } from './guest-route';
+import { BrandLoader } from '@/components/shared/brand-loader';
+
+// Dynamic code-split lazy imports for all application pages
+const SignInPage = lazy(() => import('@/pages/auth/signin'));
+const DashboardPage = lazy(() => import('@/pages/dashboard'));
+const UsersPage = lazy(() => import('@/pages/users'));
+const RolesPage = lazy(() => import('@/pages/roles'));
+const MenusPage = lazy(() => import('@/pages/menus'));
+const VehiclesPage = lazy(() => import('@/pages/vehicles'));
+const CustomersPage = lazy(() => import('@/pages/customers'));
+const OrganizationPage = lazy(() => import('@/pages/organization'));
+const AccountsPage = lazy(() => import('@/pages/accounts'));
+const CashBankPage = lazy(() => import('@/pages/cash-bank'));
+const FiscalPeriodsPage = lazy(() => import('@/pages/fiscal-periods'));
+const FaresPage = lazy(() => import('@/pages/fares'));
+const AgentsPage = lazy(() => import('@/pages/agents'));
+const CrewRatesPage = lazy(() => import('@/pages/crew-rates'));
+const PartnersPage = lazy(() => import('@/pages/partners'));
+const RoutesPage = lazy(() => import('@/pages/routes'));
+const JournalsPage = lazy(() => import('@/pages/journals'));
+const SchedulesPage = lazy(() => import('@/pages/schedules'));
+const SpjsPage = lazy(() => import('@/pages/spjs'));
+const SpjFinancePage = lazy(() => import('@/pages/spjs/finance'));
+const CashierPage = lazy(() => import('@/pages/cashier'));
+const PettyCashPage = lazy(() => import('@/pages/petty-cash'));
+const TreasuryPage = lazy(() => import('@/pages/treasury'));
+const TreasuryAccountDetailPage = lazy(() => import('@/pages/treasury/account-detail'));
+const ApInvoicesPage = lazy(() => import('@/pages/ap-invoices'));
+const ArInvoicesPage = lazy(() => import('@/pages/ar-invoices'));
+const TripProfitabilityPage = lazy(() => import('@/pages/reports/trip-profitability'));
+const GeneralLedgerPage = lazy(() => import('@/pages/reports/general-ledger'));
+const PeriodClosingPage = lazy(() => import('@/pages/period-closing'));
+const CoordinationFeesPage = lazy(() => import('@/pages/finance/coordination-fees'));
+const RestaurantSettlementsPage = lazy(() => import('@/pages/finance/restaurant-settlements'));
+const CrewSettlementsPage = lazy(() => import('@/pages/finance/crew-settlements'));
+const TransactionTemplatesPage = lazy(() => import('@/pages/finance/transaction-templates'));
 
 export default function AppRouter() {
   return (
@@ -43,7 +47,9 @@ export default function AppRouter() {
         path="/login"
         element={
           <GuestRoute>
-            <SignInPage />
+            <Suspense fallback={<BrandLoader fullScreen minDuration={0} message="Menyiapkan Sesi..." />}>
+              <SignInPage />
+            </Suspense>
           </GuestRoute>
         }
       />
@@ -92,7 +98,6 @@ export default function AppRouter() {
         <Route path="users" element={<UsersPage />} />
         <Route path="roles" element={<RolesPage />} />
         <Route path="menu-management" element={<MenusPage />} />
-        {/* Add more protected routes here */}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

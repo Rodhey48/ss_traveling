@@ -64,9 +64,17 @@ export class AgentEntity extends BaseEntity {
   })
   settlementType!: AgentSettlementType;
 
-  @Column({ type: 'varchar', length: 100, nullable: true, name: 'contact_person' })
+  @Column({
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+    name: 'contact_person',
+  })
   contactPerson?: string;
 
-  @OneToMany('AgentCommissionRuleEntity', (rule: AgentCommissionRuleEntity) => rule.agent)
+  @OneToMany(
+    'AgentCommissionRuleEntity',
+    (rule: AgentCommissionRuleEntity) => rule.agent,
+  )
   commissionRules?: AgentCommissionRuleEntity[];
 }

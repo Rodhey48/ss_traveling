@@ -34,7 +34,14 @@ export class VehiclesController {
   constructor(private readonly vehiclesService: VehiclesService) {}
 
   @Get()
-  @RequireAnyPermissions('Vehicles:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
+  @RequireAnyPermissions(
+    'Vehicles:read',
+    'TripSchedules:read',
+    'SPJ:read',
+    'SPJ:update',
+    'SPJ:create',
+    'Cashier:read',
+  )
   @ApiOperation({ summary: 'Get all vehicles with pagination and filters' })
   async findAll(
     @Query() query: VehicleQueryFilterDto,
@@ -50,7 +57,14 @@ export class VehiclesController {
   }
 
   @Get(':id')
-  @RequireAnyPermissions('Vehicles:read', 'TripSchedules:read', 'SPJ:read', 'SPJ:update', 'SPJ:create', 'Cashier:read')
+  @RequireAnyPermissions(
+    'Vehicles:read',
+    'TripSchedules:read',
+    'SPJ:read',
+    'SPJ:update',
+    'SPJ:create',
+    'Cashier:read',
+  )
   @ApiOperation({ summary: 'Get single vehicle details' })
   async findOne(@Param('id') id: string): Promise<ResponseInterface> {
     return this.vehiclesService.findOne(id);

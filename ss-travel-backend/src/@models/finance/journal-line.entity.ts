@@ -1,10 +1,4 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  JoinColumn,
-  Index,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { BaseEntity } from '../base.entity';
 import { JournalEntryEntity } from './journal-entry.entity';
 import { AccountEntity } from './account.entity';
@@ -91,7 +85,12 @@ export class JournalLineEntity extends BaseEntity {
   @JoinColumn({ name: 'vehicle_id' })
   vehicle?: VehicleEntity;
 
-  @Column({ type: 'varchar', length: 50, name: 'counterparty_type', nullable: true })
+  @Column({
+    type: 'varchar',
+    length: 50,
+    name: 'counterparty_type',
+    nullable: true,
+  })
   counterpartyType?: string;
 
   @Column({ type: 'uuid', name: 'counterparty_id', nullable: true })

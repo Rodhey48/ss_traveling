@@ -1,10 +1,4 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  JoinColumn,
-  Index,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { BaseEntity } from '../base.entity';
 import { CompanyEntity } from '../organization/company.entity';
 import { AccountEntity } from './account.entity';
@@ -88,14 +82,28 @@ export class TransactionTemplateEntity extends BaseEntity {
   @Column({ type: 'boolean', default: false, name: 'requires_cost_center' })
   requiresCostCenter!: boolean;
 
-  @Column({ type: 'boolean', default: false, name: 'requires_recipient_or_vendor' })
+  @Column({
+    type: 'boolean',
+    default: false,
+    name: 'requires_recipient_or_vendor',
+  })
   requiresRecipientOrVendor!: boolean;
 
   // Helper UI & Placeholder
-  @Column({ type: 'varchar', length: 255, nullable: true, name: 'line_description_placeholder' })
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    name: 'line_description_placeholder',
+  })
   lineDescriptionPlaceholder?: string;
 
-  @Column({ type: 'varchar', length: 255, nullable: true, name: 'notes_placeholder' })
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    name: 'notes_placeholder',
+  })
   notesPlaceholder?: string;
 
   @Column({ type: 'boolean', default: false, name: 'is_system' })

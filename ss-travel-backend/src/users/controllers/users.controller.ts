@@ -56,7 +56,14 @@ export class UsersController {
     @Query('isActive') isActive?: string,
     @Query('roleId') roleId?: string,
   ): Promise<ResponseInterface> {
-    return this.usersService.findAll(page, limit, search || '', type, isActive, roleId);
+    return this.usersService.findAll(
+      page,
+      limit,
+      search || '',
+      type,
+      isActive,
+      roleId,
+    );
   }
 
   @Get('stats')

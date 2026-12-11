@@ -67,7 +67,9 @@ export class JournalLineInputDto {
   @IsUUID()
   vehicleId?: string;
 
-  @ApiPropertyOptional({ description: 'Tipe Pihak Terkait (CUSTOMER, VENDOR, AGENT, CREW)' })
+  @ApiPropertyOptional({
+    description: 'Tipe Pihak Terkait (CUSTOMER, VENDOR, AGENT, CREW)',
+  })
   @IsOptional()
   @IsString()
   counterpartyType?: string;
@@ -79,12 +81,18 @@ export class JournalLineInputDto {
 }
 
 export class CreateManualJournalDto {
-  @ApiProperty({ description: 'Tanggal Jurnal (YYYY-MM-DD)', example: '2026-10-18' })
+  @ApiProperty({
+    description: 'Tanggal Jurnal (YYYY-MM-DD)',
+    example: '2026-10-18',
+  })
   @IsDateString()
   @IsNotEmpty()
   journalDate!: string;
 
-  @ApiProperty({ description: 'Keterangan transaksi jurnal', example: 'Jurnal Memorial Penyesuaian Saldo Awal' })
+  @ApiProperty({
+    description: 'Keterangan transaksi jurnal',
+    example: 'Jurnal Memorial Penyesuaian Saldo Awal',
+  })
   @IsString()
   @IsNotEmpty()
   description!: string;
@@ -118,20 +126,26 @@ export class CreateManualJournalDto {
     type: [JournalLineInputDto],
   })
   @IsArray()
-  @ArrayMinSize(2, { message: 'Jurnal minimal harus memiliki 2 baris (Debit & Kredit).' })
+  @ArrayMinSize(2, {
+    message: 'Jurnal minimal harus memiliki 2 baris (Debit & Kredit).',
+  })
   @ValidateNested({ each: true })
   @Type(() => JournalLineInputDto)
   lines!: JournalLineInputDto[];
 }
 
 export class ReverseJournalDto {
-  @ApiProperty({ description: 'Alasan pembatalan / pembalikan jurnal', example: 'Koreksi salah input akun beban' })
+  @ApiProperty({
+    description: 'Alasan pembatalan / pembalikan jurnal',
+    example: 'Koreksi salah input akun beban',
+  })
   @IsString()
   @IsNotEmpty({ message: 'Alasan reversal jurnal wajib diisi.' })
   reason!: string;
 
   @ApiPropertyOptional({
-    description: 'Tanggal jurnal pembalik (YYYY-MM-DD). Default tanggal hari ini.',
+    description:
+      'Tanggal jurnal pembalik (YYYY-MM-DD). Default tanggal hari ini.',
     example: '2026-10-18',
   })
   @IsOptional()
@@ -185,7 +199,9 @@ export class JournalFilterQueryDto {
   @IsUUID()
   tripId?: string;
 
-  @ApiPropertyOptional({ description: 'Pencarian nomor jurnal atau keterangan' })
+  @ApiPropertyOptional({
+    description: 'Pencarian nomor jurnal atau keterangan',
+  })
   @IsOptional()
   @IsString()
   search?: string;
@@ -197,7 +213,10 @@ export class JournalFilterQueryDto {
   @Min(1)
   page?: number = 1;
 
-  @ApiPropertyOptional({ description: 'Batas jumlah data per halaman', default: 20 })
+  @ApiPropertyOptional({
+    description: 'Batas jumlah data per halaman',
+    default: 20,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()

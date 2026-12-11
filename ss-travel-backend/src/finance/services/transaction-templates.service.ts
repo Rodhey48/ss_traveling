@@ -22,7 +22,9 @@ export class TransactionTemplatesService {
   /**
    * Mengambil seluruh template transaksi berdasarkan filter
    */
-  async findAll(filter?: FilterTransactionTemplateDto): Promise<TransactionTemplateEntity[]> {
+  async findAll(
+    filter?: FilterTransactionTemplateDto,
+  ): Promise<TransactionTemplateEntity[]> {
     const qb = this.templateRepo
       .createQueryBuilder('t')
       .leftJoinAndSelect('t.defaultAccount', 'defAcc')
@@ -30,7 +32,9 @@ export class TransactionTemplatesService {
       .leftJoinAndSelect('t.defaultCostCenter', 'defCc');
 
     if (filter?.documentType) {
-      qb.andWhere('t.documentType = :docType', { docType: filter.documentType });
+      qb.andWhere('t.documentType = :docType', {
+        docType: filter.documentType,
+      });
     }
 
     if (filter?.category) {
@@ -43,9 +47,12 @@ export class TransactionTemplatesService {
 
     if (filter?.search) {
       const search = `%${filter.search.toLowerCase()}%`;
-      qb.andWhere('(LOWER(t.name) LIKE :search OR LOWER(t.code) LIKE :search OR LOWER(t.description) LIKE :search)', {
-        search,
-      });
+      qb.andWhere(
+        '(LOWER(t.name) LIKE :search OR LOWER(t.code) LIKE :search OR LOWER(t.description) LIKE :search)',
+        {
+          search,
+        },
+      );
     }
 
     return await qb
@@ -61,11 +68,17 @@ export class TransactionTemplatesService {
   async findOne(id: string): Promise<TransactionTemplateEntity> {
     const template = await this.templateRepo.findOne({
       where: { id },
-      relations: ['defaultAccount', 'defaultOffsetAccount', 'defaultCostCenter'],
+      relations: [
+        'defaultAccount',
+        'defaultOffsetAccount',
+        'defaultCostCenter',
+      ],
     });
 
     if (!template) {
-      throw new NotFoundException(`Template transaksi dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Template transaksi dengan ID '${id}' tidak ditemukan.`,
+      );
     }
 
     return template;
@@ -84,7 +97,9 @@ export class TransactionTemplatesService {
     });
 
     if (existing) {
-      throw new BadRequestException(`Kode template '${normalizedCode}' sudah digunakan.`);
+      throw new BadRequestException(
+        `Kode template '${normalizedCode}' sudah digunakan.`,
+      );
     }
 
     const template = this.templateRepo.create({
@@ -94,7 +109,8 @@ export class TransactionTemplatesService {
       category: dto.category,
       description: dto.description,
       iconName: dto.iconName || 'Sliders',
-      badgeColor: dto.badgeColor || 'bg-slate-50 text-slate-700 border-slate-200',
+      badgeColor:
+        dto.badgeColor || 'bg-slate-50 text-slate-700 border-slate-200',
       defaultAccountId: dto.defaultAccountId,
       defaultOffsetAccountId: dto.defaultOffsetAccountId,
       defaultCostCenterId: dto.defaultCostCenterId,
@@ -126,15 +142,24 @@ export class TransactionTemplatesService {
     if (dto.description !== undefined) template.description = dto.description;
     if (dto.iconName !== undefined) template.iconName = dto.iconName;
     if (dto.badgeColor !== undefined) template.badgeColor = dto.badgeColor;
-    if (dto.defaultAccountId !== undefined) template.defaultAccountId = dto.defaultAccountId;
-    if (dto.defaultOffsetAccountId !== undefined) template.defaultOffsetAccountId = dto.defaultOffsetAccountId;
-    if (dto.defaultCostCenterId !== undefined) template.defaultCostCenterId = dto.defaultCostCenterId;
-    if (dto.requiresVehicle !== undefined) template.requiresVehicle = dto.requiresVehicle;
-    if (dto.requiresTrip !== undefined) template.requiresTrip = dto.requiresTrip;
-    if (dto.requiresCostCenter !== undefined) template.requiresCostCenter = dto.requiresCostCenter;
-    if (dto.requiresRecipientOrVendor !== undefined) template.requiresRecipientOrVendor = dto.requiresRecipientOrVendor;
-    if (dto.lineDescriptionPlaceholder !== undefined) template.lineDescriptionPlaceholder = dto.lineDescriptionPlaceholder;
-    if (dto.notesPlaceholder !== undefined) template.notesPlaceholder = dto.notesPlaceholder;
+    if (dto.defaultAccountId !== undefined)
+      template.defaultAccountId = dto.defaultAccountId;
+    if (dto.defaultOffsetAccountId !== undefined)
+      template.defaultOffsetAccountId = dto.defaultOffsetAccountId;
+    if (dto.defaultCostCenterId !== undefined)
+      template.defaultCostCenterId = dto.defaultCostCenterId;
+    if (dto.requiresVehicle !== undefined)
+      template.requiresVehicle = dto.requiresVehicle;
+    if (dto.requiresTrip !== undefined)
+      template.requiresTrip = dto.requiresTrip;
+    if (dto.requiresCostCenter !== undefined)
+      template.requiresCostCenter = dto.requiresCostCenter;
+    if (dto.requiresRecipientOrVendor !== undefined)
+      template.requiresRecipientOrVendor = dto.requiresRecipientOrVendor;
+    if (dto.lineDescriptionPlaceholder !== undefined)
+      template.lineDescriptionPlaceholder = dto.lineDescriptionPlaceholder;
+    if (dto.notesPlaceholder !== undefined)
+      template.notesPlaceholder = dto.notesPlaceholder;
     if (dto.sequence !== undefined) template.sequence = dto.sequence;
     if (dto.isActive !== undefined) template.isActive = dto.isActive;
 
@@ -157,7 +182,9 @@ export class TransactionTemplatesService {
     const template = await this.findOne(id);
 
     if (template.isSystem) {
-      throw new BadRequestException('Template standar sistem tidak dapat dihapus, namun dapat dinonaktifkan.');
+      throw new BadRequestException(
+        'Template standar sistem tidak dapat dihapus, namun dapat dinonaktifkan.',
+      );
     }
 
     await this.templateRepo.remove(template);

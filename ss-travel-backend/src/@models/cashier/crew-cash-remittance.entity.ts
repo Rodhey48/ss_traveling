@@ -1,19 +1,10 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  JoinColumn,
-  OneToMany,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
 import { BaseEntity } from '../base.entity';
 import { CompanyEntity } from '../organization/company.entity';
 import { SpjEntity } from '../trips/spj.entity';
 import { UsersEntity } from '../user/user.entity';
 import { CashAccountEntity } from '../finance/cash-account.entity';
-import {
-  RemittancePaymentMethod,
-  RemittanceStatus,
-} from './cashier.enums';
+import { RemittancePaymentMethod, RemittanceStatus } from './cashier.enums';
 import { CrewCashSettlementEntity } from './crew-cash-settlement.entity';
 import { CrewCashRemittanceAllocationEntity } from './crew-cash-remittance-allocation.entity';
 
@@ -77,7 +68,11 @@ export class CrewCashRemittanceEntity extends BaseEntity {
   @JoinColumn({ name: 'received_by_cashier_id' })
   receivedByCashier?: UsersEntity;
 
-  @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP', name: 'remitted_at' })
+  @Column({
+    type: 'timestamptz',
+    default: () => 'CURRENT_TIMESTAMP',
+    name: 'remitted_at',
+  })
   remittedAt!: Date;
 
   @Column({
@@ -101,8 +96,12 @@ export class CrewCashRemittanceEntity extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   notes?: string;
 
-  @OneToMany(() => CrewCashRemittanceAllocationEntity, (alloc) => alloc.remittance, {
-    cascade: true,
-  })
+  @OneToMany(
+    () => CrewCashRemittanceAllocationEntity,
+    (alloc) => alloc.remittance,
+    {
+      cascade: true,
+    },
+  )
   allocations?: CrewCashRemittanceAllocationEntity[];
 }

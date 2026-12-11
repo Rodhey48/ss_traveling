@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateCoordinationFeeSystem1783200000000
-  implements MigrationInterface
-{
+export class CreateCoordinationFeeSystem1783200000000 implements MigrationInterface {
   name = 'CreateCoordinationFeeSystem1783200000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -105,7 +103,11 @@ export class CreateCoordinationFeeSystem1783200000000
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS "spj_coordination_fees" CASCADE`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "coordination_fee_batches" CASCADE`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "spj_coordination_fees" CASCADE`,
+    );
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "coordination_fee_batches" CASCADE`,
+    );
   }
 }

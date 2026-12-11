@@ -33,9 +33,16 @@ export class CashAccountsController {
   constructor(private readonly cashBankService: CashBankService) {}
 
   @Get()
-  @RequireAnyPermissions('CashBank:read', 'SPJ:read', 'SPJ:update', 'Cashier:read')
+  @RequireAnyPermissions(
+    'CashBank:read',
+    'SPJ:read',
+    'SPJ:update',
+    'Cashier:read',
+  )
   @ApiOperation({ summary: 'Daftar rekening kas operasional pool & kas kecil' })
-  async findAll(@Query() filter: CashAccountQueryFilterDto): Promise<ResponseInterface> {
+  async findAll(
+    @Query() filter: CashAccountQueryFilterDto,
+  ): Promise<ResponseInterface> {
     const data = await this.cashBankService.findAllCashAccounts(filter);
     return {
       status: true,
@@ -45,7 +52,12 @@ export class CashAccountsController {
   }
 
   @Get(':id')
-  @RequireAnyPermissions('CashBank:read', 'SPJ:read', 'SPJ:update', 'Cashier:read')
+  @RequireAnyPermissions(
+    'CashBank:read',
+    'SPJ:read',
+    'SPJ:update',
+    'Cashier:read',
+  )
   @ApiOperation({ summary: 'Detail rekening kas berdasarkan ID' })
   async findOne(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.cashBankService.findOneCashAccount(id);
@@ -64,7 +76,11 @@ export class CashAccountsController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
   ): Promise<ResponseInterface> {
-    const data = await this.cashBankService.getCashStatement(id, startDate, endDate);
+    const data = await this.cashBankService.getCashStatement(
+      id,
+      startDate,
+      endDate,
+    );
     return {
       status: true,
       message: 'Berhasil memuat buku kas harian',

@@ -1,11 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
@@ -36,12 +29,17 @@ export class DocumentSequenceController {
 
   @Get('preview')
   @RequirePermissions('Accounts:read')
-  @ApiOperation({ summary: 'Preview nomor dokumen berikutnya tanpa meng-increment counter' })
+  @ApiOperation({
+    summary: 'Preview nomor dokumen berikutnya tanpa meng-increment counter',
+  })
   async preview(
     @Query('documentType') documentType: string,
     @Query('periodKey') periodKey: string,
   ): Promise<ResponseInterface> {
-    const data = await this.sequenceService.previewNextNumber(documentType, periodKey);
+    const data = await this.sequenceService.previewNextNumber(
+      documentType,
+      periodKey,
+    );
     return {
       status: true,
       message: 'Berhasil menghasilkan preview nomor dokumen',
@@ -51,8 +49,12 @@ export class DocumentSequenceController {
 
   @Post('reset-or-configure')
   @RequirePermissions('Accounts:create')
-  @ApiOperation({ summary: 'Konfigurasi atau reset sequence penomoran dokumen' })
-  async configure(@Body() dto: GenerateSequenceDto): Promise<ResponseInterface> {
+  @ApiOperation({
+    summary: 'Konfigurasi atau reset sequence penomoran dokumen',
+  })
+  async configure(
+    @Body() dto: GenerateSequenceDto,
+  ): Promise<ResponseInterface> {
     const data = await this.sequenceService.createOrResetSequence(dto);
     return {
       status: true,

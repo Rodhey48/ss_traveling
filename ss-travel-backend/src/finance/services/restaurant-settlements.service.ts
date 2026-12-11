@@ -80,7 +80,9 @@ export class RestaurantSettlementsService {
     }
 
     if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat mencatat atau mengubah kupon servis makan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat mencatat atau mengubah kupon servis makan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     const restaurant = await this.restaurantRepo.findOne({
@@ -88,7 +90,9 @@ export class RestaurantSettlementsService {
     });
 
     if (!restaurant) {
-      throw new NotFoundException(`Restoran ID '${dto.restaurantId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Restoran ID '${dto.restaurantId}' tidak ditemukan.`,
+      );
     }
 
     let leg: SpjLegEntity | null = null;
@@ -153,14 +157,19 @@ export class RestaurantSettlementsService {
         try {
           await this.journalReversalService.reverseJournal(
             record.journalId,
-            { reason: `Revisi Kupon Makan SPJ ${spj.spjNo} dari ${record.actualPax} Pax ke ${actualPax} Pax` },
+            {
+              reason: `Revisi Kupon Makan SPJ ${spj.spjNo} dari ${record.actualPax} Pax ke ${actualPax} Pax`,
+            },
             userId,
             undefined,
             true,
           );
           record.journalId = undefined;
         } catch (revErr) {
-          console.error('Error reversing outdated meal accrual journal:', revErr);
+          console.error(
+            'Error reversing outdated meal accrual journal:',
+            revErr,
+          );
         }
       }
 
@@ -232,7 +241,12 @@ export class RestaurantSettlementsService {
   async getSpjMealRecords(spjId: string): Promise<SpjMealRecordEntity[]> {
     return this.mealRecordRepo.find({
       where: { spjId },
-      relations: ['restaurant', 'spjLeg', 'settlementBatch', 'settlementBatch.journal'],
+      relations: [
+        'restaurant',
+        'spjLeg',
+        'settlementBatch',
+        'settlementBatch.journal',
+      ],
       order: { createdAt: 'ASC' },
     });
   }
@@ -240,29 +254,40 @@ export class RestaurantSettlementsService {
   /**
    * Menghapus catatan servis makan dan membalikkan jurnal akrualnya
    */
-  async deleteSpjMealRecord(recordId: string, userId: string): Promise<boolean> {
+  async deleteSpjMealRecord(
+    recordId: string,
+    userId: string,
+  ): Promise<boolean> {
     const record = await this.mealRecordRepo.findOne({
       where: { id: recordId },
       relations: ['spj'],
     });
 
     if (!record) {
-      throw new NotFoundException(`Data kupon makan '${recordId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Data kupon makan '${recordId}' tidak ditemukan.`,
+      );
     }
 
     if (record.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat menghapus kupon makan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat menghapus kupon makan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     if (record.status === SpjMealRecordStatus.PAID) {
-      throw new BadRequestException('Kupon makan yang sudah lunas ditransfer gelondongan tidak dapat dihapus.');
+      throw new BadRequestException(
+        'Kupon makan yang sudah lunas ditransfer gelondongan tidak dapat dihapus.',
+      );
     }
 
     if (record.journalId) {
       try {
         await this.journalReversalService.reverseJournal(
           record.journalId,
-          { reason: `Penghapusan Manual Kupon Makan SPJ ${record.spj?.spjNo || '-'}` },
+          {
+            reason: `Penghapusan Manual Kupon Makan SPJ ${record.spj?.spjNo || '-'}`,
+          },
           userId,
           undefined,
           true,
@@ -302,7 +327,9 @@ export class RestaurantSettlementsService {
       );
 
     if (filter?.restaurantId) {
-      qb.andWhere('meal.restaurant_id = :restId', { restId: filter.restaurantId });
+      qb.andWhere('meal.restaurant_id = :restId', {
+        restId: filter.restaurantId,
+      });
     }
 
     if (filter?.search) {
@@ -325,7 +352,10 @@ export class RestaurantSettlementsService {
       });
     }
 
-    qb.orderBy('spj.issuedAt', sortDirection).addOrderBy('meal.createdAt', sortDirection);
+    qb.orderBy('spj.issuedAt', sortDirection).addOrderBy(
+      'meal.createdAt',
+      sortDirection,
+    );
     return qb.getMany();
   }
 
@@ -337,7 +367,9 @@ export class RestaurantSettlementsService {
     userId: string,
   ): Promise<RestaurantSettlementBatchEntity> {
     if (!dto.spjMealRecordIds || dto.spjMealRecordIds.length === 0) {
-      throw new BadRequestException('Pilih minimal satu SPJ untuk dibayar gelondongan.');
+      throw new BadRequestException(
+        'Pilih minimal satu SPJ untuk dibayar gelondongan.',
+      );
     }
 
     const records = await this.mealRecordRepo.find({
@@ -348,7 +380,9 @@ export class RestaurantSettlementsService {
     });
 
     if (records.length === 0) {
-      throw new BadRequestException('Tidak ada data kupon makan valid yang siap dibayar.');
+      throw new BadRequestException(
+        'Tidak ada data kupon makan valid yang siap dibayar.',
+      );
     }
 
     const hasDifferentRestaurant = records.some(
@@ -373,7 +407,9 @@ export class RestaurantSettlementsService {
     });
 
     if (!restaurant) {
-      throw new NotFoundException(`Restoran ID '${dto.restaurantId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Restoran ID '${dto.restaurantId}' tidak ditemukan.`,
+      );
     }
 
     let targetCreditAccountId: string | undefined;
@@ -407,14 +443,19 @@ export class RestaurantSettlementsService {
     });
 
     if (!payableAcc) {
-      throw new NotFoundException('Akun COA 21101 (Utang Usaha Vendor Restoran Mitra) tidak ditemukan.');
+      throw new NotFoundException(
+        'Akun COA 21101 (Utang Usaha Vendor Restoran Mitra) tidak ditemukan.',
+      );
     }
 
     const totalAmount = records.reduce(
       (acc, r) => Number(MoneyHelper.add(acc, r.totalAmount)),
       0,
     );
-    const totalCoupons = records.reduce((acc, r) => acc + (r.actualPax || 0), 0);
+    const totalCoupons = records.reduce(
+      (acc, r) => acc + (r.actualPax || 0),
+      0,
+    );
     const uniqueSpjIds = new Set(records.map((r) => r.spjId));
     const totalSpjs = uniqueSpjIds.size;
 
@@ -425,9 +466,12 @@ export class RestaurantSettlementsService {
       const idempotencyKey = `BATCH-RM-PAY-${batchNo}`;
 
       // 1. Cek apakah batch sudah tersimpan sebelumnya
-      const existingBatch = await manager.findOne(RestaurantSettlementBatchEntity, {
-        where: { batchNo },
-      });
+      const existingBatch = await manager.findOne(
+        RestaurantSettlementBatchEntity,
+        {
+          where: { batchNo },
+        },
+      );
       if (existingBatch) {
         return existingBatch.id;
       }
@@ -504,7 +548,9 @@ export class RestaurantSettlementsService {
   /**
    * Mengambil riwayat batch pembayaran gelondongan restoran
    */
-  async getBatches(filter?: RestaurantSettlementFilterDto): Promise<RestaurantSettlementBatchEntity[]> {
+  async getBatches(
+    filter?: RestaurantSettlementFilterDto,
+  ): Promise<RestaurantSettlementBatchEntity[]> {
     const sortDirection = filter?.sortDirection === 'ASC' ? 'ASC' : 'DESC';
     const qb = this.batchRepo
       .createQueryBuilder('batch')
@@ -514,18 +560,25 @@ export class RestaurantSettlementsService {
       .leftJoinAndSelect('batch.createdBy', 'createdBy');
 
     if (filter?.dateFrom) {
-      qb.andWhere('batch.paymentDate >= :dateFrom', { dateFrom: filter.dateFrom });
+      qb.andWhere('batch.paymentDate >= :dateFrom', {
+        dateFrom: filter.dateFrom,
+      });
     }
     if (filter?.dateTo) {
       qb.andWhere('batch.paymentDate <= :dateTo', { dateTo: filter.dateTo });
     }
-    qb.orderBy('batch.paymentDate', sortDirection).addOrderBy('batch.createdAt', sortDirection);
+    qb.orderBy('batch.paymentDate', sortDirection).addOrderBy(
+      'batch.createdAt',
+      sortDirection,
+    );
 
     const batches = await qb.getMany();
 
     for (const b of batches) {
       if (!b.bankAccount && b.bankAccountId) {
-        const bank = await this.bankAccountRepo.findOne({ where: { id: b.bankAccountId } });
+        const bank = await this.bankAccountRepo.findOne({
+          where: { id: b.bankAccountId },
+        });
         if (bank) {
           b.bankAccount = {
             id: bank.id,
@@ -562,7 +615,9 @@ export class RestaurantSettlementsService {
     }
 
     if (!batch.bankAccount && batch.bankAccountId) {
-      const bank = await this.bankAccountRepo.findOne({ where: { id: batch.bankAccountId } });
+      const bank = await this.bankAccountRepo.findOne({
+        where: { id: batch.bankAccountId },
+      });
       if (bank) {
         batch.bankAccount = {
           id: bank.id,
@@ -591,7 +646,9 @@ export class RestaurantSettlementsService {
       batch.items.forEach((item, idx) => {
         const spjNo = item.spj?.spjNo || 'SPJ';
         const busNo = item.spj?.vehicle?.plateNumber || 'Bus';
-        const route = item.spjLeg ? `${item.spjLeg.origin} ➔ ${item.spjLeg.destination}` : 'Rute';
+        const route = item.spjLeg
+          ? `${item.spjLeg.origin} ➔ ${item.spjLeg.destination}`
+          : 'Rute';
         waText += `${idx + 1}. ${spjNo} (${busNo}): ${route} | ${item.actualPax} Kupon x Rp ${item.ratePerPax.toLocaleString('id-ID')} = Rp ${item.totalAmount.toLocaleString('id-ID')}\n`;
       });
     }

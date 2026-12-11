@@ -1,10 +1,4 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  JoinColumn,
-  OneToMany,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
 import { BaseEntity } from '../base.entity';
 import { CompanyEntity } from '../organization/company.entity';
 import { VehicleSeatClassEntity } from './vehicle-seat-class.entity';
@@ -55,7 +49,12 @@ export class VehicleEntity extends BaseEntity {
   })
   vehicleType!: VehicleType;
 
-  @Column({ type: 'varchar', length: 100, nullable: true, name: 'chassis_model' })
+  @Column({
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+    name: 'chassis_model',
+  })
   chassisModel?: string; // misal 'Mercedes-Benz OH 1626'
 
   @Column({ type: 'varchar', length: 100, nullable: true, name: 'body_model' })

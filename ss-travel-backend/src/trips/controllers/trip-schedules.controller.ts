@@ -38,7 +38,9 @@ export class TripSchedulesController {
   @Get()
   @RequirePermissions('TripSchedules:read')
   @ApiOperation({ summary: 'Daftar jadwal bus dengan filter dan paginasi' })
-  async findAll(@Query() query: TripScheduleQueryFilterDto): Promise<ResponseInterface> {
+  async findAll(
+    @Query() query: TripScheduleQueryFilterDto,
+  ): Promise<ResponseInterface> {
     const result = await this.schedulesService.findAll(query);
     return {
       status: true,
@@ -49,7 +51,9 @@ export class TripSchedulesController {
 
   @Get('calendar')
   @RequirePermissions('TripSchedules:read')
-  @ApiOperation({ summary: 'Ambil jadwal untuk visualisasi Gantt Chart kalender armada' })
+  @ApiOperation({
+    summary: 'Ambil jadwal untuk visualisasi Gantt Chart kalender armada',
+  })
   async findCalendar(
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
@@ -67,8 +71,12 @@ export class TripSchedulesController {
 
   @Post('check-conflict')
   @RequirePermissions('TripSchedules:read')
-  @ApiOperation({ summary: 'Cek bentrok jadwal armada & kru serta alert buffer time 3 jam' })
-  async checkConflict(@Body() dto: ConflictCheckDto): Promise<ResponseInterface> {
+  @ApiOperation({
+    summary: 'Cek bentrok jadwal armada & kru serta alert buffer time 3 jam',
+  })
+  async checkConflict(
+    @Body() dto: ConflictCheckDto,
+  ): Promise<ResponseInterface> {
     const result = await this.schedulesService.checkConflictsAndBuffer(dto);
     return {
       status: true,
@@ -153,7 +161,9 @@ export class TripSchedulesController {
 
   @Post(':id/generate-spj')
   @RequirePermissions('SPJ:create')
-  @ApiOperation({ summary: 'Aksi 1-Klik: Terbitkan SPJ resmi dari jadwal terkonfirmasi' })
+  @ApiOperation({
+    summary: 'Aksi 1-Klik: Terbitkan SPJ resmi dari jadwal terkonfirmasi',
+  })
   async generateSpj(
     @Param('id') id: string,
     @Body() dto?: GenerateSpjFromScheduleDto,

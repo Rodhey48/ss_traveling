@@ -34,10 +34,22 @@ export class RouteEntity extends BaseEntity {
   @Column({ type: 'varchar', length: 150, nullable: true })
   via?: string;
 
-  @Column({ type: 'numeric', precision: 8, scale: 2, nullable: true, name: 'distance_km' })
+  @Column({
+    type: 'numeric',
+    precision: 8,
+    scale: 2,
+    nullable: true,
+    name: 'distance_km',
+  })
   distanceKm?: number;
 
-  @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true, name: 'estimated_hours' })
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    name: 'estimated_hours',
+  })
   estimatedHours?: number;
 
   @Column({

@@ -13,7 +13,6 @@ import {
   ProfitCenterEntity,
 } from '@models';
 import {
-  CreateCompanyDto,
   UpdateCompanyDto,
   CreateBusinessUnitDto,
   UpdateBusinessUnitDto,
@@ -104,7 +103,9 @@ export class OrganizationService {
   ): Promise<ResponseInterface> {
     const existing = await this.buRepo.findOne({ where: { code: dto.code } });
     if (existing) {
-      throw new ConflictException(`Unit bisnis dengan kode '${dto.code}' sudah terdaftar`);
+      throw new ConflictException(
+        `Unit bisnis dengan kode '${dto.code}' sudah terdaftar`,
+      );
     }
 
     if (!dto.companyId) {
@@ -192,7 +193,9 @@ export class OrganizationService {
   async createCostCenter(dto: CreateCostCenterDto): Promise<ResponseInterface> {
     const existing = await this.ccRepo.findOne({ where: { code: dto.code } });
     if (existing) {
-      throw new ConflictException(`Cost center dengan kode '${dto.code}' sudah terdaftar`);
+      throw new ConflictException(
+        `Cost center dengan kode '${dto.code}' sudah terdaftar`,
+      );
     }
 
     if (!dto.companyId) {
@@ -282,7 +285,9 @@ export class OrganizationService {
   ): Promise<ResponseInterface> {
     const existing = await this.pcRepo.findOne({ where: { code: dto.code } });
     if (existing) {
-      throw new ConflictException(`Profit center dengan kode '${dto.code}' sudah terdaftar`);
+      throw new ConflictException(
+        `Profit center dengan kode '${dto.code}' sudah terdaftar`,
+      );
     }
 
     if (!dto.companyId) {

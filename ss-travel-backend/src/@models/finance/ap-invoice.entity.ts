@@ -13,11 +13,7 @@ import { JournalEntryEntity } from './journal-entry.entity';
 import { ApInvoiceLineEntity } from './ap-invoice-line.entity';
 import { ApAllocationEntity } from './ap-allocation.entity';
 import { TransactionTemplateEntity } from './transaction-template.entity';
-import {
-  ApVendorType,
-  ApInvoiceStatus,
-  ApSourceType,
-} from './finance.enums';
+import { ApVendorType, ApInvoiceStatus, ApSourceType } from './finance.enums';
 
 @Entity('ap_invoices')
 export class ApInvoiceEntity extends BaseEntity {
@@ -150,7 +146,10 @@ export class ApInvoiceEntity extends BaseEntity {
   @Column({ type: 'uuid', nullable: true, name: 'template_id' })
   templateId?: string;
 
-  @ManyToOne(() => TransactionTemplateEntity, { onDelete: 'SET NULL', nullable: true })
+  @ManyToOne(() => TransactionTemplateEntity, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
   @JoinColumn({ name: 'template_id' })
   template?: TransactionTemplateEntity;
 

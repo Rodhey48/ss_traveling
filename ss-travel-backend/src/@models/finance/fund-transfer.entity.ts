@@ -1,10 +1,4 @@
-import {
-  Entity,
-  Column,
-  JoinColumn,
-  ManyToOne,
-  Index,
-} from 'typeorm';
+import { Entity, Column, JoinColumn, ManyToOne, Index } from 'typeorm';
 import { BaseEntity } from '../base.entity';
 import { FundTransferStatus, FundTransferType } from './finance.enums';
 import { BankAccountEntity } from './bank-account.entity';
@@ -60,10 +54,19 @@ export class FundTransferEntity extends BaseEntity {
   @Column({ type: 'varchar', length: 255 })
   purpose: string;
 
-  @Column({ name: 'reference_doc', type: 'varchar', length: 255, nullable: true })
+  @Column({
+    name: 'reference_doc',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
   referenceDoc?: string;
 
-  @Column({ type: 'enum', enum: FundTransferStatus, default: FundTransferStatus.PENDING_APPROVAL })
+  @Column({
+    type: 'enum',
+    enum: FundTransferStatus,
+    default: FundTransferStatus.PENDING_APPROVAL,
+  })
   status: FundTransferStatus;
 
   @Column({ name: 'requested_by_id', type: 'uuid' })

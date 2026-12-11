@@ -1,10 +1,4 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  JoinColumn,
-  Index,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { BaseEntity } from '../base.entity';
 import { CashAccountEntity } from './cash-account.entity';
 import { BankAccountEntity } from './bank-account.entity';
@@ -153,7 +147,10 @@ export class CashTransactionEntity extends BaseEntity {
   @Column({ type: 'uuid', name: 'template_id', nullable: true })
   templateId?: string;
 
-  @ManyToOne(() => TransactionTemplateEntity, { onDelete: 'SET NULL', nullable: true })
+  @ManyToOne(() => TransactionTemplateEntity, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
   @JoinColumn({ name: 'template_id' })
   template?: TransactionTemplateEntity;
 

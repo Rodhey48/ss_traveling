@@ -41,8 +41,7 @@ export class PublicService {
         name: 'Pool SS Travelink Rempoa Ciputat',
         address:
           'Jl Pahlawan Gerbang No 08 Rempoa Ciputat Timur, Tangerang Selatan, Banten',
-        gmapsUrl:
-          'https://maps.google.com/?q=SS+Travelink+Rempoa+Ciputat',
+        gmapsUrl: 'https://maps.google.com/?q=SS+Travelink+Rempoa+Ciputat',
       },
       operatingHours: 'Setiap Hari 06:00 - 22:00 WIB',
     };

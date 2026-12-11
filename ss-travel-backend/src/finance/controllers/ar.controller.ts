@@ -13,7 +13,10 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions, RequireAnyPermissions } from '../../@guards/permissions/permissions.decorator';
+import {
+  RequirePermissions,
+  RequireAnyPermissions,
+} from '../../@guards/permissions/permissions.decorator';
 import { ArService } from '../services/ar.service';
 import {
   CreateArInvoiceDto,
@@ -39,16 +42,21 @@ export class ArController {
   @Post('down-payment')
   @RequirePermissions('ArInvoices:create')
   @ApiOperation({
-    summary: 'Penerimaan Uang Muka (DP) Sewa Wisata 30% via Bank/Kas (Skenario 2)',
+    summary:
+      'Penerimaan Uang Muka (DP) Sewa Wisata 30% via Bank/Kas (Skenario 2)',
   })
   async createDownPayment(
     @Body() dto: CreateDownPaymentReceiptDto,
     @Req() req: RequestInterface,
   ): Promise<ResponseInterface> {
-    const data = await this.arService.createDownPaymentReceipt(dto, req.user?.id);
+    const data = await this.arService.createDownPaymentReceipt(
+      dto,
+      req.user?.id,
+    );
     return {
       status: true,
-      message: 'Penerimaan DP sewa wisata berhasil dicatat dan jurnal liabilitas (24101) telah diposting',
+      message:
+        'Penerimaan DP sewa wisata berhasil dicatat dan jurnal liabilitas (24101) telah diposting',
       data,
     };
   }
@@ -62,7 +70,10 @@ export class ArController {
     @Body() dto: CreateCharterPelunasanInvoiceDto,
     @Req() req: RequestInterface,
   ): Promise<ResponseInterface> {
-    const data = await this.arService.createCharterPelunasanInvoice(dto, req.user?.id);
+    const data = await this.arService.createCharterPelunasanInvoice(
+      dto,
+      req.user?.id,
+    );
     return {
       status: true,
       message: 'Invoice pelunasan sewa wisata berhasil diterbitkan',
@@ -73,7 +84,8 @@ export class ArController {
   @Post('charter-direct-settle')
   @RequireAnyPermissions('ArInvoices:create', 'SPJ:update', 'CashBank:create')
   @ApiOperation({
-    summary: 'Pelunasan 1-klik kontrak sewa wisata (Penerbitan Invoice + Pelunasan Kas/Bank langsung)',
+    summary:
+      'Pelunasan 1-klik kontrak sewa wisata (Penerbitan Invoice + Pelunasan Kas/Bank langsung)',
   })
   async settleCharterContract(
     @Body() dto: SettleCharterContractDto,
@@ -82,7 +94,8 @@ export class ArController {
     const data = await this.arService.settleCharterContract(dto, req.user?.id);
     return {
       status: true,
-      message: 'Pelunasan sisa kontrak sewa wisata berhasil dibukukan dan diposting ke jurnal GL',
+      message:
+        'Pelunasan sisa kontrak sewa wisata berhasil dibukukan dan diposting ke jurnal GL',
       data,
     };
   }
@@ -90,7 +103,8 @@ export class ArController {
   @Post('charter-cashback')
   @RequireAnyPermissions('ArInvoices:create', 'SPJ:update', 'CashBank:create')
   @ApiOperation({
-    summary: 'Pembayaran komisi / cashback rekanan sewa wisata B2B (Transfer Bank)',
+    summary:
+      'Pembayaran komisi / cashback rekanan sewa wisata B2B (Transfer Bank)',
   })
   async createCharterCashback(
     @Body() dto: CreateCharterCashbackDto,
@@ -99,7 +113,8 @@ export class ArController {
     const data = await this.arService.createCharterCashback(dto, req.user?.id);
     return {
       status: true,
-      message: 'Pembayaran komisi / cashback rekanan berhasil dicatat dan diposting ke jurnal GL',
+      message:
+        'Pembayaran komisi / cashback rekanan berhasil dicatat dan diposting ke jurnal GL',
       data,
     };
   }
@@ -122,7 +137,9 @@ export class ArController {
   @Get('invoices')
   @RequirePermissions('ArInvoices:read')
   @ApiOperation({ summary: 'Daftar invoice AR dengan filter dan paginasi' })
-  async findAllInvoices(@Query() query: ArInvoiceQueryDto): Promise<ResponseInterface> {
+  async findAllInvoices(
+    @Query() query: ArInvoiceQueryDto,
+  ): Promise<ResponseInterface> {
     const result = await this.arService.findAllInvoices(query);
     return {
       status: true,
@@ -170,7 +187,8 @@ export class ArController {
     const data = await this.arService.createReceipt(dto, req.user?.id);
     return {
       status: true,
-      message: 'Penerimaan pembayaran piutang berhasil dicatat dan diposting ke jurnal',
+      message:
+        'Penerimaan pembayaran piutang berhasil dicatat dan diposting ke jurnal',
       data,
     };
   }
@@ -178,7 +196,9 @@ export class ArController {
   @Get('receipts')
   @RequirePermissions('ArInvoices:read')
   @ApiOperation({ summary: 'Riwayat penerimaan pembayaran piutang / DP' })
-  async findAllReceipts(@Query() query: ArReceiptQueryDto): Promise<ResponseInterface> {
+  async findAllReceipts(
+    @Query() query: ArReceiptQueryDto,
+  ): Promise<ResponseInterface> {
     const result = await this.arService.findAllReceipts(query);
     return {
       status: true,
@@ -190,9 +210,12 @@ export class ArController {
   @Get('charter-status/:tripId')
   @RequireAnyPermissions('ArInvoices:read', 'SPJ:read')
   @ApiOperation({
-    summary: 'Status finansial kontrak sewa wisata (DP, Invoice Pelunasan, Saldo Piutang)',
+    summary:
+      'Status finansial kontrak sewa wisata (DP, Invoice Pelunasan, Saldo Piutang)',
   })
-  async getCharterStatus(@Param('tripId') tripId: string): Promise<ResponseInterface> {
+  async getCharterStatus(
+    @Param('tripId') tripId: string,
+  ): Promise<ResponseInterface> {
     const data = await this.arService.getCharterContractStatus(tripId);
     return {
       status: true,

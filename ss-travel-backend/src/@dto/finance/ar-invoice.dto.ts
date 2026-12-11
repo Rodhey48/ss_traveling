@@ -92,7 +92,10 @@ export class CreateArInvoiceDto {
   @IsOptional()
   tripId?: string;
 
-  @ApiPropertyOptional({ enum: ArSourceType, example: ArSourceType.CHARTER_CONTRACT })
+  @ApiPropertyOptional({
+    enum: ArSourceType,
+    example: ArSourceType.CHARTER_CONTRACT,
+  })
   @IsEnum(ArSourceType)
   @IsOptional()
   sourceType?: ArSourceType;
@@ -117,7 +120,9 @@ export class CreateArInvoiceDto {
   @IsOptional()
   templateId?: string;
 
-  @ApiPropertyOptional({ example: 'Pelunasan sisa kontrak sewa bus 5 hari tour Jawa Tengah' })
+  @ApiPropertyOptional({
+    example: 'Pelunasan sisa kontrak sewa bus 5 hari tour Jawa Tengah',
+  })
   @IsString()
   @IsOptional()
   notes?: string;
@@ -159,7 +164,9 @@ export class CreateCharterPelunasanInvoiceDto {
   @Type(() => Number)
   remainingAmount!: number;
 
-  @ApiPropertyOptional({ example: 'Invoice pelunasan 70% kontrak sewa wisata SS-02' })
+  @ApiPropertyOptional({
+    example: 'Invoice pelunasan 70% kontrak sewa wisata SS-02',
+  })
   @IsString()
   @IsOptional()
   notes?: string;
@@ -201,7 +208,11 @@ export class ArInvoiceQueryDto {
   @IsOptional()
   endDate?: string;
 
-  @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC', description: 'Urutan tanggal faktur' })
+  @ApiPropertyOptional({
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+    description: 'Urutan tanggal faktur',
+  })
   @IsOptional()
   @IsIn(['ASC', 'DESC'])
   sortDirection?: 'ASC' | 'DESC' = 'DESC';
@@ -258,7 +269,9 @@ export class CreateCharterCashbackDto {
   @IsOptional()
   referenceNo?: string;
 
-  @ApiPropertyOptional({ example: 'Cashback kemitraan sewa bus pariwisata 5 hari' })
+  @ApiPropertyOptional({
+    example: 'Cashback kemitraan sewa bus pariwisata 5 hari',
+  })
   @IsString()
   @IsOptional()
   notes?: string;
@@ -284,7 +297,10 @@ export class SettleCharterContractDto {
   @IsDateString()
   paymentDate!: string;
 
-  @ApiProperty({ enum: FinancePaymentMethod, example: FinancePaymentMethod.BANK_TRANSFER })
+  @ApiProperty({
+    enum: FinancePaymentMethod,
+    example: FinancePaymentMethod.BANK_TRANSFER,
+  })
   @IsEnum(FinancePaymentMethod)
   paymentMethod!: FinancePaymentMethod;
 
@@ -309,9 +325,10 @@ export class SettleCharterContractDto {
   @IsOptional()
   reference?: string;
 
-  @ApiPropertyOptional({ example: 'Pelunasan sisa kontrak 70% sewa bus pariwisata' })
+  @ApiPropertyOptional({
+    example: 'Pelunasan sisa kontrak 70% sewa bus pariwisata',
+  })
   @IsString()
   @IsOptional()
   notes?: string;
 }
-

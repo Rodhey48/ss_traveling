@@ -19,12 +19,18 @@ export class GenerateSequenceDto {
   @IsString()
   periodKey!: string;
 
-  @ApiProperty({ description: 'Prefix format nomor dokumen', example: 'SPJ/AKP/2610' })
+  @ApiProperty({
+    description: 'Prefix format nomor dokumen',
+    example: 'SPJ/AKP/2610',
+  })
   @IsNotEmpty()
   @IsString()
   prefix!: string;
 
-  @ApiPropertyOptional({ description: 'Digit padding angka (default 4 -> 0001)', default: 4 })
+  @ApiPropertyOptional({
+    description: 'Digit padding angka (default 4 -> 0001)',
+    default: 4,
+  })
   @IsOptional()
   @IsInt()
   @Min(1)

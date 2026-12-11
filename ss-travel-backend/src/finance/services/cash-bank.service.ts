@@ -52,8 +52,13 @@ export class CashBankService {
       .createQueryBuilder('line')
       .innerJoin('line.journalEntry', 'j')
       .where('line.accountId = :accountId', { accountId })
-      .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
-      .select('COALESCE(SUM(CAST(line.debit AS numeric)) - SUM(CAST(line.credit AS numeric)), 0)', 'balance')
+      .andWhere('j.status IN (:...statuses)', {
+        statuses: [JournalStatus.POSTED, JournalStatus.REVERSED],
+      })
+      .select(
+        'COALESCE(SUM(CAST(line.debit AS numeric)) - SUM(CAST(line.credit AS numeric)), 0)',
+        'balance',
+      )
       .getRawOne();
 
     return Number(raw?.balance || 0).toFixed(2);
@@ -63,7 +68,9 @@ export class CashBankService {
   // Cash Accounts
   // ==========================================
 
-  async createCashAccount(dto: CreateCashAccountDto): Promise<CashAccountEntity> {
+  async createCashAccount(
+    dto: CreateCashAccountDto,
+  ): Promise<CashAccountEntity> {
     const existing = await this.cashRepo.findOne({
       where: { code: dto.code },
     });
@@ -75,7 +82,9 @@ export class CashBankService {
       where: { id: dto.accountId },
     });
     if (!account) {
-      throw new NotFoundException(`Akun GL dengan ID '${dto.accountId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Akun GL dengan ID '${dto.accountId}' tidak ditemukan.`,
+      );
     }
 
     const cashAccount = this.cashRepo.create({
@@ -86,7 +95,9 @@ export class CashBankService {
     return await this.cashRepo.save(cashAccount);
   }
 
-  async findAllCashAccounts(filter: CashAccountQueryFilterDto = {}): Promise<CashAccountEntity[]> {
+  async findAllCashAccounts(
+    filter: CashAccountQueryFilterDto = {},
+  ): Promise<CashAccountEntity[]> {
     const qb = this.cashRepo
       .createQueryBuilder('cash')
       .leftJoinAndSelect('cash.account', 'account')
@@ -116,7 +127,9 @@ export class CashBankService {
     const accounts = await qb.getMany();
 
     for (const c of accounts) {
-      (c as any).currentBalance = await this.calculateAccountBalance(c.accountId);
+      (c as any).currentBalance = await this.calculateAccountBalance(
+        c.accountId,
+      );
     }
 
     return accounts;
@@ -129,14 +142,21 @@ export class CashBankService {
     });
 
     if (!cash) {
-      throw new NotFoundException(`Rekening kas dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Rekening kas dengan ID '${id}' tidak ditemukan.`,
+      );
     }
 
-    (cash as any).currentBalance = await this.calculateAccountBalance(cash.accountId);
+    (cash as any).currentBalance = await this.calculateAccountBalance(
+      cash.accountId,
+    );
     return cash;
   }
 
-  async updateCashAccount(id: string, dto: UpdateCashAccountDto): Promise<CashAccountEntity> {
+  async updateCashAccount(
+    id: string,
+    dto: UpdateCashAccountDto,
+  ): Promise<CashAccountEntity> {
     const cash = await this.findOneCashAccount(id);
 
     if (dto.code && dto.code !== cash.code) {
@@ -153,7 +173,9 @@ export class CashBankService {
         where: { id: dto.accountId },
       });
       if (!account) {
-        throw new NotFoundException(`Akun GL dengan ID '${dto.accountId}' tidak ditemukan.`);
+        throw new NotFoundException(
+          `Akun GL dengan ID '${dto.accountId}' tidak ditemukan.`,
+        );
       }
     }
 
@@ -161,7 +183,9 @@ export class CashBankService {
     return await this.cashRepo.save(cash);
   }
 
-  async deleteCashAccount(id: string): Promise<{ success: boolean; message: string }> {
+  async deleteCashAccount(
+    id: string,
+  ): Promise<{ success: boolean; message: string }> {
     const cash = await this.findOneCashAccount(id);
     cash.isActive = false;
     await this.cashRepo.save(cash);
@@ -176,7 +200,9 @@ export class CashBankService {
   // Bank Accounts
   // ==========================================
 
-  async createBankAccount(dto: CreateBankAccountDto): Promise<BankAccountEntity> {
+  async createBankAccount(
+    dto: CreateBankAccountDto,
+  ): Promise<BankAccountEntity> {
     const existing = await this.bankRepo.findOne({
       where: { code: dto.code },
     });
@@ -188,7 +214,9 @@ export class CashBankService {
       where: { id: dto.accountId },
     });
     if (!account) {
-      throw new NotFoundException(`Akun GL dengan ID '${dto.accountId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Akun GL dengan ID '${dto.accountId}' tidak ditemukan.`,
+      );
     }
 
     const masked = maskAccountNumber(dto.accountNumber);
@@ -203,7 +231,9 @@ export class CashBankService {
     return await this.bankRepo.save(bankAccount);
   }
 
-  async findAllBankAccounts(filter: BankAccountQueryFilterDto = {}): Promise<BankAccountEntity[]> {
+  async findAllBankAccounts(
+    filter: BankAccountQueryFilterDto = {},
+  ): Promise<BankAccountEntity[]> {
     const qb = this.bankRepo
       .createQueryBuilder('bank')
       .leftJoinAndSelect('bank.account', 'account')
@@ -231,7 +261,9 @@ export class CashBankService {
     const accounts = await qb.getMany();
 
     for (const b of accounts) {
-      (b as any).currentBalance = await this.calculateAccountBalance(b.accountId);
+      (b as any).currentBalance = await this.calculateAccountBalance(
+        b.accountId,
+      );
     }
 
     return accounts;
@@ -244,14 +276,21 @@ export class CashBankService {
     });
 
     if (!bank) {
-      throw new NotFoundException(`Rekening bank dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Rekening bank dengan ID '${id}' tidak ditemukan.`,
+      );
     }
 
-    (bank as any).currentBalance = await this.calculateAccountBalance(bank.accountId);
+    (bank as any).currentBalance = await this.calculateAccountBalance(
+      bank.accountId,
+    );
     return bank;
   }
 
-  async updateBankAccount(id: string, dto: UpdateBankAccountDto): Promise<BankAccountEntity> {
+  async updateBankAccount(
+    id: string,
+    dto: UpdateBankAccountDto,
+  ): Promise<BankAccountEntity> {
     const bank = await this.findOneBankAccount(id);
 
     if (dto.code && dto.code !== bank.code) {
@@ -268,7 +307,9 @@ export class CashBankService {
         where: { id: dto.accountId },
       });
       if (!account) {
-        throw new NotFoundException(`Akun GL dengan ID '${dto.accountId}' tidak ditemukan.`);
+        throw new NotFoundException(
+          `Akun GL dengan ID '${dto.accountId}' tidak ditemukan.`,
+        );
       }
     }
 
@@ -280,7 +321,9 @@ export class CashBankService {
     return await this.bankRepo.save(bank);
   }
 
-  async deleteBankAccount(id: string): Promise<{ success: boolean; message: string }> {
+  async deleteBankAccount(
+    id: string,
+  ): Promise<{ success: boolean; message: string }> {
     const bank = await this.findOneBankAccount(id);
     bank.isActive = false;
     await this.bankRepo.save(bank);
@@ -297,12 +340,24 @@ export class CashBankService {
 
   async getBankStatement(id: string, startDate?: string, endDate?: string) {
     const bank = await this.findOneBankAccount(id);
-    return await this.generateStatement(bank.accountId, bank, 'BANK', startDate, endDate);
+    return await this.generateStatement(
+      bank.accountId,
+      bank,
+      'BANK',
+      startDate,
+      endDate,
+    );
   }
 
   async getCashStatement(id: string, startDate?: string, endDate?: string) {
     const cash = await this.findOneCashAccount(id);
-    return await this.generateStatement(cash.accountId, cash, 'CASH', startDate, endDate);
+    return await this.generateStatement(
+      cash.accountId,
+      cash,
+      'CASH',
+      startDate,
+      endDate,
+    );
   }
 
   private async generateStatement(
@@ -339,9 +394,14 @@ export class CashBankService {
       .createQueryBuilder('line')
       .innerJoin('line.journalEntry', 'j')
       .where('line.accountId = :accountId', { accountId })
-      .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
+      .andWhere('j.status IN (:...statuses)', {
+        statuses: [JournalStatus.POSTED, JournalStatus.REVERSED],
+      })
       .andWhere('j.journalDate < :start', { start })
-      .select('COALESCE(SUM(CAST(line.debit AS numeric)) - SUM(CAST(line.credit AS numeric)), 0)', 'balance')
+      .select(
+        'COALESCE(SUM(CAST(line.debit AS numeric)) - SUM(CAST(line.credit AS numeric)), 0)',
+        'balance',
+      )
       .getRawOne();
 
     const openingBalNum = Number(openRaw?.balance || 0);
@@ -351,8 +411,13 @@ export class CashBankService {
       .createQueryBuilder('line')
       .innerJoinAndSelect('line.journalEntry', 'j')
       .where('line.accountId = :accountId', { accountId })
-      .andWhere('j.status IN (:...statuses)', { statuses: [JournalStatus.POSTED, JournalStatus.REVERSED] })
-      .andWhere('j.journalDate >= :start AND j.journalDate <= :end', { start, end })
+      .andWhere('j.status IN (:...statuses)', {
+        statuses: [JournalStatus.POSTED, JournalStatus.REVERSED],
+      })
+      .andWhere('j.journalDate >= :start AND j.journalDate <= :end', {
+        start,
+        end,
+      })
       .orderBy('j.journalDate', 'ASC')
       .addOrderBy('j.createdAt', 'ASC')
       .addOrderBy('line.id', 'ASC')

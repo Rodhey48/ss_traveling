@@ -1,10 +1,4 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  JoinColumn,
-  OneToMany,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
 import { BaseEntity } from '../base.entity';
 import { SpjEntity } from './spj.entity';
 import { SpjCrewAssignmentEntity } from './spj-crew-assignment.entity';

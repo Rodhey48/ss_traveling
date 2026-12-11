@@ -6,12 +6,7 @@ import { CustomersController } from './controllers/customers.controller';
 import { JWTService } from '../@services/jwt/jwt.service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([
-      CustomerEntity,
-      CompanyEntity,
-    ]),
-  ],
+  imports: [TypeOrmModule.forFeature([CustomerEntity, CompanyEntity])],
   controllers: [CustomersController],
   providers: [CustomersService, JWTService],
   exports: [CustomersService],

@@ -66,7 +66,9 @@ export class FaresService {
       relations: ['matrices', 'matrices.seatClass', 'matrices.route'],
     });
     if (!season) {
-      throw new NotFoundException(`Musim tarif dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Musim tarif dengan ID '${id}' tidak ditemukan.`,
+      );
     }
     return season;
   }
@@ -99,7 +101,10 @@ export class FaresService {
     return this.seasonRepo.save(season);
   }
 
-  async updateSeason(id: string, dto: UpdateFareSeasonDto): Promise<FareSeasonEntity> {
+  async updateSeason(
+    id: string,
+    dto: UpdateFareSeasonDto,
+  ): Promise<FareSeasonEntity> {
     const season = await this.findOneSeason(id);
 
     const startDate = dto.startDate || season.startDate;
@@ -120,10 +125,14 @@ export class FaresService {
     return this.seasonRepo.save(season);
   }
 
-  async deleteSeason(id: string): Promise<{ success: boolean; message: string }> {
+  async deleteSeason(
+    id: string,
+  ): Promise<{ success: boolean; message: string }> {
     const season = await this.findOneSeason(id);
     if (season.code === 'REGULER') {
-      throw new BadRequestException('Musim REGULER adalah sistem default dan tidak dapat dihapus.');
+      throw new BadRequestException(
+        'Musim REGULER adalah sistem default dan tidak dapat dihapus.',
+      );
     }
     await this.seasonRepo.remove(season);
     return {
@@ -163,7 +172,9 @@ export class FaresService {
       relations: ['fareSeason', 'seatClass', 'route'],
     });
     if (!matrix) {
-      throw new NotFoundException(`Matriks tarif dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Matriks tarif dengan ID '${id}' tidak ditemukan.`,
+      );
     }
     return matrix;
   }
@@ -186,19 +197,27 @@ export class FaresService {
     }
 
     let origin = dto.origin ? dto.origin.trim().toUpperCase() : '';
-    let destination = dto.destination ? dto.destination.trim().toUpperCase() : '';
+    let destination = dto.destination
+      ? dto.destination.trim().toUpperCase()
+      : '';
 
     if (dto.routeId) {
-      const route = await this.routeRepo.findOne({ where: { id: dto.routeId } });
+      const route = await this.routeRepo.findOne({
+        where: { id: dto.routeId },
+      });
       if (!route) {
-        throw new NotFoundException(`Master rute trayek dengan ID '${dto.routeId}' tidak ditemukan.`);
+        throw new NotFoundException(
+          `Master rute trayek dengan ID '${dto.routeId}' tidak ditemukan.`,
+        );
       }
       if (!origin) origin = route.origin;
       if (!destination) destination = route.destination;
     }
 
     if (!origin || !destination) {
-      throw new BadRequestException('Kota Asal dan Kota Tujuan harus ditentukan atau dipilih melalui Master Rute.');
+      throw new BadRequestException(
+        'Kota Asal dan Kota Tujuan harus ditentukan atau dipilih melalui Master Rute.',
+      );
     }
 
     const matrix = this.matrixRepo.create({
@@ -208,38 +227,59 @@ export class FaresService {
       destination,
       seatClassId: dto.seatClassId,
       amount: dto.amount,
-      effectiveFrom: dto.effectiveFrom ? new Date(dto.effectiveFrom) : new Date(),
-      effectiveUntil: dto.effectiveUntil ? new Date(dto.effectiveUntil) : undefined,
+      effectiveFrom: dto.effectiveFrom
+        ? new Date(dto.effectiveFrom)
+        : new Date(),
+      effectiveUntil: dto.effectiveUntil
+        ? new Date(dto.effectiveUntil)
+        : undefined,
       isActive: dto.isActive !== undefined ? dto.isActive : true,
     });
 
     return this.matrixRepo.save(matrix);
   }
 
-  async updateMatrix(id: string, dto: UpdateFareMatrixDto): Promise<FareMatrixEntity> {
+  async updateMatrix(
+    id: string,
+    dto: UpdateFareMatrixDto,
+  ): Promise<FareMatrixEntity> {
     const matrix = await this.findOneMatrix(id);
 
     if (dto.routeId) {
-      const route = await this.routeRepo.findOne({ where: { id: dto.routeId } });
+      const route = await this.routeRepo.findOne({
+        where: { id: dto.routeId },
+      });
       if (!route) {
         throw new NotFoundException(`Master rute trayek tidak ditemukan.`);
       }
     }
 
-    const { fareSeasonId: _seasonId, seatClassId: _classId, ...allowedUpdates } = dto;
+    const {
+      fareSeasonId: _seasonId,
+      seatClassId: _classId,
+      ...allowedUpdates
+    } = dto;
 
     Object.assign(matrix, {
       ...allowedUpdates,
       origin: dto.origin ? dto.origin.trim().toUpperCase() : matrix.origin,
-      destination: dto.destination ? dto.destination.trim().toUpperCase() : matrix.destination,
-      routeId: dto.routeId !== undefined ? (dto.routeId || null) : matrix.routeId,
-      effectiveFrom: dto.effectiveFrom ? new Date(dto.effectiveFrom) : matrix.effectiveFrom,
-      effectiveUntil: dto.effectiveUntil ? new Date(dto.effectiveUntil) : matrix.effectiveUntil,
+      destination: dto.destination
+        ? dto.destination.trim().toUpperCase()
+        : matrix.destination,
+      routeId: dto.routeId !== undefined ? dto.routeId || null : matrix.routeId,
+      effectiveFrom: dto.effectiveFrom
+        ? new Date(dto.effectiveFrom)
+        : matrix.effectiveFrom,
+      effectiveUntil: dto.effectiveUntil
+        ? new Date(dto.effectiveUntil)
+        : matrix.effectiveUntil,
     });
     return this.matrixRepo.save(matrix);
   }
 
-  async deleteMatrix(id: string): Promise<{ success: boolean; message: string }> {
+  async deleteMatrix(
+    id: string,
+  ): Promise<{ success: boolean; message: string }> {
     const matrix = await this.findOneMatrix(id);
     await this.matrixRepo.remove(matrix);
     return {
@@ -259,23 +299,44 @@ export class FaresService {
    * Prioritas 2: Pencarian berbasis origin-destination pada musim aktif
    * Prioritas 3: Fallback ke musim REGULER (routeId / origin-destination)
    */
-  async calculateFare(dto: FareCalculationQueryDto): Promise<CalculatedFareResult> {
+  async calculateFare(
+    dto: FareCalculationQueryDto,
+  ): Promise<CalculatedFareResult> {
     const normalizeCity = (city: string): string => {
       const u = city.trim().toUpperCase();
       if (u.includes('YOG') || u.includes('JOG')) return 'YOGYAKARTA';
-      if (u.includes('TANG') || u.includes('CPT') || u.includes('CIPUTAT') || u.includes('PORIS')) return 'TANGERANG';
-      if (u.includes('JKT') || u.includes('JAKARTA') || u.includes('LEBAK') || u.includes('KALIDERES') || u.includes('RAMBUTAN')) return 'JAKARTA';
-      if (u.includes('MGL') || u.includes('MAGELANG') || u.includes('MUNTILAN')) return 'MAGELANG';
-      if (u.includes('SLO') || u.includes('SOLO') || u.includes('SURAKARTA')) return 'SOLO';
+      if (
+        u.includes('TANG') ||
+        u.includes('CPT') ||
+        u.includes('CIPUTAT') ||
+        u.includes('PORIS')
+      )
+        return 'TANGERANG';
+      if (
+        u.includes('JKT') ||
+        u.includes('JAKARTA') ||
+        u.includes('LEBAK') ||
+        u.includes('KALIDERES') ||
+        u.includes('RAMBUTAN')
+      )
+        return 'JAKARTA';
+      if (u.includes('MGL') || u.includes('MAGELANG') || u.includes('MUNTILAN'))
+        return 'MAGELANG';
+      if (u.includes('SLO') || u.includes('SOLO') || u.includes('SURAKARTA'))
+        return 'SOLO';
       return u;
     };
 
     let rawOrigin = dto.origin ? dto.origin.trim().toUpperCase() : '';
-    let rawDestination = dto.destination ? dto.destination.trim().toUpperCase() : '';
+    let rawDestination = dto.destination
+      ? dto.destination.trim().toUpperCase()
+      : '';
     let matchedRoute: RouteEntity | null = null;
 
     if (dto.routeId) {
-      matchedRoute = await this.routeRepo.findOne({ where: { id: dto.routeId } });
+      matchedRoute = await this.routeRepo.findOne({
+        where: { id: dto.routeId },
+      });
       if (matchedRoute) {
         if (!rawOrigin) rawOrigin = matchedRoute.origin;
         if (!rawDestination) rawDestination = matchedRoute.destination;
@@ -288,7 +349,10 @@ export class FaresService {
         // Jika rute SPJ yang di-pass arahnya berlawanan dengan leg perjalanan (misal rute kepulangan Leg 2)
         if (normOrigin === routeDest && normDest === routeOrigin) {
           const returnRoute = await this.routeRepo.findOne({
-            where: { origin: matchedRoute.destination, destination: matchedRoute.origin },
+            where: {
+              origin: matchedRoute.destination,
+              destination: matchedRoute.origin,
+            },
           });
           if (returnRoute) {
             matchedRoute = returnRoute;
@@ -299,7 +363,9 @@ export class FaresService {
     }
 
     if (!rawOrigin || !rawDestination) {
-      throw new BadRequestException('Kota Asal dan Tujuan harus ditentukan atau dipilih melalui Master Rute.');
+      throw new BadRequestException(
+        'Kota Asal dan Tujuan harus ditentukan atau dipilih melalui Master Rute.',
+      );
     }
 
     const normOrigin = normalizeCity(rawOrigin);
@@ -318,7 +384,9 @@ export class FaresService {
     const activeSeasons = await this.seasonRepo
       .createQueryBuilder('s')
       .where('s.is_active = true')
-      .andWhere(':travelDate >= s.start_date AND :travelDate <= s.end_date', { travelDate })
+      .andWhere(':travelDate >= s.start_date AND :travelDate <= s.end_date', {
+        travelDate,
+      })
       .orderBy("CASE WHEN s.code = 'REGULER' THEN 2 ELSE 1 END", 'ASC')
       .getMany();
 

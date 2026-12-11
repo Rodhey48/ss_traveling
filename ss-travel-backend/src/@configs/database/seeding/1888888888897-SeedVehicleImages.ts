@@ -16,7 +16,12 @@ export class SeedVehicleImages1888888888897 implements MigrationInterface {
     // Variasi foto bus eksterior berkualitas tinggi & interior representatif
     const busImageCatalog: Record<
       string,
-      { cover: string; interior: string; coverCaption: string; interiorCaption: string }
+      {
+        cover: string;
+        interior: string;
+        coverCaption: string;
+        interiorCaption: string;
+      }
     > = {
       'SS-01': {
         cover:
@@ -110,15 +115,14 @@ export class SeedVehicleImages1888888888897 implements MigrationInterface {
         continue;
       }
 
-      const imgInfo =
-        busImageCatalog[v.code] || {
-          cover:
-            'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&q=80',
-          interior:
-            'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80',
-          coverCaption: `Eksterior Bus ${v.code}`,
-          interiorCaption: `Kabin Penumpang Bus ${v.code}`,
-        };
+      const imgInfo = busImageCatalog[v.code] || {
+        cover:
+          'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&q=80',
+        interior:
+          'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80',
+        coverCaption: `Eksterior Bus ${v.code}`,
+        interiorCaption: `Kabin Penumpang Bus ${v.code}`,
+      };
 
       // 1. Cover Eksterior
       await queryRunner.query(`

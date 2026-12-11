@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateSpjUjExpensesAndRevenue1781700000000
-  implements MigrationInterface
-{
+export class CreateSpjUjExpensesAndRevenue1781700000000 implements MigrationInterface {
   name = 'CreateSpjUjExpensesAndRevenue1781700000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -364,16 +362,28 @@ export class CreateSpjUjExpensesAndRevenue1781700000000
     await queryRunner.query(`DROP TABLE "spj_expenses"`);
 
     await queryRunner.query(`DROP TYPE "public"."crew_payout_timing_enum"`);
-    await queryRunner.query(`DROP TYPE "public"."crew_meal_payment_status_enum"`);
-    await queryRunner.query(`DROP TYPE "public"."crew_meal_payment_category_enum"`);
-    await queryRunner.query(`DROP TYPE "public"."spj_revenue_declaration_status_enum"`);
-    await queryRunner.query(`DROP TYPE "public"."spj_revenue_declaration_type_enum"`);
-    await queryRunner.query(`DROP TYPE "public"."spj_additional_request_status_enum"`);
+    await queryRunner.query(
+      `DROP TYPE "public"."crew_meal_payment_status_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE "public"."crew_meal_payment_category_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE "public"."spj_revenue_declaration_status_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE "public"."spj_revenue_declaration_type_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE "public"."spj_additional_request_status_enum"`,
+    );
     await queryRunner.query(`DROP TYPE "public"."spj_payment_method_enum"`);
     await queryRunner.query(`DROP TYPE "public"."spj_disbursement_type_enum"`);
     await queryRunner.query(`DROP TYPE "public"."spj_uj_status_enum"`);
     await queryRunner.query(`DROP TYPE "public"."spj_expense_status_enum"`);
-    await queryRunner.query(`DROP TYPE "public"."spj_expense_payment_source_enum"`);
+    await queryRunner.query(
+      `DROP TYPE "public"."spj_expense_payment_source_enum"`,
+    );
     await queryRunner.query(`DROP TYPE "public"."spj_expense_type_enum"`);
   }
 }

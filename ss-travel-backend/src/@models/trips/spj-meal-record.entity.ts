@@ -1,9 +1,4 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { BaseEntity } from '../base.entity';
 import { CompanyEntity } from '../organization/company.entity';
 import { SpjEntity } from './spj.entity';
@@ -97,11 +92,10 @@ export class SpjMealRecordEntity extends BaseEntity {
   @Column({ type: 'uuid', name: 'settlement_batch_id', nullable: true })
   settlementBatchId?: string;
 
-  @ManyToOne(
-    () => RestaurantSettlementBatchEntity,
-    (batch) => batch.items,
-    { onDelete: 'SET NULL', nullable: true },
-  )
+  @ManyToOne(() => RestaurantSettlementBatchEntity, (batch) => batch.items, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
   @JoinColumn({ name: 'settlement_batch_id' })
   settlementBatch?: RestaurantSettlementBatchEntity;
 

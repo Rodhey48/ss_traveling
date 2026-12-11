@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateTripSchedulesAndSpjs1781600000000
-  implements MigrationInterface
-{
+export class CreateTripSchedulesAndSpjs1781600000000 implements MigrationInterface {
   name = 'CreateTripSchedulesAndSpjs1781600000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -215,19 +213,39 @@ export class CreateTripSchedulesAndSpjs1781600000000
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS "spj_crew_assignments" CASCADE`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "spj_crew_assignments" CASCADE`,
+    );
     await queryRunner.query(`DROP TABLE IF EXISTS "spj_legs" CASCADE`);
-    await queryRunner.query(`ALTER TABLE "trip_schedules" DROP CONSTRAINT IF EXISTS "FK_trip_schedules_spj"`);
+    await queryRunner.query(
+      `ALTER TABLE "trip_schedules" DROP CONSTRAINT IF EXISTS "FK_trip_schedules_spj"`,
+    );
     await queryRunner.query(`DROP TABLE IF EXISTS "spjs" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "trip_schedules" CASCADE`);
 
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."crew_assignment_status_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."crew_assignment_role_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."spj_leg_status_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."spj_leg_direction_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."spj_financial_status_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."spj_operational_status_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."trip_schedule_status_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."trip_service_type_enum"`);
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."crew_assignment_status_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."crew_assignment_role_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."spj_leg_status_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."spj_leg_direction_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."spj_financial_status_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."spj_operational_status_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."trip_schedule_status_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."trip_service_type_enum"`,
+    );
   }
 }

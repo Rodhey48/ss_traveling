@@ -38,7 +38,8 @@ export class CreateCoordinationFeeBatchDto {
 
   @ApiProperty({
     type: [String],
-    description: 'Daftar ID kewajiban koordinasi SPJ yang akan dibayar gelondongan',
+    description:
+      'Daftar ID kewajiban koordinasi SPJ yang akan dibayar gelondongan',
     example: ['uuid-fee-1', 'uuid-fee-2'],
   })
   @IsNotEmpty()
@@ -54,7 +55,8 @@ export class CreateCoordinationFeeBatchDto {
   paymentDate!: string;
 
   @ApiProperty({
-    description: 'ID akun kas/bank kantor yang dipakai transfer (misal Bank BCA)',
+    description:
+      'ID akun kas/bank kantor yang dipakai transfer (misal Bank BCA)',
     example: 'uuid-cash-account-bca',
   })
   @IsNotEmpty()
@@ -62,7 +64,8 @@ export class CreateCoordinationFeeBatchDto {
   bankAccountId!: string;
 
   @ApiPropertyOptional({
-    description: 'Nomor referensi mutasi transfer bank (No. Ref / Bukti Transfer)',
+    description:
+      'Nomor referensi mutasi transfer bank (No. Ref / Bukti Transfer)',
     example: 'TRF-BCA-20261107-0091',
   })
   @IsOptional()
@@ -96,7 +99,11 @@ export class CoordinationFeeFilterDto {
   @IsDateString()
   dateTo?: string;
 
-  @ApiPropertyOptional({ description: 'Urutan tanggal', enum: ['ASC', 'DESC'], default: 'DESC' })
+  @ApiPropertyOptional({
+    description: 'Urutan tanggal',
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+  })
   @IsOptional()
   @IsIn(['ASC', 'DESC'])
   sortDirection?: 'ASC' | 'DESC';
@@ -154,7 +161,8 @@ export class UpdateCoordinatorFeeRuleDto {
   coordinatorId?: string;
 
   @ApiPropertyOptional({
-    description: 'ID pengguna penanggung jawab koordinator wilayah - Deprecated',
+    description:
+      'ID pengguna penanggung jawab koordinator wilayah - Deprecated',
   })
   @IsOptional()
   @IsUUID()

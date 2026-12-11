@@ -37,7 +37,10 @@ export class FaresController {
 
   @Get('calculate')
   @RequirePermissions('Fares:read')
-  @ApiOperation({ summary: 'Kalkulasi tarif tiket dinamis sesuai rute, tanggal, dan kelas kursi' })
+  @ApiOperation({
+    summary:
+      'Kalkulasi tarif tiket dinamis sesuai rute, tanggal, dan kelas kursi',
+  })
   async calculateFare(
     @Query() query: FareCalculationQueryDto,
   ): Promise<ResponseInterface> {
@@ -79,7 +82,9 @@ export class FaresController {
 
   @Post('seasons')
   @RequirePermissions('Fares:create')
-  @ApiOperation({ summary: 'Membuat musim tarif baru (misal Lebaran / Liburan)' })
+  @ApiOperation({
+    summary: 'Membuat musim tarif baru (misal Lebaran / Liburan)',
+  })
   async createSeason(
     @Body() dto: CreateFareSeasonDto,
   ): Promise<ResponseInterface> {

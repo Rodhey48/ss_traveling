@@ -34,7 +34,9 @@ export class PublicController {
   }
 
   @Get('routes')
-  @ApiOperation({ summary: 'Mendapatkan daftar trayek / rute operasional aktif' })
+  @ApiOperation({
+    summary: 'Mendapatkan daftar trayek / rute operasional aktif',
+  })
   async getRoutes(): Promise<ResponseInterface> {
     const data = await this.publicService.getPublicRoutes();
     return {

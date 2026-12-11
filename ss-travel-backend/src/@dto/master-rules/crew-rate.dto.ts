@@ -49,7 +49,10 @@ export class CreateCrewRateRuleDto {
   @Min(0)
   tripIncentive!: number;
 
-  @ApiPropertyOptional({ example: 50000, description: 'Bonus full-seat 100% (Rp)' })
+  @ApiPropertyOptional({
+    example: 50000,
+    description: 'Bonus full-seat 100% (Rp)',
+  })
   @IsNumber()
   @Min(0)
   @IsOptional()
@@ -147,7 +150,10 @@ export class CrewRateSnapshotQueryDto {
   @IsOptional()
   travelDate?: string;
 
-  @ApiPropertyOptional({ example: 5, description: 'Jumlah hari (khusus Pariwisata)' })
+  @ApiPropertyOptional({
+    example: 5,
+    description: 'Jumlah hari (khusus Pariwisata)',
+  })
   @Type(() => Number)
   @IsNumber()
   @Min(1)

@@ -3,20 +3,21 @@ import {
   Get,
   Post,
   Put,
-  Patch,
   Body,
   Param,
   Delete,
   Query,
   UseGuards,
-  Req,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { CustomersService } from '../services/customers.service';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions, RequireAnyPermissions } from '../../@guards/permissions/permissions.decorator';
+import {
+  RequirePermissions,
+  RequireAnyPermissions,
+} from '../../@guards/permissions/permissions.decorator';
 import {
   CreateCustomerDto,
   UpdateCustomerDto,
@@ -42,7 +43,9 @@ export class CustomersController {
 
   @Get('autocomplete')
   @RequireAnyPermissions('Customers:read', 'customers:read', 'ArInvoices:read')
-  @ApiOperation({ summary: 'Quick search customer autocomplete for schedules & booking' })
+  @ApiOperation({
+    summary: 'Quick search customer autocomplete for schedules & booking',
+  })
   async autocomplete(
     @Query('search') search?: string,
   ): Promise<ResponseInterface> {

@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Like } from 'typeorm';
+import { Repository } from 'typeorm';
 import { UsersEntity, UserRolesEntity, RolesEntity } from '@models';
 import { CreateUserDto } from './../../@dto/user/create-user.dto';
 import { UpdateUserDto } from './../../@dto/user/update-user.dto';
@@ -94,8 +94,12 @@ export class UsersService {
   async getStats(): Promise<ResponseInterface> {
     try {
       const total = await this.usersRepository.count();
-      const active = await this.usersRepository.count({ where: { isActive: true } });
-      const inactive = await this.usersRepository.count({ where: { isActive: false } });
+      const active = await this.usersRepository.count({
+        where: { isActive: true },
+      });
+      const inactive = await this.usersRepository.count({
+        where: { isActive: false },
+      });
 
       const crew = await this.usersRepository
         .createQueryBuilder('user')
@@ -117,7 +121,10 @@ export class UsersService {
         },
       };
     } catch (error) {
-      this.logger.error(`Error fetching user stats: ${error.message}`, error.stack);
+      this.logger.error(
+        `Error fetching user stats: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }

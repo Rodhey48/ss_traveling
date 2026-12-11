@@ -34,7 +34,9 @@ export class PettyCashController {
 
   @Get('summary')
   @RequirePermissions('PettyCash:read')
-  @ApiOperation({ summary: 'Ringkasan saldo & aktivitas kas kecil pool garasi' })
+  @ApiOperation({
+    summary: 'Ringkasan saldo & aktivitas kas kecil pool garasi',
+  })
   async getSummary(
     @Query('cashAccountId') cashAccountId?: string,
   ): Promise<ResponseInterface> {
@@ -48,7 +50,9 @@ export class PettyCashController {
 
   @Get('expense-accounts')
   @RequirePermissions('PettyCash:read')
-  @ApiOperation({ summary: 'Daftar akun beban COA rekomendasi untuk pengeluaran kas kecil' })
+  @ApiOperation({
+    summary: 'Daftar akun beban COA rekomendasi untuk pengeluaran kas kecil',
+  })
   async getExpenseAccounts(): Promise<ResponseInterface> {
     const data = await this.pettyCashService.getExpenseAccounts();
     return {
@@ -74,8 +78,12 @@ export class PettyCashController {
 
   @Get(':id')
   @RequirePermissions('PettyCash:read')
-  @ApiOperation({ summary: 'Detail transaksi kas kecil beserta baris jurnal GL' })
-  async getTransactionDetail(@Param('id') id: string): Promise<ResponseInterface> {
+  @ApiOperation({
+    summary: 'Detail transaksi kas kecil beserta baris jurnal GL',
+  })
+  async getTransactionDetail(
+    @Param('id') id: string,
+  ): Promise<ResponseInterface> {
     const data = await this.pettyCashService.getTransactionDetail(id);
     return {
       status: true,
@@ -91,7 +99,10 @@ export class PettyCashController {
     @Body() dto: CreatePettyCashDisbursementDto,
     @Req() req: any,
   ): Promise<ResponseInterface> {
-    const data = await this.pettyCashService.createDisbursement(dto, req.user?.id);
+    const data = await this.pettyCashService.createDisbursement(
+      dto,
+      req.user?.id,
+    );
     return {
       status: true,
       message: `Bukti Kas Keluar '${data.transactionNo}' berhasil dicatat.`,
@@ -101,12 +112,17 @@ export class PettyCashController {
 
   @Post('replenishment')
   @RequirePermissions('PettyCash:create')
-  @ApiOperation({ summary: 'Input pengisian kembali kas kecil (Replenishment / BKM)' })
+  @ApiOperation({
+    summary: 'Input pengisian kembali kas kecil (Replenishment / BKM)',
+  })
   async createReplenishment(
     @Body() dto: CreatePettyCashReplenishmentDto,
     @Req() req: any,
   ): Promise<ResponseInterface> {
-    const data = await this.pettyCashService.createReplenishment(dto, req.user?.id);
+    const data = await this.pettyCashService.createReplenishment(
+      dto,
+      req.user?.id,
+    );
     return {
       status: true,
       message: `Bukti Kas Masuk Replenishment '${data.transactionNo}' berhasil dicatat & terposting ke GL.`,
@@ -116,13 +132,20 @@ export class PettyCashController {
 
   @Put(':id/verify')
   @RequirePermissions('PettyCash:update')
-  @ApiOperation({ summary: 'Verifikasi & approval pengeluaran kas kecil oleh Akuntan (Posting Jurnal GL)' })
+  @ApiOperation({
+    summary:
+      'Verifikasi & approval pengeluaran kas kecil oleh Akuntan (Posting Jurnal GL)',
+  })
   async verifyTransaction(
     @Param('id') id: string,
     @Body() dto: VerifyPettyCashDto,
     @Req() req: any,
   ): Promise<ResponseInterface> {
-    const data = await this.pettyCashService.verifyTransaction(id, dto, req.user?.id);
+    const data = await this.pettyCashService.verifyTransaction(
+      id,
+      dto,
+      req.user?.id,
+    );
     return {
       status: true,
       message: `Transaksi kas kecil '${data.transactionNo}' berhasil diverifikasi & terposting ke Jurnal GL.`,
@@ -138,7 +161,11 @@ export class PettyCashController {
     @Body() dto: RejectPettyCashDto,
     @Req() req: any,
   ): Promise<ResponseInterface> {
-    const data = await this.pettyCashService.rejectTransaction(id, dto, req.user?.id);
+    const data = await this.pettyCashService.rejectTransaction(
+      id,
+      dto,
+      req.user?.id,
+    );
     return {
       status: true,
       message: `Transaksi kas kecil '${data.transactionNo}' telah ditolak.`,
@@ -148,7 +175,9 @@ export class PettyCashController {
 
   @Delete(':id')
   @RequirePermissions('PettyCash:delete')
-  @ApiOperation({ summary: 'Hapus transaksi kas kecil (Hanya jika belum diverifikasi)' })
+  @ApiOperation({
+    summary: 'Hapus transaksi kas kecil (Hanya jika belum diverifikasi)',
+  })
   async deleteTransaction(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.pettyCashService.deleteTransaction(id);
     return {

@@ -1,9 +1,4 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { BaseEntity } from '../base.entity';
 import { ApInvoiceEntity } from './ap-invoice.entity';
 import { AccountEntity } from './account.entity';
@@ -125,6 +120,11 @@ export class ApInvoiceLineEntity extends BaseEntity {
   @Column({ type: 'int', nullable: true, name: 'coupon_count' })
   couponCount?: number;
 
-  @Column({ type: 'varchar', length: 255, nullable: true, name: 'discrepancy_notes' })
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    name: 'discrepancy_notes',
+  })
   discrepancyNotes?: string;
 }

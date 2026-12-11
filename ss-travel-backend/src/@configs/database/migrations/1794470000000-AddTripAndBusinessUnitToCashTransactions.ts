@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddTripAndBusinessUnitToCashTransactions1794470000000
-  implements MigrationInterface
-{
+export class AddTripAndBusinessUnitToCashTransactions1794470000000 implements MigrationInterface {
   name = 'AddTripAndBusinessUnitToCashTransactions1794470000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

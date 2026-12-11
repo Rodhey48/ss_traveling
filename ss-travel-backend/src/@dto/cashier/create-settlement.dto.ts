@@ -28,7 +28,8 @@ export class CreateSettlementDto {
   notes?: string;
 
   @ApiPropertyOptional({
-    description: 'Apakah hak kas kru (Uang makan / komisi kargo) dibayarkan tunai oleh kasir saat ini?',
+    description:
+      'Apakah hak kas kru (Uang makan / komisi kargo) dibayarkan tunai oleh kasir saat ini?',
     default: false,
   })
   @IsOptional()
@@ -36,7 +37,8 @@ export class CreateSettlementDto {
   cashPaidToCrew?: boolean;
 
   @ApiPropertyOptional({
-    description: 'Nominal sisa fisik UJ yang diserahkan supir ke kasir pool (Rp)',
+    description:
+      'Nominal sisa fisik UJ yang diserahkan supir ke kasir pool (Rp)',
     example: 900000,
   })
   @IsOptional()
@@ -53,7 +55,8 @@ export class CreateSettlementDto {
   remittances?: CreateRemittanceDto[];
 
   @ApiPropertyOptional({
-    description: 'Tanggal pembukuan jurnal akuntansi SPJ (YYYY-MM-DD). Default: tanggal operasional selesai SPJ / hari ini',
+    description:
+      'Tanggal pembukuan jurnal akuntansi SPJ (YYYY-MM-DD). Default: tanggal operasional selesai SPJ / hari ini',
     example: '2026-11-30',
   })
   @IsOptional()

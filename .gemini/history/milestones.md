@@ -2,6 +2,18 @@
 
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
+### 2026-12-11: Optimasi Bundle Frontend (Route Code Splitting) & Standardisasi Linter Backend
+- **Optimasi Frontend React 19 (`ss-travel-frontend`)**:
+  - **Dynamic Route Code Splitting (`src/routes/index.tsx`)**: Mengonversi 33 halaman rute dari static import ke `React.lazy()` dengan pembatas `<Suspense fallback={<PageSuspenseLoader />}>`.
+  - **Identitas Visual Loading (`src/components/shared/page-suspense-loader.tsx`)**: Komponen loader minimalis dengan cincin emerald dan ikon Lucide untuk transisi modul yang mulus.
+  - **Pemisahan Vendor Chunks (`vite.config.ts`)**: Konfigurasi `manualChunks` Rollup untuk memecah pustaka berat (`vendor-xlsx`, `vendor-recharts`, `vendor-icons`, `vendor-radix`, `vendor-react`, `vendor-tanstack`).
+  - **Pencapaian Performa**: Ukuran file utama `index.js` menyusut 98% dari **3,104 kB** menjadi **52.96 kB** (13.29 kB gzip), mengeliminasi warning chunk > 500 kB dan mempercepat load awal.
+- **Pembersihan Kode & Linter Backend (`ss-travel-backend`)**:
+  - Menstandarkan konfigurasi ke `.eslintrc.js` yang kompatibel dengan ESLint 8 NestJS, menghapus `eslint.config.mjs` yang usang.
+  - Membersihkan *unused imports* dan variabel tidak terpakai di 18 file backend service, controller, dan DTO.
+  - Format kode otomatis via Prettier sesuai `.prettierrc`.
+  - **Verifikasi Kualitas**: `yarn lint` lulus 100% (0 error, 0 warning), 38 unit test suites (316 tests) lulus 100%, 6 E2E suites (44 tests) lulus 100%, dan `nest build` sukses 100%.
+
 ### 2026-12-11: Penyelarasan Tanggal Pengakuan Jurnal SPJ (Matching Principle Alignment & Cut-Off Hardening)
 - **Fondasi Akuntansi & Prinsip Penandingan (*Matching Principle*)**:
   - Mengatasi risiko *cut-off error* pada pergantian bulan/hari di mana kasir pool baru menyelesaikan rekonsiliasi SPJ di tanggal berbeda dari tanggal kedatangan armada bus.

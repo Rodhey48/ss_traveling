@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class NormalizeBkkWorkshopTemplateCategories1794500000000
-  implements MigrationInterface
-{
+export class NormalizeBkkWorkshopTemplateCategories1794500000000 implements MigrationInterface {
   name = 'NormalizeBkkWorkshopTemplateCategories1794500000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

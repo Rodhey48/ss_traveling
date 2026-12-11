@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddIsActiveToPeriodCloseChecks1782100000000
-  implements MigrationInterface
-{
+export class AddIsActiveToPeriodCloseChecks1782100000000 implements MigrationInterface {
   name = 'AddIsActiveToPeriodCloseChecks1782100000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

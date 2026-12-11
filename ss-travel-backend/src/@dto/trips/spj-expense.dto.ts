@@ -21,12 +21,17 @@ export class CreateSpjExpenseDto {
   @IsUUID()
   spjLegId?: string;
 
-  @ApiPropertyOptional({ description: 'ID Armada bus jika berbeda (misal bus rusak)' })
+  @ApiPropertyOptional({
+    description: 'ID Armada bus jika berbeda (misal bus rusak)',
+  })
   @IsOptional()
   @IsUUID()
   vehicleId?: string;
 
-  @ApiProperty({ enum: SpjExpenseType, description: 'Jenis pengeluaran operasional' })
+  @ApiProperty({
+    enum: SpjExpenseType,
+    description: 'Jenis pengeluaran operasional',
+  })
   @IsNotEmpty()
   @IsEnum(SpjExpenseType)
   expenseType!: SpjExpenseType;
@@ -50,12 +55,18 @@ export class CreateSpjExpenseDto {
   paymentSource?: SpjExpensePaymentSource;
 
   // BBM metadata
-  @ApiPropertyOptional({ description: 'Jumlah liter solar jika BBM', example: '264.70' })
+  @ApiPropertyOptional({
+    description: 'Jumlah liter solar jika BBM',
+    example: '264.70',
+  })
   @IsOptional()
   @IsNumberString()
   fuelLiters?: string;
 
-  @ApiPropertyOptional({ description: 'Odometer KM saat pengisian solar', example: 125430 })
+  @ApiPropertyOptional({
+    description: 'Odometer KM saat pengisian solar',
+    example: 125430,
+  })
   @IsOptional()
   @IsInt()
   odometerKm?: number;

@@ -1,9 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 
-export class SeedOrgFleetAndCustomers1888888888890
-  implements MigrationInterface
-{
+export class SeedOrgFleetAndCustomers1888888888890 implements MigrationInterface {
   name = 'SeedOrgFleetAndCustomers1888888888890';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -96,7 +94,11 @@ export class SeedOrgFleetAndCustomers1888888888890
         year: 2024,
         seatClasses: [
           { className: 'SLEEPER', seatCapacity: 4, seatLayout: '1-1 Sleeper' },
-          { className: 'LUXURY_2_1', seatCapacity: 20, seatLayout: '2-1 Luxury' },
+          {
+            className: 'LUXURY_2_1',
+            seatCapacity: 20,
+            seatLayout: '2-1 Luxury',
+          },
         ],
       },
       {
@@ -110,7 +112,11 @@ export class SeedOrgFleetAndCustomers1888888888890
         capacity: 30,
         year: 2023,
         seatClasses: [
-          { className: 'LUXURY_2_1', seatCapacity: 30, seatLayout: '2-1 Luxury' },
+          {
+            className: 'LUXURY_2_1',
+            seatCapacity: 30,
+            seatLayout: '2-1 Luxury',
+          },
         ],
       },
       {
@@ -124,7 +130,11 @@ export class SeedOrgFleetAndCustomers1888888888890
         capacity: 28,
         year: 2023,
         seatClasses: [
-          { className: 'EXECUTIVE', seatCapacity: 28, seatLayout: '2-2 Executive' },
+          {
+            className: 'EXECUTIVE',
+            seatCapacity: 28,
+            seatLayout: '2-2 Executive',
+          },
         ],
       },
       {
@@ -138,7 +148,11 @@ export class SeedOrgFleetAndCustomers1888888888890
         capacity: 28,
         year: 2022,
         seatClasses: [
-          { className: 'EXECUTIVE', seatCapacity: 28, seatLayout: '2-2 Executive' },
+          {
+            className: 'EXECUTIVE',
+            seatCapacity: 28,
+            seatLayout: '2-2 Executive',
+          },
         ],
       },
       {
@@ -166,7 +180,11 @@ export class SeedOrgFleetAndCustomers1888888888890
         capacity: 31,
         year: 2023,
         seatClasses: [
-          { className: 'EXECUTIVE', seatCapacity: 31, seatLayout: '2-2 Medium' },
+          {
+            className: 'EXECUTIVE',
+            seatCapacity: 31,
+            seatLayout: '2-2 Medium',
+          },
         ],
       },
       {
@@ -180,7 +198,11 @@ export class SeedOrgFleetAndCustomers1888888888890
         capacity: 33,
         year: 2022,
         seatClasses: [
-          { className: 'STANDARD', seatCapacity: 33, seatLayout: '2-2 Standard' },
+          {
+            className: 'STANDARD',
+            seatCapacity: 33,
+            seatLayout: '2-2 Standard',
+          },
         ],
       },
       {
@@ -195,7 +217,11 @@ export class SeedOrgFleetAndCustomers1888888888890
         year: 2025,
         seatClasses: [
           { className: 'SLEEPER', seatCapacity: 4, seatLayout: '1-1 Sleeper' },
-          { className: 'LUXURY_2_1', seatCapacity: 20, seatLayout: '2-1 Luxury' },
+          {
+            className: 'LUXURY_2_1',
+            seatCapacity: 20,
+            seatLayout: '2-1 Luxury',
+          },
         ],
       },
       {
@@ -210,7 +236,11 @@ export class SeedOrgFleetAndCustomers1888888888890
         year: 2025,
         seatClasses: [
           { className: 'SLEEPER', seatCapacity: 4, seatLayout: '1-1 Sleeper' },
-          { className: 'LUXURY_2_1', seatCapacity: 20, seatLayout: '2-1 Luxury' },
+          {
+            className: 'LUXURY_2_1',
+            seatCapacity: 20,
+            seatLayout: '2-1 Luxury',
+          },
         ],
       },
       {
@@ -224,7 +254,11 @@ export class SeedOrgFleetAndCustomers1888888888890
         capacity: 28,
         year: 2025,
         seatClasses: [
-          { className: 'EXECUTIVE', seatCapacity: 28, seatLayout: '2-2 Executive' },
+          {
+            className: 'EXECUTIVE',
+            seatCapacity: 28,
+            seatLayout: '2-2 Executive',
+          },
         ],
       },
     ];
@@ -275,7 +309,8 @@ export class SeedOrgFleetAndCustomers1888888888890
         leadSource: 'DIRECT',
         customerTier: 'PLATINUM',
         totalTripsCount: 12,
-        specialNotes: 'Klien korporat langganan charter gathering tahunan & shuttle eksekutif',
+        specialNotes:
+          'Klien korporat langganan charter gathering tahunan & shuttle eksekutif',
       },
       {
         code: 'CUST-0002',
@@ -289,7 +324,8 @@ export class SeedOrgFleetAndCustomers1888888888890
         leadSource: 'REFERRAL',
         customerTier: 'GOLD',
         totalTripsCount: 4,
-        specialNotes: 'Study tour tahunan kelas XI ke Yogyakarta & Solo (4 armada big bus)',
+        specialNotes:
+          'Study tour tahunan kelas XI ke Yogyakarta & Solo (4 armada big bus)',
       },
       {
         code: 'CUST-0003',
@@ -303,7 +339,8 @@ export class SeedOrgFleetAndCustomers1888888888890
         leadSource: 'INSTAGRAM',
         customerTier: 'SILVER',
         totalTripsCount: 2,
-        specialNotes: 'Sewa bus pariwisata combi bagasi muat sepeda untuk rute Jogja - Merapi',
+        specialNotes:
+          'Sewa bus pariwisata combi bagasi muat sepeda untuk rute Jogja - Merapi',
       },
       {
         code: 'CUST-0004',
@@ -339,12 +376,20 @@ export class SeedOrgFleetAndCustomers1888888888890
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DELETE FROM "customers" WHERE "code" LIKE 'CUST-%'`);
+    await queryRunner.query(
+      `DELETE FROM "customers" WHERE "code" LIKE 'CUST-%'`,
+    );
     await queryRunner.query(`DELETE FROM "vehicle_seat_classes"`);
     await queryRunner.query(`DELETE FROM "vehicles" WHERE "code" LIKE 'SS-%'`);
-    await queryRunner.query(`DELETE FROM "profit_centers" WHERE "code" LIKE 'PC-%'`);
-    await queryRunner.query(`DELETE FROM "cost_centers" WHERE "code" LIKE 'CC-%'`);
-    await queryRunner.query(`DELETE FROM "business_units" WHERE "code" IN ('AKAP', 'WISATA')`);
+    await queryRunner.query(
+      `DELETE FROM "profit_centers" WHERE "code" LIKE 'PC-%'`,
+    );
+    await queryRunner.query(
+      `DELETE FROM "cost_centers" WHERE "code" LIKE 'CC-%'`,
+    );
+    await queryRunner.query(
+      `DELETE FROM "business_units" WHERE "code" IN ('AKAP', 'WISATA')`,
+    );
     await queryRunner.query(`DELETE FROM "companies" WHERE "code" = 'SST'`);
   }
 }

@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class SetParentIdForAccount521051783700000000
-  implements MigrationInterface
-{
+export class SetParentIdForAccount521051783700000000 implements MigrationInterface {
   name = 'SetParentIdForAccount521051783700000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

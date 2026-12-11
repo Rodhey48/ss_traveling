@@ -8,7 +8,10 @@ import {
   MaxLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { AccountType, NormalBalance } from '../../@models/finance/account.entity';
+import {
+  AccountType,
+  NormalBalance,
+} from '../../@models/finance/account.entity';
 
 export class CreateAccountDto {
   @ApiProperty({ description: 'Kode akun unik', example: '11101' })
@@ -17,7 +20,10 @@ export class CreateAccountDto {
   @MaxLength(30)
   code!: string;
 
-  @ApiProperty({ description: 'Nama akun', example: 'Kas Operasional Pool Ciputat' })
+  @ApiProperty({
+    description: 'Nama akun',
+    example: 'Kas Operasional Pool Ciputat',
+  })
   @IsNotEmpty()
   @IsString()
   @MaxLength(150)
@@ -33,12 +39,18 @@ export class CreateAccountDto {
   @IsEnum(NormalBalance)
   normalBalance!: NormalBalance;
 
-  @ApiPropertyOptional({ description: 'ID akun induk (parent)', example: 'uuid-parent' })
+  @ApiPropertyOptional({
+    description: 'ID akun induk (parent)',
+    example: 'uuid-parent',
+  })
   @IsOptional()
   @IsUUID()
   parentId?: string;
 
-  @ApiPropertyOptional({ description: 'Apakah akun dapat menerima jurnal', default: true })
+  @ApiPropertyOptional({
+    description: 'Apakah akun dapat menerima jurnal',
+    default: true,
+  })
   @IsOptional()
   @IsBoolean()
   isPostable?: boolean;
@@ -85,7 +97,10 @@ export class AccountQueryFilterDto {
   @IsOptional()
   includeInactive?: boolean | string;
 
-  @ApiPropertyOptional({ description: 'Kembalikan format pohon hierarki', default: false })
+  @ApiPropertyOptional({
+    description: 'Kembalikan format pohon hierarki',
+    default: false,
+  })
   @IsOptional()
   tree?: boolean | string;
 }

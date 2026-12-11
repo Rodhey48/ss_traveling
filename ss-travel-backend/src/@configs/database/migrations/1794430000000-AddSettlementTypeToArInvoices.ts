@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddSettlementTypeToArInvoices1794430000000
-  implements MigrationInterface
-{
+export class AddSettlementTypeToArInvoices1794430000000 implements MigrationInterface {
   name = 'AddSettlementTypeToArInvoices1794430000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

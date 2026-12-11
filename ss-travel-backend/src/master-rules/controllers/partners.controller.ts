@@ -44,7 +44,9 @@ export class PartnersController {
 
   @Get('restaurants')
   @RequireAnyPermissions('Partners:read', 'Finance:read', 'SPJ:read')
-  @ApiOperation({ summary: 'Mendapatkan seluruh daftar rumah makan mitra servis makan AKAP' })
+  @ApiOperation({
+    summary: 'Mendapatkan seluruh daftar rumah makan mitra servis makan AKAP',
+  })
   async findAllRestaurants(): Promise<ResponseInterface> {
     const data = await this.partnersService.findAllRestaurants();
     return {
@@ -57,7 +59,8 @@ export class PartnersController {
   @Get('restaurants/calculate-meal')
   @RequirePermissions('Partners:read')
   @ApiOperation({
-    summary: 'Kalkulasi total biaya servis makan penumpang sesuai pax dan tipe settlement (AP vs UJ)',
+    summary:
+      'Kalkulasi total biaya servis makan penumpang sesuai pax dan tipe settlement (AP vs UJ)',
   })
   async calculateMealExpense(
     @Query() query: CalculateMealExpenseQueryDto,
@@ -131,7 +134,9 @@ export class PartnersController {
 
   @Get('coordinators')
   @RequireAnyPermissions('Partners:read', 'Finance:read')
-  @ApiOperation({ summary: 'Mendapatkan seluruh daftar master koordinator lapangan eksternal' })
+  @ApiOperation({
+    summary: 'Mendapatkan seluruh daftar master koordinator lapangan eksternal',
+  })
   async findAllCoordinators(
     @Query() filter: CoordinatorFilterDto,
   ): Promise<ResponseInterface> {
@@ -145,8 +150,12 @@ export class PartnersController {
 
   @Get('coordinators/:id')
   @RequireAnyPermissions('Partners:read', 'Finance:read')
-  @ApiOperation({ summary: 'Mendapatkan detail profil master koordinator lapangan' })
-  async findOneCoordinator(@Param('id') id: string): Promise<ResponseInterface> {
+  @ApiOperation({
+    summary: 'Mendapatkan detail profil master koordinator lapangan',
+  })
+  async findOneCoordinator(
+    @Param('id') id: string,
+  ): Promise<ResponseInterface> {
     const data = await this.partnersService.findOneCoordinator(id);
     return {
       status: true,
@@ -171,7 +180,9 @@ export class PartnersController {
 
   @Put('coordinators/:id')
   @RequirePermissions('Partners:update')
-  @ApiOperation({ summary: 'Memperbarui profil koordinator lapangan & info rekening' })
+  @ApiOperation({
+    summary: 'Memperbarui profil koordinator lapangan & info rekening',
+  })
   async updateCoordinator(
     @Param('id') id: string,
     @Body() dto: UpdateCoordinatorDto,
@@ -201,7 +212,9 @@ export class PartnersController {
 
   @Get('coordinator-fees')
   @RequireAnyPermissions('Partners:read', 'Finance:read')
-  @ApiOperation({ summary: 'Mendapatkan daftar aturan tarif jasa koordinator lapangan' })
+  @ApiOperation({
+    summary: 'Mendapatkan daftar aturan tarif jasa koordinator lapangan',
+  })
   async findAllCoordinatorFeeRules(): Promise<ResponseInterface> {
     const data = await this.partnersService.findAllCoordinatorFeeRules();
     return {
@@ -214,7 +227,8 @@ export class PartnersController {
   @Get('coordinator-fees/by-route')
   @RequireAnyPermissions('Partners:read', 'Finance:read', 'SPJ:read')
   @ApiOperation({
-    summary: 'Kalkulasi fee koordinator lapangan sesuai arah leg perjalanan dan jumlah pax',
+    summary:
+      'Kalkulasi fee koordinator lapangan sesuai arah leg perjalanan dan jumlah pax',
   })
   async getFeeForRoute(
     @Query() query: CoordinatorFeeQueryDto,

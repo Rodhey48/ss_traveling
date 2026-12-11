@@ -12,7 +12,10 @@ import {
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { AgentType, AgentSettlementType } from '../../@models/master-rules/agent.entity';
+import {
+  AgentType,
+  AgentSettlementType,
+} from '../../@models/master-rules/agent.entity';
 import { CommissionRuleType } from '../../@models/master-rules/agent-commission-rule.entity';
 
 export class CreateAgentDto {
@@ -21,7 +24,10 @@ export class CreateAgentDto {
   @IsNotEmpty()
   code!: string;
 
-  @ApiProperty({ example: 'Agen Terminal Kampung Rambutan', description: 'Nama agen mitra' })
+  @ApiProperty({
+    example: 'Agen Terminal Kampung Rambutan',
+    description: 'Nama agen mitra',
+  })
   @IsString()
   @IsNotEmpty()
   name!: string;
@@ -30,7 +36,10 @@ export class CreateAgentDto {
   @IsEnum(AgentType)
   agentType!: AgentType;
 
-  @ApiProperty({ example: 'JAKARTA', description: 'Kota domisili (JAKARTA, TANGERANG, YOGYAKARTA, ALL)' })
+  @ApiProperty({
+    example: 'JAKARTA',
+    description: 'Kota domisili (JAKARTA, TANGERANG, YOGYAKARTA, ALL)',
+  })
   @IsString()
   @IsNotEmpty()
   city!: string;
@@ -50,7 +59,10 @@ export class CreateAgentDto {
   @IsOptional()
   address?: string;
 
-  @ApiProperty({ enum: AgentSettlementType, default: AgentSettlementType.CASH_TO_CREW })
+  @ApiProperty({
+    enum: AgentSettlementType,
+    default: AgentSettlementType.CASH_TO_CREW,
+  })
   @IsEnum(AgentSettlementType)
   settlementType!: AgentSettlementType;
 
@@ -66,7 +78,10 @@ export class CreateAgentDto {
 }
 
 export class UpdateAgentDto {
-  @ApiPropertyOptional({ example: 'AGT-JKT-01', description: 'Kode unik agen penjualan' })
+  @ApiPropertyOptional({
+    example: 'AGT-JKT-01',
+    description: 'Kode unik agen penjualan',
+  })
   @IsString()
   @IsOptional()
   code?: string;
@@ -151,16 +166,25 @@ export class AgentRouteFilterQueryDto {
 }
 
 export class CreateAgentCommissionRuleDto {
-  @ApiPropertyOptional({ description: 'ID Master Kelas Kursi (opsional, jika kosong berlaku untuk seluruh kelas)' })
+  @ApiPropertyOptional({
+    description:
+      'ID Master Kelas Kursi (opsional, jika kosong berlaku untuk seluruh kelas)',
+  })
   @IsUUID()
   @IsOptional()
   seatClassId?: string;
 
-  @ApiProperty({ enum: CommissionRuleType, default: CommissionRuleType.FLAT_PER_TICKET })
+  @ApiProperty({
+    enum: CommissionRuleType,
+    default: CommissionRuleType.FLAT_PER_TICKET,
+  })
   @IsEnum(CommissionRuleType)
   ruleType!: CommissionRuleType;
 
-  @ApiProperty({ example: 20000, description: 'Nilai komisi (Nominal Rp atau Persentase %)' })
+  @ApiProperty({
+    example: 20000,
+    description: 'Nilai komisi (Nominal Rp atau Persentase %)',
+  })
   @IsNumber()
   @Min(0)
   commissionValue!: number;

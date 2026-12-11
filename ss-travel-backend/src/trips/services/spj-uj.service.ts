@@ -107,8 +107,9 @@ export class SpjUjService {
     if (!uj) {
       // Tentukan kru pemegang UJ: prioritaskan DRIVER 1, lalu CO_DRIVER, atau kru pertama
       const driver1 =
-        spj.crewAssignments?.find((c) => c.role === CrewAssignmentRole.DRIVER) ||
-        spj.crewAssignments?.[0];
+        spj.crewAssignments?.find(
+          (c) => c.role === CrewAssignmentRole.DRIVER,
+        ) || spj.crewAssignments?.[0];
 
       if (!driver1 || !driver1.crewId) {
         throw new BadRequestException(
@@ -150,12 +151,16 @@ export class SpjUjService {
     });
 
     if (spj && spj.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat mencairkan UJ pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat mencairkan UJ pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     const amount = MoneyHelper.toAmount(dto.amount);
     if (MoneyHelper.toDecimal(amount).lte(0)) {
-      throw new BadRequestException('Nominal pencairan UJ harus lebih besar dari 0.');
+      throw new BadRequestException(
+        'Nominal pencairan UJ harus lebih besar dari 0.',
+      );
     }
 
     const disbursement = this.disbRepo.create({
@@ -193,7 +198,9 @@ export class SpjUjService {
             : null;
 
           if (!bank) {
-            const spjForBank = await this.spjRepo.findOne({ where: { id: spjId } });
+            const spjForBank = await this.spjRepo.findOne({
+              where: { id: spjId },
+            });
             const targetCode =
               spjForBank?.serviceType === TripServiceType.WISATA
                 ? 'BANK-BCA-OPS-WIS'
@@ -212,7 +219,9 @@ export class SpjUjService {
             savedDisbursement.bankAccountId = bank.id;
             await this.disbRepo.save(savedDisbursement);
             creditAccountId = bank.accountId;
-            paymentSourceLabel = bank.bankName ? `Bank ${bank.bankName}` : 'Bank Transfer';
+            paymentSourceLabel = bank.bankName
+              ? `Bank ${bank.bankName}`
+              : 'Bank Transfer';
           }
         } else if (
           dto.paymentMethod === SpjPaymentMethod.CASH &&
@@ -241,7 +250,9 @@ export class SpjUjService {
 
             const crewName =
               disbursement.crewAssignment?.crew?.name ||
-              spj?.crewAssignments?.find((c) => c.role === CrewAssignmentRole.DRIVER)?.crew?.name ||
+              spj?.crewAssignments?.find(
+                (c) => c.role === CrewAssignmentRole.DRIVER,
+              )?.crew?.name ||
               'Kru';
 
             await this.accountingPostingService.postJournal(
@@ -320,12 +331,16 @@ export class SpjUjService {
 
     const spj = await this.spjRepo.findOne({ where: { id: spjId } });
     if (spj && spj.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat memproses pengembalian UJ pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat memproses pengembalian UJ pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     const amount = MoneyHelper.toAmount(dto.amount);
     if (MoneyHelper.toDecimal(amount).lte(0)) {
-      throw new BadRequestException('Nominal pengembalian UJ harus lebih besar dari 0.');
+      throw new BadRequestException(
+        'Nominal pengembalian UJ harus lebih besar dari 0.',
+      );
     }
 
     const returnRecord = this.returnRepo.create({
@@ -373,12 +388,16 @@ export class SpjUjService {
 
     const spj = await this.spjRepo.findOne({ where: { id: spjId } });
     if (spj && spj.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat mengajukan tambahan UJ pada SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat mengajukan tambahan UJ pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
     const amount = MoneyHelper.toAmount(dto.amount);
     if (MoneyHelper.toDecimal(amount).lte(0)) {
-      throw new BadRequestException('Nominal pengajuan tambahan UJ harus lebih dari 0.');
+      throw new BadRequestException(
+        'Nominal pengajuan tambahan UJ harus lebih dari 0.',
+      );
     }
 
     const req = this.additionalReqRepo.create({
@@ -408,7 +427,9 @@ export class SpjUjService {
     });
 
     if (!req) {
-      throw new NotFoundException(`Pengajuan tambahan UJ ID '${requestId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Pengajuan tambahan UJ ID '${requestId}' tidak ditemukan.`,
+      );
     }
 
     if (req.status !== SpjAdditionalRequestStatus.PENDING) {
@@ -451,18 +472,28 @@ export class SpjUjService {
     dto: UjRolloverDto,
     userId: string,
   ): Promise<{ sourceUj: SpjUjEntity; targetUj: SpjUjEntity }> {
-    const sourceSpj = await this.spjRepo.findOne({ where: { id: sourceSpjId } });
+    const sourceSpj = await this.spjRepo.findOne({
+      where: { id: sourceSpjId },
+    });
     if (!sourceSpj) {
-      throw new NotFoundException(`SPJ Sumber (Breakdown) ID '${sourceSpjId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `SPJ Sumber (Breakdown) ID '${sourceSpjId}' tidak ditemukan.`,
+      );
     }
 
     if (sourceSpj.financialStatus === SpjFinancialStatus.SETTLED) {
-      throw new BadRequestException('Tidak dapat melakukan rollover UJ dari SPJ yang sudah selesai direkonsiliasi (SETTLED).');
+      throw new BadRequestException(
+        'Tidak dapat melakukan rollover UJ dari SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
     }
 
-    const targetSpj = await this.spjRepo.findOne({ where: { id: dto.targetSpjId } });
+    const targetSpj = await this.spjRepo.findOne({
+      where: { id: dto.targetSpjId },
+    });
     if (!targetSpj) {
-      throw new NotFoundException(`SPJ Tujuan (Pengganti) ID '${dto.targetSpjId}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `SPJ Tujuan (Pengganti) ID '${dto.targetSpjId}' tidak ditemukan.`,
+      );
     }
 
     const sourceUj = await this.getOrCreateUj(sourceSpjId);
@@ -470,7 +501,9 @@ export class SpjUjService {
 
     const amount = MoneyHelper.toAmount(dto.amount);
     if (MoneyHelper.toDecimal(amount).lte(0)) {
-      throw new BadRequestException('Nominal estafet rollover UJ harus lebih besar dari 0.');
+      throw new BadRequestException(
+        'Nominal estafet rollover UJ harus lebih besar dari 0.',
+      );
     }
 
     // 1. Catat pengeluaran estafet dari source UJ (return dengan tipe ROLLOVER)
@@ -480,7 +513,9 @@ export class SpjUjService {
       paymentMethod: SpjPaymentMethod.ROLLOVER,
       receivedBy: userId,
       receiptRef: `ROLLOVER-TO-${targetSpj.spjNo}`,
-      notes: dto.notes || `Estafet sisa UJ fisik ke SPJ pengganti ${targetSpj.spjNo}`,
+      notes:
+        dto.notes ||
+        `Estafet sisa UJ fisik ke SPJ pengganti ${targetSpj.spjNo}`,
     });
     await this.returnRepo.save(returnRecord);
 
@@ -509,7 +544,9 @@ export class SpjUjService {
       paymentMethod: SpjPaymentMethod.ROLLOVER,
       disbursedBy: userId,
       receiptRef: `ROLLOVER-FROM-${sourceSpj.spjNo}`,
-      notes: dto.notes || `Penerimaan sisa UJ estafet dari SPJ rusak ${sourceSpj.spjNo}`,
+      notes:
+        dto.notes ||
+        `Penerimaan sisa UJ estafet dari SPJ rusak ${sourceSpj.spjNo}`,
     });
     await this.disbRepo.save(disbursement);
 

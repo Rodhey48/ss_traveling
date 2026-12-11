@@ -66,10 +66,7 @@ export class CustomersService {
       });
     }
 
-    queryBuilder
-      .orderBy('customer.createdAt', 'DESC')
-      .skip(skip)
-      .take(limit);
+    queryBuilder.orderBy('customer.createdAt', 'DESC').skip(skip).take(limit);
 
     const [customers, total] = await queryBuilder.getManyAndCount();
 
@@ -149,7 +146,9 @@ export class CustomersService {
       where: { code: dto.code },
     });
     if (existing) {
-      throw new ConflictException(`Kode pelanggan '${dto.code}' sudah digunakan`);
+      throw new ConflictException(
+        `Kode pelanggan '${dto.code}' sudah digunakan`,
+      );
     }
 
     // 3. Set default company jika kosong

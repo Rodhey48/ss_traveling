@@ -177,16 +177,26 @@ export class CreateFinanceMaster1781300000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS "document_sequences" CASCADE`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "document_sequences" CASCADE`,
+    );
     await queryRunner.query(`DROP TABLE IF EXISTS "fiscal_periods" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "fiscal_years" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "bank_accounts" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "cash_accounts" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "accounts" CASCADE`);
 
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."fiscal_periods_status_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."fiscal_years_status_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."accounts_normal_balance_enum"`);
-    await queryRunner.query(`DROP TYPE IF EXISTS "public"."accounts_type_enum"`);
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."fiscal_periods_status_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."fiscal_years_status_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."accounts_normal_balance_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."accounts_type_enum"`,
+    );
   }
 }

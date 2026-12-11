@@ -15,10 +15,7 @@ import { SpjEntity } from '../trips/spj.entity';
 import { ArInvoiceLineEntity } from './ar-invoice-line.entity';
 import { ArAllocationEntity } from './ar-allocation.entity';
 import { TransactionTemplateEntity } from './transaction-template.entity';
-import {
-  ArInvoiceStatus,
-  ArSourceType,
-} from './finance.enums';
+import { ArInvoiceStatus, ArSourceType } from './finance.enums';
 
 @Entity('ar_invoices')
 export class ArInvoiceEntity extends BaseEntity {
@@ -129,7 +126,12 @@ export class ArInvoiceEntity extends BaseEntity {
   @Column({ type: 'uuid', nullable: true, name: 'source_id' })
   sourceId?: string;
 
-  @Column({ type: 'varchar', length: 50, nullable: true, name: 'settlement_type' })
+  @Column({
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+    name: 'settlement_type',
+  })
   settlementType?: string; // BANK_TRANSFER, CASH_TO_OFFICE, CASH_TO_CREW
 
   @Column({ type: 'uuid', nullable: true, name: 'trip_id' })
@@ -149,7 +151,10 @@ export class ArInvoiceEntity extends BaseEntity {
   @Column({ type: 'uuid', nullable: true, name: 'template_id' })
   templateId?: string;
 
-  @ManyToOne(() => TransactionTemplateEntity, { onDelete: 'SET NULL', nullable: true })
+  @ManyToOne(() => TransactionTemplateEntity, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
   @JoinColumn({ name: 'template_id' })
   template?: TransactionTemplateEntity;
 

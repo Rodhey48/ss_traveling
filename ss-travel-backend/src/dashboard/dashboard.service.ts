@@ -3,7 +3,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { VehicleEntity } from '../@models/fleet/vehicle.entity';
 import { SpjEntity } from '../@models/trips/spj.entity';
-import { SpjOperationalStatus, SpjFinancialStatus } from '../@models/trips/trip.enums';
+import {
+  SpjOperationalStatus,
+  SpjFinancialStatus,
+} from '../@models/trips/trip.enums';
 import { CashAccountEntity } from '../@models/finance/cash-account.entity';
 import { BankAccountEntity } from '../@models/finance/bank-account.entity';
 import { ArInvoiceEntity } from '../@models/finance/ar-invoice.entity';
@@ -98,8 +101,8 @@ export class DashboardService {
     const userRoles: string[] = Array.isArray(user?.role)
       ? user.role
       : typeof user?.role === 'string'
-      ? [user.role]
-      : [];
+        ? [user.role]
+        : [];
 
     const FINANCE_ROLES = [
       'SUPER_ADMIN',
@@ -129,7 +132,9 @@ export class DashboardService {
     const canViewFinance = hasFinanceRole || hasFinancePermission;
 
     // 1. Status Armada Bus
-    const totalVehicles = await this.vehicleRepo.count({ where: { isActive: true } });
+    const totalVehicles = await this.vehicleRepo.count({
+      where: { isActive: true },
+    });
 
     // Cari bus yang sedang berjalan di SPJ aktif (operationalStatus = IN_PROGRESS)
     const activeSpjs = await this.spjRepo.find({
@@ -168,7 +173,10 @@ export class DashboardService {
          WHERE r.name IN ('CREW_DRIVER', 'DRIVER') AND u.is_active = true`,
       );
       if (driverRes && driverRes[0]?.count) {
-        totalDrivers = Math.max(parseInt(driverRes[0].count, 10), activeDriverIds.size);
+        totalDrivers = Math.max(
+          parseInt(driverRes[0].count, 10),
+          activeDriverIds.size,
+        );
       }
 
       const conductorRes = await this.dataSource.query(
@@ -179,7 +187,10 @@ export class DashboardService {
          WHERE r.name IN ('CREW_CONDUCTOR', 'CREW_STEWARDESS', 'CONDUCTOR') AND u.is_active = true`,
       );
       if (conductorRes && conductorRes[0]?.count) {
-        totalConductors = Math.max(parseInt(conductorRes[0].count, 10), activeConductorIds.size);
+        totalConductors = Math.max(
+          parseInt(conductorRes[0].count, 10),
+          activeConductorIds.size,
+        );
       }
     } catch {
       // Fallback safe values if user_roles query encounters edge-case in mock tests
@@ -198,8 +209,12 @@ export class DashboardService {
     });
     const completedThisMonth = await this.spjRepo
       .createQueryBuilder('spj')
-      .where('spj.financialStatus = :settled', { settled: SpjFinancialStatus.SETTLED })
-      .andWhere('spj.operationallyCompletedAt >= :start', { start: startOfMonth })
+      .where('spj.financialStatus = :settled', {
+        settled: SpjFinancialStatus.SETTLED,
+      })
+      .andWhere('spj.operationallyCompletedAt >= :start', {
+        start: startOfMonth,
+      })
       .getCount();
 
     const totalTripsThisMonth = await this.spjRepo
@@ -282,19 +297,27 @@ export class DashboardService {
       const openArRaw = await this.arInvoiceRepo
         .createQueryBuilder('ar')
         .select('COUNT(ar.id)', 'count')
-        .addSelect('COALESCE(SUM(ar.totalAmount - ar.paidAmount), 0)', 'totalRemaining')
+        .addSelect(
+          'COALESCE(SUM(ar.totalAmount - ar.paidAmount), 0)',
+          'totalRemaining',
+        )
         .where('ar.status NOT IN (:...done)', { done: ['PAID', 'CANCELLED'] })
         .getRawOne();
 
       const openApRaw = await this.apInvoiceRepo
         .createQueryBuilder('ap')
         .select('COUNT(ap.id)', 'count')
-        .addSelect('COALESCE(SUM(ap.totalAmount - ap.paidAmount), 0)', 'totalRemaining')
+        .addSelect(
+          'COALESCE(SUM(ap.totalAmount - ap.paidAmount), 0)',
+          'totalRemaining',
+        )
         .where('ap.status NOT IN (:...done)', { done: ['PAID', 'CANCELLED'] })
         .getRawOne();
 
       const pendingDiscrepancies = await this.discrepancyRepo.find({
-        where: { resolutionStatus: DiscrepancyResolutionStatus.PENDING_INVESTIGATION },
+        where: {
+          resolutionStatus: DiscrepancyResolutionStatus.PENDING_INVESTIGATION,
+        },
       });
       const discrepancySum = pendingDiscrepancies.reduce(
         (acc, curr) => MoneyHelper.add(acc, curr.differenceAmount || 0),
@@ -318,13 +341,20 @@ export class DashboardService {
 
     // 5. Daftar SPJ Terbaru (Recent Trips - Aman untuk Semua Role)
     const recentSpjEntities = await this.spjRepo.find({
-      relations: ['vehicle', 'tripSchedule', 'crewAssignments', 'crewAssignments.crew', 'legs'],
+      relations: [
+        'vehicle',
+        'tripSchedule',
+        'crewAssignments',
+        'crewAssignments.crew',
+        'legs',
+      ],
       order: { createdAt: 'DESC' },
       take: 6,
     });
 
     const recentSpjs = recentSpjEntities.map((s) => {
-      const driver = s.crewAssignments?.find((c) => c.role === 'DRIVER')?.crew?.name || '-';
+      const driver =
+        s.crewAssignments?.find((c) => c.role === 'DRIVER')?.crew?.name || '-';
       const route =
         s.tripSchedule?.origin && s.tripSchedule?.destination
           ? `${s.tripSchedule.origin} → ${s.tripSchedule.destination}`

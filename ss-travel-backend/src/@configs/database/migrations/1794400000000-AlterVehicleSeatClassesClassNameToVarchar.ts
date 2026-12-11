@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AlterVehicleSeatClassesClassNameToVarchar1794400000000
-  implements MigrationInterface
-{
+export class AlterVehicleSeatClassesClassNameToVarchar1794400000000 implements MigrationInterface {
   name = 'AlterVehicleSeatClassesClassNameToVarchar1794400000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

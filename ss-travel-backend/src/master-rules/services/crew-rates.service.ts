@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -43,7 +39,8 @@ export class CrewRatesService {
   ) {}
 
   async findAll(query: CrewRateQueryFilterDto): Promise<CrewRateRuleEntity[]> {
-    const qb = this.ruleRepo.createQueryBuilder('c')
+    const qb = this.ruleRepo
+      .createQueryBuilder('c')
       .orderBy('c.service_type', 'ASC')
       .addOrderBy('c.role', 'ASC');
 
@@ -52,7 +49,9 @@ export class CrewRatesService {
     }
 
     if (query.serviceType) {
-      qb.andWhere('c.service_type = :serviceType', { serviceType: query.serviceType });
+      qb.andWhere('c.service_type = :serviceType', {
+        serviceType: query.serviceType,
+      });
     }
 
     if (query.rateType) {
@@ -65,7 +64,9 @@ export class CrewRatesService {
   async findOne(id: string): Promise<CrewRateRuleEntity> {
     const rule = await this.ruleRepo.findOne({ where: { id } });
     if (!rule) {
-      throw new NotFoundException(`Aturan tarif kompensasi kru dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Aturan tarif kompensasi kru dengan ID '${id}' tidak ditemukan.`,
+      );
     }
     return rule;
   }
@@ -80,20 +81,31 @@ export class CrewRatesService {
       mealAllowance: dto.mealAllowance,
       tripIncentive: dto.tripIncentive,
       fullSeatBonus: dto.fullSeatBonus !== undefined ? dto.fullSeatBonus : 0,
-      effectiveFrom: dto.effectiveFrom ? new Date(dto.effectiveFrom) : new Date(),
-      effectiveUntil: dto.effectiveUntil ? new Date(dto.effectiveUntil) : undefined,
+      effectiveFrom: dto.effectiveFrom
+        ? new Date(dto.effectiveFrom)
+        : new Date(),
+      effectiveUntil: dto.effectiveUntil
+        ? new Date(dto.effectiveUntil)
+        : undefined,
       isActive: dto.isActive !== undefined ? dto.isActive : true,
     });
 
     return this.ruleRepo.save(rule);
   }
 
-  async update(id: string, dto: UpdateCrewRateRuleDto): Promise<CrewRateRuleEntity> {
+  async update(
+    id: string,
+    dto: UpdateCrewRateRuleDto,
+  ): Promise<CrewRateRuleEntity> {
     const rule = await this.findOne(id);
     Object.assign(rule, {
       ...dto,
-      effectiveFrom: dto.effectiveFrom ? new Date(dto.effectiveFrom) : rule.effectiveFrom,
-      effectiveUntil: dto.effectiveUntil ? new Date(dto.effectiveUntil) : rule.effectiveUntil,
+      effectiveFrom: dto.effectiveFrom
+        ? new Date(dto.effectiveFrom)
+        : rule.effectiveFrom,
+      effectiveUntil: dto.effectiveUntil
+        ? new Date(dto.effectiveUntil)
+        : rule.effectiveUntil,
     });
     return this.ruleRepo.save(rule);
   }
@@ -115,9 +127,12 @@ export class CrewRatesService {
    * Mengambil snapshot kompensasi kru untuk pembuatan SPJ (AKAP atau Wisata).
    * Menghitung total UJ (Uang Makan + Premi) sesuai durasi hari (khusus Wisata).
    */
-  async getRateSnapshot(dto: CrewRateSnapshotQueryDto): Promise<CrewRateSnapshotResult> {
+  async getRateSnapshot(
+    dto: CrewRateSnapshotQueryDto,
+  ): Promise<CrewRateSnapshotResult> {
     const travelDate = dto.travelDate || new Date().toISOString().split('T')[0];
-    const durationDays = dto.durationDays && dto.durationDays > 0 ? dto.durationDays : 1;
+    const durationDays =
+      dto.durationDays && dto.durationDays > 0 ? dto.durationDays : 1;
     const origin = (dto.origin || 'ALL').trim().toUpperCase();
     const destination = (dto.destination || 'ALL').trim().toUpperCase();
 
@@ -125,7 +140,9 @@ export class CrewRatesService {
     let rule = await this.ruleRepo
       .createQueryBuilder('r')
       .where('r.role = :role', { role: dto.role })
-      .andWhere('r.service_type = :serviceType', { serviceType: dto.serviceType })
+      .andWhere('r.service_type = :serviceType', {
+        serviceType: dto.serviceType,
+      })
       .andWhere('r.origin = :origin', { origin })
       .andWhere('r.destination = :destination', { destination })
       .andWhere('r.is_active = true')
@@ -136,7 +153,9 @@ export class CrewRatesService {
       rule = await this.ruleRepo
         .createQueryBuilder('r')
         .where('r.role = :role', { role: dto.role })
-        .andWhere('r.service_type = :serviceType', { serviceType: dto.serviceType })
+        .andWhere('r.service_type = :serviceType', {
+          serviceType: dto.serviceType,
+        })
         .andWhere('r.origin = :origin', { origin: 'ALL' })
         .andWhere('r.destination = :destination', { destination: 'ALL' })
         .andWhere('r.is_active = true')

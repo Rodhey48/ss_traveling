@@ -20,7 +20,10 @@ export class CreateRestaurantDto {
   @IsNotEmpty()
   code!: string;
 
-  @ApiProperty({ example: 'RM Taman Selera 2', description: 'Nama rumah makan mitra' })
+  @ApiProperty({
+    example: 'RM Taman Selera 2',
+    description: 'Nama rumah makan mitra',
+  })
   @IsString()
   @IsNotEmpty()
   name!: string;
@@ -40,12 +43,18 @@ export class CreateRestaurantDto {
   @IsOptional()
   phone?: string;
 
-  @ApiProperty({ example: 25000, description: 'Tarif kupon makan per penumpang (Rp)' })
+  @ApiProperty({
+    example: 25000,
+    description: 'Tarif kupon makan per penumpang (Rp)',
+  })
   @IsNumber()
   @Min(0)
   ratePerPax!: number;
 
-  @ApiProperty({ enum: RestaurantSettlementType, default: RestaurantSettlementType.INVOICED_MONTHLY_AP })
+  @ApiProperty({
+    enum: RestaurantSettlementType,
+    default: RestaurantSettlementType.INVOICED_MONTHLY_AP,
+  })
   @IsEnum(RestaurantSettlementType)
   settlementType!: RestaurantSettlementType;
 
@@ -61,7 +70,10 @@ export class CreateRestaurantDto {
 }
 
 export class UpdateRestaurantDto {
-  @ApiPropertyOptional({ example: 'RM-04', description: 'Kode unik rumah makan' })
+  @ApiPropertyOptional({
+    example: 'RM-04',
+    description: 'Kode unik rumah makan',
+  })
   @IsString()
   @IsOptional()
   code?: string;
@@ -113,17 +125,26 @@ export class UpdateRestaurantDto {
 // ==========================================
 
 export class CreateCoordinatorDto {
-  @ApiProperty({ example: 'KOR-BRT-02', description: 'Kode unik koordinator lapangan' })
+  @ApiProperty({
+    example: 'KOR-BRT-02',
+    description: 'Kode unik koordinator lapangan',
+  })
   @IsString()
   @IsNotEmpty()
   code!: string;
 
-  @ApiProperty({ example: 'H. Ahmad Sodik', description: 'Nama koordinator / PIC' })
+  @ApiProperty({
+    example: 'H. Ahmad Sodik',
+    description: 'Nama koordinator / PIC',
+  })
   @IsString()
   @IsNotEmpty()
   name!: string;
 
-  @ApiPropertyOptional({ enum: CoordinatorType, default: CoordinatorType.INDIVIDUAL })
+  @ApiPropertyOptional({
+    enum: CoordinatorType,
+    default: CoordinatorType.INDIVIDUAL,
+  })
   @IsEnum(CoordinatorType)
   @IsOptional()
   type?: CoordinatorType;
@@ -143,7 +164,10 @@ export class CreateCoordinatorDto {
   @IsOptional()
   email?: string;
 
-  @ApiPropertyOptional({ example: 'JAKARTA - TERMINAL PULO GEBANG', default: 'ALL' })
+  @ApiPropertyOptional({
+    example: 'JAKARTA - TERMINAL PULO GEBANG',
+    default: 'ALL',
+  })
   @IsString()
   @IsOptional()
   area?: string;
@@ -153,7 +177,10 @@ export class CreateCoordinatorDto {
   @IsOptional()
   address?: string;
 
-  @ApiProperty({ example: 'BCA', description: 'Nama Bank tujuan transfer settlement' })
+  @ApiProperty({
+    example: 'BCA',
+    description: 'Nama Bank tujuan transfer settlement',
+  })
   @IsString()
   @IsNotEmpty()
   bankName!: string;
@@ -163,7 +190,10 @@ export class CreateCoordinatorDto {
   @IsNotEmpty()
   bankAccountNumber!: string;
 
-  @ApiProperty({ example: 'Ahmad Sodik', description: 'Atas nama pemilik rekening bank' })
+  @ApiProperty({
+    example: 'Ahmad Sodik',
+    description: 'Atas nama pemilik rekening bank',
+  })
   @IsString()
   @IsNotEmpty()
   bankAccountHolder!: string;
@@ -180,7 +210,10 @@ export class CreateCoordinatorDto {
 }
 
 export class UpdateCoordinatorDto {
-  @ApiPropertyOptional({ example: 'KOR-BRT-01', description: 'Kode unik koordinator lapangan' })
+  @ApiPropertyOptional({
+    example: 'KOR-BRT-01',
+    description: 'Kode unik koordinator lapangan',
+  })
   @IsString()
   @IsOptional()
   code?: string;
@@ -273,32 +306,48 @@ export class CoordinatorFilterDto {
 // ==========================================
 
 export class CreateCoordinatorFeeRuleDto {
-  @ApiPropertyOptional({ example: 'uuid-route', description: 'ID Master Rute Trayek' })
+  @ApiPropertyOptional({
+    example: 'uuid-route',
+    description: 'ID Master Rute Trayek',
+  })
   @IsUUID()
   @IsOptional()
   routeId?: string;
 
-  @ApiPropertyOptional({ example: 'JAKARTA', description: 'Kota Asal Rute (default ALL)' })
+  @ApiPropertyOptional({
+    example: 'JAKARTA',
+    description: 'Kota Asal Rute (default ALL)',
+  })
   @IsString()
   @IsOptional()
   origin?: string;
 
-  @ApiPropertyOptional({ example: 'SURABAYA', description: 'Kota Tujuan Rute (default ALL)' })
+  @ApiPropertyOptional({
+    example: 'SURABAYA',
+    description: 'Kota Tujuan Rute (default ALL)',
+  })
   @IsString()
   @IsOptional()
   destination?: string;
 
-  @ApiPropertyOptional({ description: 'ID Master Koordinator Lapangan Eksternal' })
+  @ApiPropertyOptional({
+    description: 'ID Master Koordinator Lapangan Eksternal',
+  })
   @IsUUID()
   @IsOptional()
   coordinatorId?: string;
 
-  @ApiPropertyOptional({ description: 'ID Pengguna Korlap Lapangan (users) - Deprecated' })
+  @ApiPropertyOptional({
+    description: 'ID Pengguna Korlap Lapangan (users) - Deprecated',
+  })
   @IsUUID()
   @IsOptional()
   coordinatorUserId?: string;
 
-  @ApiProperty({ example: 10000, description: 'Tarif fee jasa korlap per penumpang (Rp)' })
+  @ApiProperty({
+    example: 10000,
+    description: 'Tarif fee jasa korlap per penumpang (Rp)',
+  })
   @IsNumber()
   @Min(0)
   feePerPax!: number;
@@ -335,12 +384,16 @@ export class UpdateCoordinatorFeeRuleDto {
   @IsOptional()
   destination?: string;
 
-  @ApiPropertyOptional({ description: 'ID Master Koordinator Lapangan Eksternal' })
+  @ApiPropertyOptional({
+    description: 'ID Master Koordinator Lapangan Eksternal',
+  })
   @IsUUID()
   @IsOptional()
   coordinatorId?: string;
 
-  @ApiPropertyOptional({ description: 'ID Pengguna Korlap Lapangan (users) - Deprecated' })
+  @ApiPropertyOptional({
+    description: 'ID Pengguna Korlap Lapangan (users) - Deprecated',
+  })
   @IsUUID()
   @IsOptional()
   coordinatorUserId?: string;

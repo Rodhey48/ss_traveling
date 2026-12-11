@@ -34,8 +34,12 @@ export class JournalsController {
 
   @Get()
   @RequirePermissions('Journals:read')
-  @ApiOperation({ summary: 'Daftar jurnal akuntansi terposting dengan filter dan paginasi' })
-  async findAll(@Query() filter: JournalFilterQueryDto): Promise<ResponseInterface> {
+  @ApiOperation({
+    summary: 'Daftar jurnal akuntansi terposting dengan filter dan paginasi',
+  })
+  async findAll(
+    @Query() filter: JournalFilterQueryDto,
+  ): Promise<ResponseInterface> {
     const result = await this.accountingPostingService.findAll(filter);
     return {
       status: true,
@@ -58,7 +62,9 @@ export class JournalsController {
 
   @Post('manual')
   @RequirePermissions('Journals:create')
-  @ApiOperation({ summary: 'Entri dan posting jurnal manual / memorial seimbang' })
+  @ApiOperation({
+    summary: 'Entri dan posting jurnal manual / memorial seimbang',
+  })
   async createManual(
     @Body() dto: CreateManualJournalDto,
     @Req() req: RequestInterface,
@@ -74,14 +80,20 @@ export class JournalsController {
 
   @Post(':id/reverse')
   @RequirePermissions('Journals:update')
-  @ApiOperation({ summary: 'Reversal (pembalikan) jurnal terposting dengan jejak audit' })
+  @ApiOperation({
+    summary: 'Reversal (pembalikan) jurnal terposting dengan jejak audit',
+  })
   async reverseJournal(
     @Param('id') id: string,
     @Body() dto: ReverseJournalDto,
     @Req() req: RequestInterface,
   ): Promise<ResponseInterface> {
     const actorId = req.user?.id;
-    const data = await this.journalReversalService.reverseJournal(id, dto, actorId);
+    const data = await this.journalReversalService.reverseJournal(
+      id,
+      dto,
+      actorId,
+    );
     return {
       status: true,
       message: `Jurnal pembalik nomor '${data.journalNo}' berhasil dibuat dan diposting.`,

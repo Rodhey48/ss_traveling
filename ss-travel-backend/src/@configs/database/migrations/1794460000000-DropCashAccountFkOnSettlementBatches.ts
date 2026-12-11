@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class DropCashAccountFkOnSettlementBatches1794460000000
-  implements MigrationInterface
-{
+export class DropCashAccountFkOnSettlementBatches1794460000000 implements MigrationInterface {
   name = 'DropCashAccountFkOnSettlementBatches1794460000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

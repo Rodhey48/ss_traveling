@@ -27,7 +27,10 @@ export class CreateSpjUjDisbursementDto {
   @IsEnum(SpjDisbursementType)
   disbursementType?: SpjDisbursementType;
 
-  @ApiProperty({ description: 'Nominal dana UJ yang dicairkan', example: '3500000.00' })
+  @ApiProperty({
+    description: 'Nominal dana UJ yang dicairkan',
+    example: '3500000.00',
+  })
   @IsNotEmpty()
   @IsNumberString()
   amount!: string;
@@ -64,7 +67,10 @@ export class CreateSpjUjReturnDto {
   @IsUUID()
   crewAssignmentId?: string;
 
-  @ApiProperty({ description: 'Nominal sisa fisik UJ yang dikembalikan', example: '900000.00' })
+  @ApiProperty({
+    description: 'Nominal sisa fisik UJ yang dikembalikan',
+    example: '900000.00',
+  })
   @IsNotEmpty()
   @IsNumberString()
   amount!: string;
@@ -101,7 +107,10 @@ export class CreateSpjUjAdditionalRequestDto {
   @IsUUID()
   crewAssignmentId?: string;
 
-  @ApiProperty({ description: 'Nominal tambahan UJ yang diajukan', example: '1000000.00' })
+  @ApiProperty({
+    description: 'Nominal tambahan UJ yang diajukan',
+    example: '1000000.00',
+  })
   @IsNotEmpty()
   @IsNumberString()
   amount!: string;
@@ -113,7 +122,12 @@ export class CreateSpjUjAdditionalRequestDto {
 }
 
 export class ProcessAdditionalRequestDto {
-  @ApiProperty({ enum: [SpjAdditionalRequestStatus.APPROVED, SpjAdditionalRequestStatus.REJECTED] })
+  @ApiProperty({
+    enum: [
+      SpjAdditionalRequestStatus.APPROVED,
+      SpjAdditionalRequestStatus.REJECTED,
+    ],
+  })
   @IsNotEmpty()
   @IsEnum(SpjAdditionalRequestStatus)
   status!: SpjAdditionalRequestStatus;
@@ -141,7 +155,9 @@ export class ProcessAdditionalRequestDto {
   @IsUUID()
   cashAccountId?: string;
 
-  @ApiPropertyOptional({ description: 'Nomor referensi mutasi / transfer bank' })
+  @ApiPropertyOptional({
+    description: 'Nomor referensi mutasi / transfer bank',
+  })
   @IsOptional()
   @IsString()
   receiptRef?: string;
@@ -153,7 +169,10 @@ export class UjRolloverDto {
   @IsUUID()
   targetSpjId!: string;
 
-  @ApiProperty({ description: 'Nominal sisa UJ fisik yang diestafetkan', example: '2000000.00' })
+  @ApiProperty({
+    description: 'Nominal sisa UJ fisik yang diestafetkan',
+    example: '2000000.00',
+  })
   @IsNotEmpty()
   @IsNumberString()
   amount!: string;

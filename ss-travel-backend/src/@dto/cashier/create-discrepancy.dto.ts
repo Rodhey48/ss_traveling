@@ -29,29 +29,41 @@ export class CreateDiscrepancyDto {
   @IsEnum(DiscrepancySourceType)
   sourceType!: DiscrepancySourceType;
 
-  @ApiProperty({ description: 'Nominal yang seharusnya (Expected)', example: 3300000 })
+  @ApiProperty({
+    description: 'Nominal yang seharusnya (Expected)',
+    example: 3300000,
+  })
   @IsNotEmpty()
   @IsNumber()
   expectedAmount!: number;
 
-  @ApiProperty({ description: 'Nominal aktual fisik/nota sah', example: 3000000 })
+  @ApiProperty({
+    description: 'Nominal aktual fisik/nota sah',
+    example: 3000000,
+  })
   @IsNotEmpty()
   @IsNumber()
   actualAmount!: number;
 
-  @ApiPropertyOptional({ description: 'Nominal selisih (otomatis dihitung jika kosong)', example: 300000 })
+  @ApiPropertyOptional({
+    description: 'Nominal selisih (otomatis dihitung jika kosong)',
+    example: 300000,
+  })
   @IsOptional()
   @IsNumber()
   differenceAmount?: number;
 
-  @ApiPropertyOptional({ description: 'ID Kru Penanggung Jawab jika diketahui' })
+  @ApiPropertyOptional({
+    description: 'ID Kru Penanggung Jawab jika diketahui',
+  })
   @IsOptional()
   @IsUUID()
   responsibleCrewId?: string;
 
   @ApiProperty({
     description: 'Alasan atau penjelasan temuan di lapangan',
-    example: 'Struk SPBU Palimanan hilang saat pengisian solar darurat 34 liter.',
+    example:
+      'Struk SPBU Palimanan hilang saat pengisian solar darurat 34 liter.',
   })
   @IsNotEmpty()
   @IsString()

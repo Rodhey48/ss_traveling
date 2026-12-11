@@ -32,7 +32,9 @@ export class FundTransfersController {
   @Get()
   @RequirePermissions('CashBank:read')
   @ApiOperation({ summary: 'Daftar pemindahan dana' })
-  async findAll(@Query() filter: FundTransferQueryFilterDto): Promise<ResponseInterface> {
+  async findAll(
+    @Query() filter: FundTransferQueryFilterDto,
+  ): Promise<ResponseInterface> {
     const data = await this.fundTransfersService.findAll(filter);
     return { status: true, message: 'Daftar pemindahan dana', data };
   }
@@ -48,23 +50,41 @@ export class FundTransfersController {
   @Post()
   @RequirePermissions('CashBank:create')
   @ApiOperation({ summary: 'Ajukan pemindahan dana baru' })
-  async create(@Request() req, @Body() dto: CreateFundTransferDto): Promise<ResponseInterface> {
+  async create(
+    @Request() req,
+    @Body() dto: CreateFundTransferDto,
+  ): Promise<ResponseInterface> {
     const data = await this.fundTransfersService.create(req.user, dto);
-    return { status: true, message: 'Pengajuan pemindahan dana berhasil dibuat', data };
+    return {
+      status: true,
+      message: 'Pengajuan pemindahan dana berhasil dibuat',
+      data,
+    };
   }
 
   @Put(':id/approve')
   @RequirePermissions('CashBank:approve')
   @ApiOperation({ summary: 'Setujui pemindahan dana' })
-  async approve(@Param('id') id: string, @Request() req): Promise<ResponseInterface> {
+  async approve(
+    @Param('id') id: string,
+    @Request() req,
+  ): Promise<ResponseInterface> {
     const data = await this.fundTransfersService.approve(id, req.user);
-    return { status: true, message: 'Pemindahan dana berhasil disetujui & diposting', data };
+    return {
+      status: true,
+      message: 'Pemindahan dana berhasil disetujui & diposting',
+      data,
+    };
   }
 
   @Put(':id/reject')
   @RequirePermissions('CashBank:approve')
   @ApiOperation({ summary: 'Tolak pemindahan dana' })
-  async reject(@Param('id') id: string, @Request() req, @Body() dto: RejectFundTransferDto): Promise<ResponseInterface> {
+  async reject(
+    @Param('id') id: string,
+    @Request() req,
+    @Body() dto: RejectFundTransferDto,
+  ): Promise<ResponseInterface> {
     const data = await this.fundTransfersService.reject(id, req.user, dto);
     return { status: true, message: 'Pemindahan dana ditolak', data };
   }

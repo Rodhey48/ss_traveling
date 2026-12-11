@@ -11,7 +11,9 @@ export class AddTreasuryMenu1782600000000 implements MigrationInterface {
     );
 
     if (!cashierGroup || cashierGroup.length === 0) {
-      console.log('Skipping AddTreasuryMenu: Meja Kasir Pool group menu not found');
+      console.log(
+        'Skipping AddTreasuryMenu: Meja Kasir Pool group menu not found',
+      );
       return;
     }
 
@@ -44,12 +46,35 @@ export class AddTreasuryMenu1782600000000 implements MigrationInterface {
     }
 
     const targetRoles = [
-      { name: 'SUPER_ADMIN', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true } },
-      { name: 'DIRECTOR', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true } },
-      { name: 'FINANCE_MANAGER', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true } },
-      { name: 'ACCOUNTANT', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true } },
-      { name: 'FINANCE_AR_AP', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true } },
-      { name: 'POOL_CASHIER', perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: false } },
+      {
+        name: 'SUPER_ADMIN',
+        perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true },
+      },
+      {
+        name: 'DIRECTOR',
+        perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true },
+      },
+      {
+        name: 'FINANCE_MANAGER',
+        perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true },
+      },
+      {
+        name: 'ACCOUNTANT',
+        perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true },
+      },
+      {
+        name: 'FINANCE_AR_AP',
+        perms: { isRead: true, isCreate: true, isUpdate: true, isDelete: true },
+      },
+      {
+        name: 'POOL_CASHIER',
+        perms: {
+          isRead: true,
+          isCreate: true,
+          isUpdate: true,
+          isDelete: false,
+        },
+      },
     ];
 
     for (const tr of targetRoles) {
@@ -64,7 +89,15 @@ export class AddTreasuryMenu1782600000000 implements MigrationInterface {
             `INSERT INTO "role-menus" 
               ("id", "roleId", "menuId", "isRead", "isCreate", "isUpdate", "isDelete", "is_active", "createdAt", "updatedAt")
              VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW(), NOW())`,
-            [uuidv4(), rId, menuId, tr.perms.isRead, tr.perms.isCreate, tr.perms.isUpdate, tr.perms.isDelete],
+            [
+              uuidv4(),
+              rId,
+              menuId,
+              tr.perms.isRead,
+              tr.perms.isCreate,
+              tr.perms.isUpdate,
+              tr.perms.isDelete,
+            ],
           );
         }
       }
@@ -72,10 +105,14 @@ export class AddTreasuryMenu1782600000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    const menu = await queryRunner.query(`SELECT id FROM "menus" WHERE url = '/treasury' LIMIT 1`);
+    const menu = await queryRunner.query(
+      `SELECT id FROM "menus" WHERE url = '/treasury' LIMIT 1`,
+    );
     if (menu && menu.length > 0) {
       const menuId = menu[0].id;
-      await queryRunner.query(`DELETE FROM "role-menus" WHERE "menuId" = $1`, [menuId]);
+      await queryRunner.query(`DELETE FROM "role-menus" WHERE "menuId" = $1`, [
+        menuId,
+      ]);
       await queryRunner.query(`DELETE FROM "menus" WHERE id = $1`, [menuId]);
     }
   }

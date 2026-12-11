@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -14,9 +13,7 @@ import {
   CoordinatorEntity,
   CoordinatorType,
 } from '../../@models/master-rules/coordinator.entity';
-import {
-  CoordinatorFeeRuleEntity,
-} from '../../@models/master-rules/coordinator-fee-rule.entity';
+import { CoordinatorFeeRuleEntity } from '../../@models/master-rules/coordinator-fee-rule.entity';
 import { UsersEntity } from '../../@models/user/user.entity';
 import {
   CreateRestaurantDto,
@@ -82,7 +79,9 @@ export class PartnersService {
   async findOneRestaurant(id: string): Promise<RestaurantEntity> {
     const rest = await this.restaurantRepo.findOne({ where: { id } });
     if (!rest) {
-      throw new NotFoundException(`Rumah makan mitra dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Rumah makan mitra dengan ID '${id}' tidak ditemukan.`,
+      );
     }
     return rest;
   }
@@ -92,7 +91,9 @@ export class PartnersService {
       where: { code: dto.code.trim().toUpperCase() },
     });
     if (existing) {
-      throw new ConflictException(`Rumah makan dengan kode '${dto.code}' sudah terdaftar.`);
+      throw new ConflictException(
+        `Rumah makan dengan kode '${dto.code}' sudah terdaftar.`,
+      );
     }
 
     const rest = this.restaurantRepo.create({
@@ -110,7 +111,10 @@ export class PartnersService {
     return this.restaurantRepo.save(rest);
   }
 
-  async updateRestaurant(id: string, dto: UpdateRestaurantDto): Promise<RestaurantEntity> {
+  async updateRestaurant(
+    id: string,
+    dto: UpdateRestaurantDto,
+  ): Promise<RestaurantEntity> {
     const rest = await this.findOneRestaurant(id);
 
     if (dto.code && dto.code.trim().toUpperCase() !== rest.code) {
@@ -119,7 +123,9 @@ export class PartnersService {
         where: { code: codeUpper },
       });
       if (existing && existing.id !== id) {
-        throw new ConflictException(`Rumah makan dengan kode '${codeUpper}' sudah terdaftar.`);
+        throw new ConflictException(
+          `Rumah makan dengan kode '${codeUpper}' sudah terdaftar.`,
+        );
       }
       rest.code = codeUpper;
     }
@@ -132,7 +138,9 @@ export class PartnersService {
     return this.restaurantRepo.save(rest);
   }
 
-  async deleteRestaurant(id: string): Promise<{ success: boolean; message: string }> {
+  async deleteRestaurant(
+    id: string,
+  ): Promise<{ success: boolean; message: string }> {
     const rest = await this.findOneRestaurant(id);
     await this.restaurantRepo.remove(rest);
     return {
@@ -141,7 +149,10 @@ export class PartnersService {
     };
   }
 
-  async calculateMealExpense(restaurantId: string, paxCount: number): Promise<CalculatedMealResult> {
+  async calculateMealExpense(
+    restaurantId: string,
+    paxCount: number,
+  ): Promise<CalculatedMealResult> {
     const rest = await this.findOneRestaurant(restaurantId);
     const count = paxCount > 0 ? paxCount : 0;
     const rate = Number(rest.ratePerPax);
@@ -156,8 +167,10 @@ export class PartnersService {
       paxCount: count,
       totalExpense,
       settlementType: rest.settlementType,
-      requiresInvoiceAP: rest.settlementType === RestaurantSettlementType.INVOICED_MONTHLY_AP,
-      requiresCashFromCrewUJ: rest.settlementType === RestaurantSettlementType.PAID_BY_CREW_UJ,
+      requiresInvoiceAP:
+        rest.settlementType === RestaurantSettlementType.INVOICED_MONTHLY_AP,
+      requiresCashFromCrewUJ:
+        rest.settlementType === RestaurantSettlementType.PAID_BY_CREW_UJ,
     };
   }
 
@@ -165,7 +178,9 @@ export class PartnersService {
   // MASTER FIELD COORDINATORS (KORLAP)
   // ==========================================
 
-  async findAllCoordinators(filter?: CoordinatorFilterDto): Promise<CoordinatorEntity[]> {
+  async findAllCoordinators(
+    filter?: CoordinatorFilterDto,
+  ): Promise<CoordinatorEntity[]> {
     const qb = this.coordinatorRepo.createQueryBuilder('c');
 
     if (filter?.search) {
@@ -197,17 +212,23 @@ export class PartnersService {
       relations: ['feeRules'],
     });
     if (!coordinator) {
-      throw new NotFoundException(`Koordinator Lapangan dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Koordinator Lapangan dengan ID '${id}' tidak ditemukan.`,
+      );
     }
     return coordinator;
   }
 
-  async createCoordinator(dto: CreateCoordinatorDto): Promise<CoordinatorEntity> {
+  async createCoordinator(
+    dto: CreateCoordinatorDto,
+  ): Promise<CoordinatorEntity> {
     const existing = await this.coordinatorRepo.findOne({
       where: { code: dto.code.trim().toUpperCase() },
     });
     if (existing) {
-      throw new ConflictException(`Koordinator lapangan dengan kode '${dto.code}' sudah terdaftar.`);
+      throw new ConflictException(
+        `Koordinator lapangan dengan kode '${dto.code}' sudah terdaftar.`,
+      );
     }
 
     const coordinator = this.coordinatorRepo.create({
@@ -229,7 +250,10 @@ export class PartnersService {
     return this.coordinatorRepo.save(coordinator);
   }
 
-  async updateCoordinator(id: string, dto: UpdateCoordinatorDto): Promise<CoordinatorEntity> {
+  async updateCoordinator(
+    id: string,
+    dto: UpdateCoordinatorDto,
+  ): Promise<CoordinatorEntity> {
     const coordinator = await this.findOneCoordinator(id);
 
     if (dto.code && dto.code.trim().toUpperCase() !== coordinator.code) {
@@ -238,7 +262,9 @@ export class PartnersService {
         where: { code: codeUpper },
       });
       if (existing && existing.id !== id) {
-        throw new ConflictException(`Koordinator lapangan dengan kode '${codeUpper}' sudah terdaftar.`);
+        throw new ConflictException(
+          `Koordinator lapangan dengan kode '${codeUpper}' sudah terdaftar.`,
+        );
       }
       coordinator.code = codeUpper;
     }
@@ -247,20 +273,38 @@ export class PartnersService {
       ...dto,
       code: coordinator.code,
       name: dto.name !== undefined ? dto.name.trim() : coordinator.name,
-      organizationName: dto.organizationName !== undefined ? dto.organizationName?.trim() : coordinator.organizationName,
+      organizationName:
+        dto.organizationName !== undefined
+          ? dto.organizationName?.trim()
+          : coordinator.organizationName,
       phone: dto.phone !== undefined ? dto.phone.trim() : coordinator.phone,
       email: dto.email !== undefined ? dto.email?.trim() : coordinator.email,
-      area: dto.area !== undefined ? dto.area.trim().toUpperCase() : coordinator.area,
-      address: dto.address !== undefined ? dto.address?.trim() : coordinator.address,
-      bankName: dto.bankName !== undefined ? dto.bankName.trim().toUpperCase() : coordinator.bankName,
-      bankAccountNumber: dto.bankAccountNumber !== undefined ? dto.bankAccountNumber.trim() : coordinator.bankAccountNumber,
-      bankAccountHolder: dto.bankAccountHolder !== undefined ? dto.bankAccountHolder.trim() : coordinator.bankAccountHolder,
+      area:
+        dto.area !== undefined
+          ? dto.area.trim().toUpperCase()
+          : coordinator.area,
+      address:
+        dto.address !== undefined ? dto.address?.trim() : coordinator.address,
+      bankName:
+        dto.bankName !== undefined
+          ? dto.bankName.trim().toUpperCase()
+          : coordinator.bankName,
+      bankAccountNumber:
+        dto.bankAccountNumber !== undefined
+          ? dto.bankAccountNumber.trim()
+          : coordinator.bankAccountNumber,
+      bankAccountHolder:
+        dto.bankAccountHolder !== undefined
+          ? dto.bankAccountHolder.trim()
+          : coordinator.bankAccountHolder,
     });
 
     return this.coordinatorRepo.save(coordinator);
   }
 
-  async deleteCoordinator(id: string): Promise<{ success: boolean; message: string }> {
+  async deleteCoordinator(
+    id: string,
+  ): Promise<{ success: boolean; message: string }> {
     const coordinator = await this.findOneCoordinator(id);
     await this.coordinatorRepo.remove(coordinator);
     return {
@@ -280,27 +324,39 @@ export class PartnersService {
     });
   }
 
-  async findOneCoordinatorFeeRule(id: string): Promise<CoordinatorFeeRuleEntity> {
+  async findOneCoordinatorFeeRule(
+    id: string,
+  ): Promise<CoordinatorFeeRuleEntity> {
     const rule = await this.coordinatorFeeRepo.findOne({
       where: { id },
       relations: ['coordinator', 'coordinatorUser', 'route'],
     });
     if (!rule) {
-      throw new NotFoundException(`Aturan fee korlap dengan ID '${id}' tidak ditemukan.`);
+      throw new NotFoundException(
+        `Aturan fee korlap dengan ID '${id}' tidak ditemukan.`,
+      );
     }
     return rule;
   }
 
-  async createCoordinatorFeeRule(dto: CreateCoordinatorFeeRuleDto): Promise<CoordinatorFeeRuleEntity> {
+  async createCoordinatorFeeRule(
+    dto: CreateCoordinatorFeeRuleDto,
+  ): Promise<CoordinatorFeeRuleEntity> {
     if (dto.coordinatorId) {
-      const coordinator = await this.coordinatorRepo.findOne({ where: { id: dto.coordinatorId } });
+      const coordinator = await this.coordinatorRepo.findOne({
+        where: { id: dto.coordinatorId },
+      });
       if (!coordinator) {
-        throw new NotFoundException('Data Koordinator Lapangan tidak ditemukan.');
+        throw new NotFoundException(
+          'Data Koordinator Lapangan tidak ditemukan.',
+        );
       }
     }
 
     if (dto.coordinatorUserId) {
-      const user = await this.userRepo.findOne({ where: { id: dto.coordinatorUserId } });
+      const user = await this.userRepo.findOne({
+        where: { id: dto.coordinatorUserId },
+      });
       if (!user) {
         throw new NotFoundException('Pengguna korlap tidak ditemukan.');
       }
@@ -313,8 +369,12 @@ export class PartnersService {
       coordinatorId: dto.coordinatorId || undefined,
       coordinatorUserId: dto.coordinatorUserId || undefined,
       feePerPax: dto.feePerPax,
-      effectiveFrom: dto.effectiveFrom ? new Date(dto.effectiveFrom) : new Date(),
-      effectiveUntil: dto.effectiveUntil ? new Date(dto.effectiveUntil) : undefined,
+      effectiveFrom: dto.effectiveFrom
+        ? new Date(dto.effectiveFrom)
+        : new Date(),
+      effectiveUntil: dto.effectiveUntil
+        ? new Date(dto.effectiveUntil)
+        : undefined,
       isActive: dto.isActive !== undefined ? dto.isActive : true,
     });
 
@@ -328,14 +388,20 @@ export class PartnersService {
     const rule = await this.findOneCoordinatorFeeRule(id);
 
     if (dto.coordinatorId) {
-      const coordinator = await this.coordinatorRepo.findOne({ where: { id: dto.coordinatorId } });
+      const coordinator = await this.coordinatorRepo.findOne({
+        where: { id: dto.coordinatorId },
+      });
       if (!coordinator) {
-        throw new NotFoundException('Data Koordinator Lapangan tidak ditemukan.');
+        throw new NotFoundException(
+          'Data Koordinator Lapangan tidak ditemukan.',
+        );
       }
     }
 
     if (dto.coordinatorUserId) {
-      const user = await this.userRepo.findOne({ where: { id: dto.coordinatorUserId } });
+      const user = await this.userRepo.findOne({
+        where: { id: dto.coordinatorUserId },
+      });
       if (!user) {
         throw new NotFoundException('Pengguna korlap tidak ditemukan.');
       }
@@ -343,16 +409,25 @@ export class PartnersService {
 
     Object.assign(rule, {
       ...dto,
-      routeId: dto.routeId !== undefined ? (dto.routeId || null) : rule.routeId,
-      coordinatorId: dto.coordinatorId !== undefined ? (dto.coordinatorId || null) : rule.coordinatorId,
-      effectiveFrom: dto.effectiveFrom ? new Date(dto.effectiveFrom) : rule.effectiveFrom,
-      effectiveUntil: dto.effectiveUntil ? new Date(dto.effectiveUntil) : rule.effectiveUntil,
+      routeId: dto.routeId !== undefined ? dto.routeId || null : rule.routeId,
+      coordinatorId:
+        dto.coordinatorId !== undefined
+          ? dto.coordinatorId || null
+          : rule.coordinatorId,
+      effectiveFrom: dto.effectiveFrom
+        ? new Date(dto.effectiveFrom)
+        : rule.effectiveFrom,
+      effectiveUntil: dto.effectiveUntil
+        ? new Date(dto.effectiveUntil)
+        : rule.effectiveUntil,
     });
 
     return this.coordinatorFeeRepo.save(rule);
   }
 
-  async deleteCoordinatorFeeRule(id: string): Promise<{ success: boolean; message: string }> {
+  async deleteCoordinatorFeeRule(
+    id: string,
+  ): Promise<{ success: boolean; message: string }> {
     const rule = await this.findOneCoordinatorFeeRule(id);
     await this.coordinatorFeeRepo.remove(rule);
     return {
@@ -364,7 +439,11 @@ export class PartnersService {
   /**
    * Menghitung fee koordinator lapangan berdasarkan rute origin-destination.
    */
-  async getFeeForRoute(origin: string, destination: string, paxCount: number): Promise<CalculatedCoordinatorFeeResult> {
+  async getFeeForRoute(
+    origin: string,
+    destination: string,
+    paxCount: number,
+  ): Promise<CalculatedCoordinatorFeeResult> {
     const count = paxCount > 0 ? paxCount : 0;
 
     let rule = await this.coordinatorFeeRepo.findOne({
@@ -380,13 +459,16 @@ export class PartnersService {
       });
 
       if (!rule) {
-        throw new NotFoundException(`Aturan fee korlap untuk rute '${origin}-${destination}' tidak ditemukan.`);
+        throw new NotFoundException(
+          `Aturan fee korlap untuk rute '${origin}-${destination}' tidak ditemukan.`,
+        );
       }
     }
 
     const feePerPax = Number(rule.feePerPax);
     const totalFee = feePerPax * count;
-    const coordinatorName = rule.coordinator?.name || rule.coordinatorUser?.name;
+    const coordinatorName =
+      rule.coordinator?.name || rule.coordinatorUser?.name;
 
     return {
       origin: rule.origin,

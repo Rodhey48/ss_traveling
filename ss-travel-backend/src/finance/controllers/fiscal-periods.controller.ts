@@ -55,8 +55,13 @@ export class FiscalPeriodsController {
 
   @Post('years')
   @RequirePermissions('FiscalPeriods:create')
-  @ApiOperation({ summary: 'Buka tahun fiskal baru (otomatis menghasilkan 12 periode bulanan)' })
-  async createYear(@Body() dto: CreateFiscalYearDto): Promise<ResponseInterface> {
+  @ApiOperation({
+    summary:
+      'Buka tahun fiskal baru (otomatis menghasilkan 12 periode bulanan)',
+  })
+  async createYear(
+    @Body() dto: CreateFiscalYearDto,
+  ): Promise<ResponseInterface> {
     const data = await this.fiscalPeriodsService.createFiscalYear(dto);
     return {
       status: true,
@@ -68,7 +73,9 @@ export class FiscalPeriodsController {
   @Get()
   @RequirePermissions('FiscalPeriods:read')
   @ApiOperation({ summary: 'Daftar periode fiskal bulanan' })
-  async findAllPeriods(@Query() filter: FiscalPeriodQueryFilterDto): Promise<ResponseInterface> {
+  async findAllPeriods(
+    @Query() filter: FiscalPeriodQueryFilterDto,
+  ): Promise<ResponseInterface> {
     const data = await this.fiscalPeriodsService.findAllPeriods(filter);
     return {
       status: true,
@@ -91,14 +98,20 @@ export class FiscalPeriodsController {
 
   @Patch(':id/status')
   @RequirePermissions('FiscalPeriods:update')
-  @ApiOperation({ summary: 'Ubah status periode fiskal (CLOSING, CLOSED, REOPENED)' })
+  @ApiOperation({
+    summary: 'Ubah status periode fiskal (CLOSING, CLOSED, REOPENED)',
+  })
   async updatePeriodStatus(
     @Param('id') id: string,
     @Body() dto: UpdateFiscalPeriodStatusDto,
     @Req() req: RequestInterface,
   ): Promise<ResponseInterface> {
     const userId = req.user?.id;
-    const data = await this.fiscalPeriodsService.updatePeriodStatus(id, dto, userId);
+    const data = await this.fiscalPeriodsService.updatePeriodStatus(
+      id,
+      dto,
+      userId,
+    );
     return {
       status: true,
       message: `Status periode '${data.name}' berhasil diubah menjadi ${data.status}.`,

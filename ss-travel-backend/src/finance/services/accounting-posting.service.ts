@@ -47,7 +47,9 @@ export class AccountingPostingService {
     actorId?: string,
     entityManager?: EntityManager,
   ): Promise<JournalEntryEntity> {
-    const executePosting = async (manager: EntityManager): Promise<JournalEntryEntity> => {
+    const executePosting = async (
+      manager: EntityManager,
+    ): Promise<JournalEntryEntity> => {
       // 1. Validasi Idempotency Key
       if (dto.idempotencyKey) {
         const existingEvent = await manager.findOne(AccountingEventEntity, {
@@ -62,11 +64,15 @@ export class AccountingPostingService {
       }
 
       // 2. Validasi Periode Fiskal Terbuka
-      const period = await this.fiscalPeriodsService.findOpenPeriodForDate(dto.journalDate);
+      const period = await this.fiscalPeriodsService.findOpenPeriodForDate(
+        dto.journalDate,
+      );
 
       // 3. Validasi Minimal Baris Jurnal
       if (!dto.lines || dto.lines.length < 2) {
-        throw new BadRequestException('Jurnal minimal harus memiliki 2 baris (Debit & Kredit).');
+        throw new BadRequestException(
+          'Jurnal minimal harus memiliki 2 baris (Debit & Kredit).',
+        );
       }
 
       // 4. Validasi Baris Debit & Kredit
@@ -79,7 +85,10 @@ export class AccountingPostingService {
         accountIds.add(line.accountId);
 
         // Nilai tidak boleh negatif
-        if (MoneyHelper.isLessThan(line.debit, 0) || MoneyHelper.isLessThan(line.credit, 0)) {
+        if (
+          MoneyHelper.isLessThan(line.debit, 0) ||
+          MoneyHelper.isLessThan(line.credit, 0)
+        ) {
           throw new BadRequestException(
             `Baris ke-${i + 1}: Nilai debit atau kredit tidak boleh bernilai negatif.`,
           );
@@ -96,7 +105,10 @@ export class AccountingPostingService {
         }
 
         // Minimal salah satu harus > 0
-        if (MoneyHelper.isEqual(line.debit, 0) && MoneyHelper.isEqual(line.credit, 0)) {
+        if (
+          MoneyHelper.isEqual(line.debit, 0) &&
+          MoneyHelper.isEqual(line.credit, 0)
+        ) {
           throw new BadRequestException(
             `Baris ke-${i + 1}: Setiap baris jurnal harus memiliki nominal debit atau kredit lebih dari 0.`,
           );
@@ -112,7 +124,9 @@ export class AccountingPostingService {
       });
 
       if (accounts.length !== accountIds.size) {
-        throw new BadRequestException('Satu atau lebih akun COA pada baris jurnal tidak ditemukan.');
+        throw new BadRequestException(
+          'Satu atau lebih akun COA pada baris jurnal tidak ditemukan.',
+        );
       }
 
       for (const account of accounts) {
@@ -131,7 +145,9 @@ export class AccountingPostingService {
       // 6. Validasi Keseimbangan Jurnal (Debit == Kredit)
       if (!MoneyHelper.isBalanced(debits, credits)) {
         const totalDebitStr = MoneyHelper.formatRupiah(MoneyHelper.sum(debits));
-        const totalCreditStr = MoneyHelper.formatRupiah(MoneyHelper.sum(credits));
+        const totalCreditStr = MoneyHelper.formatRupiah(
+          MoneyHelper.sum(credits),
+        );
         throw new BadRequestException(
           `Jurnal tidak seimbang! Total Debit (${totalDebitStr}) tidak sama dengan Total Kredit (${totalCreditStr}).`,
         );
@@ -147,14 +163,15 @@ export class AccountingPostingService {
       const periodKey = `${yearPart}${monthPart}`;
       const prefix = `JV/${periodKey}`;
 
-      const journalNo = await this.documentSequenceService.getNextDocumentNumber(
-        'JOURNAL_ENTRY',
-        periodKey,
-        prefix,
-        4,
-        dto.companyId,
-        manager,
-      );
+      const journalNo =
+        await this.documentSequenceService.getNextDocumentNumber(
+          'JOURNAL_ENTRY',
+          periodKey,
+          prefix,
+          4,
+          dto.companyId,
+          manager,
+        );
 
       // 8. Simpan Header Jurnal
       const journalEntry = manager.create(JournalEntryEntity, {
@@ -247,7 +264,9 @@ export class AccountingPostingService {
     const skip = (page - 1) * limit;
 
     const sortField =
-      filter.sortBy === 'createdAt' ? 'journal.createdAt' : 'journal.journalDate';
+      filter.sortBy === 'createdAt'
+        ? 'journal.createdAt'
+        : 'journal.journalDate';
     const sortDirection =
       filter.sortOrder?.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 

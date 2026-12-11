@@ -36,12 +36,14 @@ export class ApController {
   @Get('unbilled-spjs/:restaurantId')
   @RequirePermissions('ApInvoices:read')
   @ApiOperation({
-    summary: 'Tarik daftar SPJ AKAP yang belum pernah ditagihkan oleh restoran mitra (Anti-Double Billing)',
+    summary:
+      'Tarik daftar SPJ AKAP yang belum pernah ditagihkan oleh restoran mitra (Anti-Double Billing)',
   })
   async findUnbilledSpjs(
     @Param('restaurantId') restaurantId: string,
   ): Promise<ResponseInterface> {
-    const data = await this.apService.findUnbilledSpjsForRestaurant(restaurantId);
+    const data =
+      await this.apService.findUnbilledSpjsForRestaurant(restaurantId);
     return {
       status: true,
       message: 'Berhasil memuat daftar SPJ belum ditagih untuk restoran mitra',
@@ -68,7 +70,9 @@ export class ApController {
 
   @Post('invoices')
   @RequirePermissions('ApInvoices:create')
-  @ApiOperation({ summary: 'Buat tagihan AP umum (Bengkel, Derek, Komisi Agen)' })
+  @ApiOperation({
+    summary: 'Buat tagihan AP umum (Bengkel, Derek, Komisi Agen)',
+  })
   async createInvoice(
     @Body() dto: CreateApInvoiceDto,
     @Req() req: RequestInterface,
@@ -84,7 +88,9 @@ export class ApController {
   @Get('invoices')
   @RequirePermissions('ApInvoices:read')
   @ApiOperation({ summary: 'Daftar tagihan AP dengan filter dan paginasi' })
-  async findAllInvoices(@Query() query: ApInvoiceQueryDto): Promise<ResponseInterface> {
+  async findAllInvoices(
+    @Query() query: ApInvoiceQueryDto,
+  ): Promise<ResponseInterface> {
     const result = await this.apService.findAllInvoices(query);
     return {
       status: true,
@@ -95,7 +101,9 @@ export class ApController {
 
   @Get('invoices/:id')
   @RequirePermissions('ApInvoices:read')
-  @ApiOperation({ summary: 'Detail tagihan AP beserta rincian dan alokasi pembayaran' })
+  @ApiOperation({
+    summary: 'Detail tagihan AP beserta rincian dan alokasi pembayaran',
+  })
   async findInvoiceById(@Param('id') id: string): Promise<ResponseInterface> {
     const data = await this.apService.findInvoiceById(id);
     return {
@@ -158,7 +166,9 @@ export class ApController {
   @Get('payments')
   @RequirePermissions('ApInvoices:read')
   @ApiOperation({ summary: 'Riwayat pembayaran tagihan AP' })
-  async findAllPayments(@Query() query: ApPaymentQueryDto): Promise<ResponseInterface> {
+  async findAllPayments(
+    @Query() query: ApPaymentQueryDto,
+  ): Promise<ResponseInterface> {
     const result = await this.apService.findAllPayments(query);
     return {
       status: true,

@@ -83,11 +83,11 @@ export enum FundTransferStatus {
 }
 
 export enum FundTransferType {
-  MAIN_TO_OPS = 'MAIN_TO_OPS',       // Dropping dana dari Induk ke Operasional
-  OPS_TO_OPS = 'OPS_TO_OPS',         // Pemindahan antar rekening Operasional
-  POOL_TO_MAIN = 'POOL_TO_MAIN',     // Setoran dari Kas Pool ke Rekening Induk
-  OPS_TO_POOL = 'OPS_TO_POOL',       // Tarik tunai dari Bank Operasional ke Kas Pool
-  MAIN_TO_POOL = 'MAIN_TO_POOL',     // Tarik tunai dari Bank Induk ke Kas Pool
+  MAIN_TO_OPS = 'MAIN_TO_OPS', // Dropping dana dari Induk ke Operasional
+  OPS_TO_OPS = 'OPS_TO_OPS', // Pemindahan antar rekening Operasional
+  POOL_TO_MAIN = 'POOL_TO_MAIN', // Setoran dari Kas Pool ke Rekening Induk
+  OPS_TO_POOL = 'OPS_TO_POOL', // Tarik tunai dari Bank Operasional ke Kas Pool
+  MAIN_TO_POOL = 'MAIN_TO_POOL', // Tarik tunai dari Bank Induk ke Kas Pool
   OTHER = 'OTHER',
 }
 
@@ -97,5 +97,3 @@ export enum TemplateDocumentType {
   BKK_DISBURSEMENT = 'BKK_DISBURSEMENT',
   BKM_RECEIPT = 'BKM_RECEIPT',
 }
-
-
