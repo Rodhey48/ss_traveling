@@ -2,6 +2,17 @@
 
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
+### 2026-12-11: Modularisasi Frontend — Dekomposisi Halaman Pengaturan Struktur Organisasi & Dimensi (Tahap 8)
+- **Dekomposisi Modul Struktur Organisasi (`src/pages/organization/index.tsx`)**:
+  - Memecah file monolitik **1.208 baris** menjadi file container ringkas **498 baris** (-59%) dengan 5 sub-komponen terisolasi di `components/`:
+    * `components/organization-metrics.tsx` (120 baris): 4 KPI Summary Cards (Entitas Perusahaan, Lini Unit Bisnis, Pusat Biaya / Cost Center, dan Pusat Laba / Profit Center) lengkap dengan skeleton loading state.
+    * `components/company-profile-tab.tsx` (256 baris): Tab 1 Profil Perusahaan dengan form legalitas, kontak telepon/WhatsApp, email resmi korporat, alamat kantor pusat/pool utama, mata uang, zona waktu, website resmi, dan tombol simpan profil.
+    * `components/business-units-tab.tsx` (212 baris): Tab 2 Unit Bisnis dengan live debounced search (300ms), tabel kode unit, nama, deskripsi layanan, badge status aktif, aksi edit/hapus, serta empty state responsif.
+    * `components/cost-centers-tab.tsx` (256 baris): Tab 3 Cost Centers dengan live debounced search, dropdown filter tingkatan induk (Parent Cost Center), tabel pusat biaya, badge induk, keterangan alokasi, aksi edit/hapus, dan empty state.
+    * `components/profit-centers-tab.tsx` (250 baris): Tab 4 Profit Centers dengan live debounced search, dropdown filter penautan Unit Bisnis, tabel pusat laba, badge unit bisnis, keterangan analisis margin, aksi edit/hapus, dan empty state.
+  - Zero Business Logic Mutation: Seluruh mekanisme CRUD entitas perusahaan, unit bisnis operasional, hierarki cost center, dan profit center 100% utuh dan identik.
+  - Verifikasi: `yarn build` sukses 100% (`built in 1.46s`, chunk `organization-*.js` 42.43 kB), seluruh 38 test suites backend (316 unit tests) lulus 100%.
+
 ### 2026-12-11: Modularisasi Frontend — Dekomposisi Halaman Restoran Mitra & Koordinator Lapangan (Tahap 7)
 - **Dekomposisi Modul Mitra & Korlap (`src/pages/partners/index.tsx`)**:
   - Memecah file monolitik **1.361 baris** menjadi file container ringkas **668 baris** (-51%) dengan 5 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.ts`:
