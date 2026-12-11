@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { JournalEntry } from '@/types';
-import { getNonManualReversalInfo } from '../index';
+import { getNonManualReversalInfo } from '../utils';
 
 interface JournalDetailModalProps {
   isOpen: boolean;

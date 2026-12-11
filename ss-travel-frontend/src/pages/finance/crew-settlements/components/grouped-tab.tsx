@@ -55,7 +55,7 @@ export const GroupedTab: React.FC<GroupedTabProps> = ({
                     key={idx}
                     className="flex items-center justify-between text-[11px] pb-1 border-b border-slate-200/60 dark:border-zinc-700/60 last:border-0 last:pb-0"
                   >
-                    <span className="text-muted-foreground truncate max-w-[180px]">
+                    <span className="text-muted-foreground truncate max-w-45">
                       {item.categoryLabel} ({item.spjNo})
                     </span>
                     <span className="font-mono font-semibold text-foreground">

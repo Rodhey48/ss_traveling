@@ -2,6 +2,18 @@
 
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
+### 2026-12-11: Modularisasi Frontend — Dekomposisi Halaman Buku Jurnal Umum GL (Tahap 11)
+- **Dekomposisi Modul Buku Jurnal Umum (`src/pages/journals/index.tsx`)**:
+  - Memecah file monolitik **1.114 baris** menjadi file container ringkas **396 baris** (-64%) dengan 5 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.ts`:
+    * `components/journal-metrics.tsx` (94 baris): 3 KPI Summary Cards (Total Jurnal Terdata, Akumulasi Nominal Seimbang Debit = Kredit, dan Jurnal Dibalik / Reversed) lengkap dengan skeleton loading state.
+    * `components/journal-sop-banner.tsx` (100 baris): Accordion interaktif panduan edukasi SOP Penggunaan Jurnal (95% Jurnal Dibuat Otomatis Sistem vs Larangan Input Biaya Operasional Bus via Jurnal Manual).
+    * `components/journal-filter-bar.tsx` (362 baris): Toolbar filter 2-baris (debounced search 300ms, filter status POSTED/REVERSED, filter sumber transaksi SPJ/AR/AP/CASH/BANK/SETTLEMENT/PERIOD_CLOSING, filter unit bisnis AKAP/WISATA, tanggal mulai/selesai kalender bulan berjalan, pengurutan journalDate/createdAt ASC/DESC, reset filter bulan berjalan, dan tombol lihat semua).
+    * `components/journal-table.tsx` (489 baris): Tabel utama jurnal GL dengan header sortable interaktif (tanggal transaksi & waktu input), kolom unit bisnis dinamis (AKAP, Wisata, Kantor Pusat), badge sumber transaksi, uraian baris, total nominal transaksi, status badge, tombol lihat detail, tombol reversal manual (khusus `MANUAL`), tooltip guard edukatif reversal non-manual (operasional), paginasi server-side lengkap (10, 15, 25, 50, 100 baris per halaman), skeleton rows, dan empty state.
+    * `components/journal-detail-modal.tsx`: Diselaraskan untuk mengimpor helper `getNonManualReversalInfo` dari `utils.ts`.
+    * `utils.ts` (76 baris): Helper terpusat `getCurrentMonthRange`, `getNonManualReversalInfo`, `formatRupiah`, dan `getSourceBadgeColor`.
+  - Zero Business Logic Mutation: Seluruh aturan isolasi unit bisnis, perlindungan reversal jurnal operasional, audit trail GL, dan format modal 100% utuh dan identik.
+  - Verifikasi: `yarn build` sukses 100% (`built in 1.16s`, chunk `journals-*.js` 71.41 kB / 15.92 kB gzip), seluruh 38 test suites backend (316 unit tests) lulus 100%.
+
 ### 2026-12-11: Modularisasi Frontend — Dekomposisi Halaman Meja Kasir Pool & Rekonsiliasi Kas Kru (Tahap 10)
 - **Dekomposisi Modul Meja Kasir Pool (`src/pages/cashier/index.tsx`)**:
   - Memecah file monolitik **1.122 baris** menjadi file container ringkas **478 baris** (-57%) dengan 5 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.ts`:
