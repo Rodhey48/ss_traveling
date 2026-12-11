@@ -2,6 +2,19 @@
 
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
+### 2026-12-11: Modularisasi Frontend — Dekomposisi Halaman Meja Kasir Pool & Rekonsiliasi Kas Kru (Tahap 10)
+- **Dekomposisi Modul Meja Kasir Pool (`src/pages/cashier/index.tsx`)**:
+  - Memecah file monolitik **1.122 baris** menjadi file container ringkas **478 baris** (-57%) dengan 5 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.ts`:
+    * `components/cashier-metrics.tsx` (125 baris): 4 KPI Summary Cards (SPJ Siap Rekonsiliasi, Temuan Selisih Kasus Investigasi FM, Settlement Terverifikasi, dan Kas Fisik Masuk BKM) lengkap dengan skeleton loading state.
+    * `components/anti-netting-banner.tsx` (29 baris): Accordion interaktif SOP edukasi Prinsip Dua Kantong Kas Kru (Anti-Netting).
+    * `components/cashier-filter-bar.tsx` (162 baris): Toolbar pencarian debounced (300ms) untuk no SPJ/settlement/bus, filter rentang tanggal dinamis per tab, selector urutan ASC/DESC, reset filter, dan teks indikator item.
+    * `components/pending-spjs-tab.tsx` (269 baris): Tab 1 SPJ Siap Rekonsiliasi dengan tabel SPJ kepulangan bus (no SPJ, jam tiba, armada, rute PP, kru dinas, status finansial), tombol "Buka Rekonsiliasi Kasir", paginasi server-side lengkap, skeleton loading, dan empty state.
+    * `components/settlements-tab.tsx` (289 baris): Tab 2 Riwayat Dokumen Settlement dengan tabel hasil rekonsiliasi (no settlement, SPJ/bus, status kantong 1 UJ, status kantong 2 setoran, total kas BKM, total kas bayar kru BKK, nomor voucher BKM/BKK), tombol Unblock Tutup Buku Bulanan (akun 11999), tombol Cetak BKM, paginasi lengkap, skeleton rows, dan empty state.
+    * `components/discrepancies-tab.tsx` (275 baris): Tab 3 Pusat Investigasi Selisih (FM Hub) dengan banner panduan SoD Skenario 4, tabel temuan selisih kas fisik kru (nomor selisih, tanggal, SPJ/armada, kategori sumber, nominal selisih, alasan supir/catatan GPS, status resolusi, keputusan FM), tombol "Putusan FM", paginasi lengkap, skeleton rows, dan empty state.
+    * `utils.ts` (17 baris): Helper terpusat `formatRupiah` dan `formatDate`.
+  - Zero Business Logic Mutation: Seluruh workflow rekonsiliasi Dua Kantong Kas Kru, unblocking akun penampung 11999, otorisasi putusan FM Lapis 2, dan modal BKM/BKK 100% utuh dan identik.
+  - Verifikasi: `yarn build` sukses 100% (`built in 1.58s`, chunk `cashier-*.js` 79.25 kB), seluruh 38 test suites backend (316 unit tests) lulus 100%.
+
 ### 2026-12-11: Modularisasi Frontend — Dekomposisi Halaman Matriks Tarif & Kalender Musim Tiket (Tahap 9)
 - **Dekomposisi Modul Tarif Tiket (`src/pages/fares/index.tsx`)**:
   - Memecah file monolitik **1.162 baris** menjadi file container ringkas **552 baris** (-52%) dengan 4 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.ts`:
