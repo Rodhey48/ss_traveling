@@ -2,6 +2,19 @@
 
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
+### 2026-12-11: Modularisasi Frontend — Dekomposisi Modal Booking & Perencanaan Jadwal Dinas (Tahap 6)
+- **Dekomposisi Modal Jadwal Bus (`src/pages/schedules/components/schedule-modal.tsx`)**:
+  - Memecah file monolitik **1.365 baris** menjadi file container ringkas **737 baris** (-46%) dengan 5 sub-komponen seksi di `components/schedule-modal/` dan 1 file utilitas `utils.ts`:
+    * `schedule-modal/locked-banner.tsx` (38 baris): Banner audit jadwal terkunci (*Read-Only*) saat ber-SPJ aktif atau berstatus non-DRAFT (`IN_PROGRESS`, `COMPLETED`, `CANCELLED`).
+    * `schedule-modal/timing-section.tsx` (232 baris): Pemilih jenis layanan (`AKAP` vs `WISATA`), tanggal & jam terpisah 24-jam untuk keberangkatan & kepulangan, bar kalkulasi total pemakaian bus ($N$ Hari $N$ Malam dan estimasi jam operasi), serta tombol preset cepat durasi wisata (`1 Hari PP`, `2D1N`, `3D2N`, `5D4N`).
+    * `schedule-modal/route-section.tsx` (172 baris): Dropdown master trayek rute resmi, kartu banner detail rute (kode trayek, nama, estimasi jarak KM & jam, via jalur singgah), tombol 1-klik reset ke input bebas, serta field kota asal & kota tujuan.
+    * `schedule-modal/charter-section.tsx` (198 baris): Seksi khusus pariwisata dengan dropdown leads CRM pelanggan terdaftar B2B, tombol 1-klik `+ Klien Baru` (`QuickCustomerModal`), input nominal total kontrak sewa format Rupiah otomatis, data nama & nomor WhatsApp PIC rombongan, serta catatan alamat penjemputan.
+    * `schedule-modal/plotting-section.tsx` (344 baris): Plotting armada bus tertugaskan (dengan tombol reset pilihan), penugasan 3 personel kru (Driver 1 Utama, Driver 2 Cadangan, Kondektur/Helper) dengan tombol lepas mandiri, tombol `⚡ Cek Bentrok & Buffer Rest`, serta widget peringatan bentrok operasional dan buffer rest time minimal 3 jam.
+    * `schedule-modal/footer-actions.tsx` (125 baris): Bilah footer terpadu berisi tombol direct link ke Keuangan SPJ (`/spjs/:id/finance`), link ke Daftar SPJ, tombol Kunci Jadwal (`confirm`), tombol Review & Terbitkan SPJ, tombol Batal/Tutup, dan tombol Simpan.
+    * `schedule-modal/utils.ts` (15 baris): Helper terpusat `splitIsoToDateAndTime`.
+  - Zero Business Logic Mutation: Seluruh rumus kalkulasi durasi sewa, validasi waktu tidak valid, penolakan bentrok jadwal armada/kru, warning buffer rest time 180 menit, dan mekanisme penguncian jadwal Read-Only 100% utuh dan identik.
+  - Verifikasi: `yarn build` sukses 100% (`built in 1.63s`), seluruh 38 test suites backend (316 unit tests) lulus 100%.
+
 ### 2026-12-11: Modularisasi Frontend — Dekomposisi Modul Tagihan Restoran Servis Makan (Tahap 5)
 - **Dekomposisi Modul Restoran Mitra (`src/pages/finance/restaurant-settlements/index.tsx`)**:
   - Memecah file monolitik **1.173 baris** menjadi file container ringkas **468 baris** (-60%) dengan 4 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.ts`:
