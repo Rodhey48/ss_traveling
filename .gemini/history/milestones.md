@@ -2,6 +2,19 @@
 
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
+### 2026-12-11: Modularisasi Frontend — Dekomposisi Halaman Restoran Mitra & Koordinator Lapangan (Tahap 7)
+- **Dekomposisi Modul Mitra & Korlap (`src/pages/partners/index.tsx`)**:
+  - Memecah file monolitik **1.361 baris** menjadi file container ringkas **668 baris** (-51%) dengan 5 sub-komponen terisolasi di `components/` dan 1 file utilitas `utils.ts`:
+    * `components/partner-metrics.tsx` (133 baris): 4 KPI Summary Cards (Rumah Makan Mitra, Tarif Servis Makan per Pax, Koordinator Lapangan, dan Aturan Fee per Rute) lengkap dengan skeleton loading state.
+    * `components/restaurants-tab.tsx` (258 baris): Tab 1 Rumah Makan Servis Makan dengan filter kota wilayah, metode settlement pembayaran (Tagihan AP Bulanan vs Tunai Kas UJ Kru), live debounced search (300ms), dan tabel daftar restoran mitra beserta aksi CRUD.
+    * `components/master-coordinators-subtab.tsx` (274 baris): Subtab 1 Koordinator Lapangan dengan filter tipe entitas (Paguyuban/Organisasi vs Personal), pencarian PIC/rekening, tabel master koordinator dengan tautan langsung WhatsApp, kartu rekening bank tujuan transfer, dan aksi CRUD.
+    * `components/coordinator-rules-subtab.tsx` (274 baris): Subtab 2 Aturan Tarif Fee per Rute dengan filter asal/tujuan rute, filter status, tabel aturan fee korlap (trayek asal-tujuan, master rute, koordinator penerima/rekening bank, besaran fee per pax tiket), dan aksi CRUD.
+    * `components/coordinators-tab.tsx` (136 baris): Container Tab 2 dengan segmented switcher responsif untuk navigasi instan antara Master Koordinator dan Aturan Tarif Rute.
+    * `components/simulation-tab.tsx` (294 baris): Tab 3 Simulator Pengeluaran dengan Kalkulator Servis Makan Penumpang (Addendum v1.9) dan Kalkulator Fee Koordinator Lapangan Rute Perjalanan per lembar tiket.
+    * `utils.ts` (7 baris): Helper terpusat `formatCurrency`.
+  - Zero Business Logic Mutation: Seluruh fungsi kalkulasi beban konsumsi, fee korlap per pax tiket, validasi modal form, integrasi WhatsApp, dan konfirmasi hapus 100% utuh dan identik.
+  - Verifikasi: `yarn build` sukses 100% (`built in 1.68s`), seluruh 38 test suites backend (316 unit tests) lulus 100%.
+
 ### 2026-12-11: Modularisasi Frontend — Dekomposisi Modal Booking & Perencanaan Jadwal Dinas (Tahap 6)
 - **Dekomposisi Modal Jadwal Bus (`src/pages/schedules/components/schedule-modal.tsx`)**:
   - Memecah file monolitik **1.365 baris** menjadi file container ringkas **737 baris** (-46%) dengan 5 sub-komponen seksi di `components/schedule-modal/` dan 1 file utilitas `utils.ts`:
