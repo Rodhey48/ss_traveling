@@ -1,5 +1,27 @@
 # Project Milestones: SS Traveling
 
+## Phase 9: Transactional Email Infrastructure & Resend Integration (Completed — 2026-12-14)
+
+### 2026-12-14: Integrasi Resend Email Service & Desain Template Resmi (BE)
+- **Backend Email Infrastructure (`ss-travel-backend`)**:
+  - Mengintegrasikan package resmi `resend` via Yarn.
+  - Menyiapkan variabel konfigurasi di `.env` dan `.env.example`: `MAIL_DRIVER=resend`, `RESEND_API_KEY`, `MAIL_FROM="PT SS Travelink Official <onboarding@resend.dev>"`, dan `FRONTEND_URL`.
+  - Membangun `MailModule` dan `MailService` di `src/mail/`:
+    * Multi-driver architecture: Mode `resend` (pengiriman live via Resend API) dan fallback otomatis ke `log` simulation (mencetak isi email di terminal konsol bila API key kosong atau mode offline dev).
+    * `sendMail`: Pengiriman email HTML/teks umum dengan penanganan error terstruktur dan logging.
+    * `sendPasswordResetEmail`: Pengiriman tautan atur ulang kata sandi dengan token terenkripsi dan batas kedaluwarsa 30 menit.
+    * `sendPaymentConfirmationEmail`: Pengiriman tanda terima kuitansi/faktur pelunasan invoice berbadge LUNAS.
+  - Membangun Template Email HTML Responsif (`src/mail/templates/email-templates.ts`):
+    * Tema resmi PT SS Travelink Official (Obsidian & Emerald accent).
+    * Template Reset Password: Sapaan personal, tombol aksi atur ulang kata sandi bergradien zamrud, kotak peringatan kedaluwarsa waktu, dan footer legalitas pool Rempoa.
+    * Template Konfirmasi Pembayaran: Ringkasan tagihan (Nomor Faktur, Tanggal, Layanan, Armada Bus, Total Nominal Rupiah, Badge Status LUNAS), tombol tautan faktur, dan catatan akuntansi resmi.
+  - Pengujian & Verifikasi:
+    * 8 unit test di `mail.service.spec.ts` lulus 100%.
+    * Seluruh 41 test suites backend (344 unit tests) lulus 100% bebas error.
+    * Uji coba live API Resend sukses 100%:
+      - Pengujian template reset password sukses terkirim ke `rodhey1908@gmail.com` [ID: `01a272ad-30c7-7bfc-9311-2514e54898ec`].
+      - Pengujian template konfirmasi pembayaran faktur sukses terkirim ke `rodhey1908@gmail.com` [ID: `01a272ae-dbec-77fe-bbff-0b2c4a597310`].
+
 ## Phase 8: Cloud Infrastructure & Google Cloud Storage Media Engine (Completed — 2026-12-14)
 
 ### 2026-12-14: Integrasi Google Cloud Storage & Fitur Upload Galeri Foto Armada Bus (BE + FE)
