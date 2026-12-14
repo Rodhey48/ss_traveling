@@ -24,9 +24,15 @@
   - Build dan push ke Artifact Registry via Google Cloud Build.
   - Deploy ke Cloud Run dengan spesifikasi hemat biaya: `min-instances=0`, `max-instances=2`, `memory=512Mi`, `cpu=1`.
   - URL Resmi Live: `https://ss-travel-landing-831269165580.asia-southeast2.run.app`.
-- **Verifikasi Live**:
+- **Verifikasi Live & Integrasi Custom Domain (Cloudflare Edge Routing)**:
+  - Sukses memetakan domain kustom `rodhey.id` ke seluruh layanan Cloud Run via Cloudflare Worker Router (`ss-travel-router`):
+    - **Landing Page Publik**: `https://ss-travel.rodhey.id` (HTTP/2 200 OK)
+    - **Web ERP Internal**: `https://ss-travel-app.rodhey.id` (HTTP/2 200 OK)
+    - **Backend REST API**: `https://ss-travel-api.rodhey.id` (HTTP/2 200 OK)
+  - Diperbarui konfigurasi CORS & env var backend `FRONTEND_URL=https://ss-travel-app.rodhey.id`.
+  - Rebuild dan redeploy image frontend ERP dan landing page dengan target API `https://ss-travel-api.rodhey.id`.
   - Login via API live sukses 100% (`director@sstravel.com`).
-  - Frontend web ERP dan Landing Page mengembalikan status HTTP/2 200 OK dengan sertifikat SSL resmi Google Cloud.
+  - Frontend web ERP dan Landing Page mengembalikan status HTTP/2 200 OK dengan sertifikat SSL resmi Google Cloud & Cloudflare Edge.
 
 ## Phase 9: Transactional Email Infrastructure & Resend Integration (Completed — 2026-12-14)
 

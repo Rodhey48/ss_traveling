@@ -8,7 +8,7 @@ RUN yarn install --frozen-lockfile
 
 COPY . .
 
-ARG VITE_API_URL="https://ss-travel-api-831269165580.asia-southeast2.run.app/"
+ARG VITE_API_URL="https://ss-travel-api.rodhey.id/"
 ARG VITE_STORAGE_SECRET="ss-travel-secure-storage-secret-key-2026"
 ARG VITE_THEME_STORAGE_KEY="ss-travel-theme"
 ARG VITE_APP_NAME="SS TRAVELINK"
