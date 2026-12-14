@@ -29,19 +29,24 @@ Transformasi operasional manual (Excel/kertas) menjadi sistem ERP berbasis web y
 10. **Layanan Gelondongan Mitra:** Uang koordinasi lapangan per leg (`/finance/coordination-fees`) dan servis makan restoran gelondongan (`/finance/restaurant-settlements`) dengan bulk bank transfer dan generator pesan WhatsApp.
 11. **Laporan & Tutup Buku:** Trip Profitability dual-view (Per Bus vs Per Kelompok Perjalanan Skenario 3), General Ledger 4-Tab (GL, Neraca Saldo, Laba Rugi Komprehensif, Neraca Keuangan), Meja Tutup Buku Bulanan 6-point audit checklist.
 12. **Template Transaksi Dinamis & Guardrails Dimensi (`/finance/transaction-templates`):** Engine template transaksi untuk AP, AR, dan Kas Kecil dengan seeding 16 template standar operasional bus, penegakan dimensi akuntansi wajib (`vehicleId`, `tripId`, `costCenterId`, `recipient/vendor`), auto-populate COA, dan integrasi modal input.
+13. **Cloud Media Engine & Google Cloud Storage (Phase 8):** Multi-driver storage modular (`gcs` & `local`), upload galeri armada bus dengan drag-and-drop dropzone, sanitasi nama berkas dan UUID unik anti-tabrakan, dan pembersihan otomatis saat hapus foto armada.
+14. **Email Transaksional & Resend Service (Phase 9):** Integrasi Resend API resmi, template email HTML responsif bermerek PT SS Travelink Official (Obsidian & Emerald accent), pengiriman tautan reset password dan tanda terima konfirmasi pembayaran faktur.
+15. **Production Cloud Infrastructure GCP Cloud Run (Phase 10):** Arsitektur serverless di region Jakarta (`asia-southeast2`): Database Cloud SQL PostgreSQL 17 (`ss-travel-db`), Backend NestJS API (`ss-travel-api`), Frontend ERP Web (`ss-travel-web`), dan Landing Page Publik Next.js (`ss-travel-landing`) dengan auto-scaling hemat biaya (`min-instances=0`).
 
 ---
 
 ## 5. Status Verifikasi Kualitas
-*   **Backend Unit Tests:** 38 Test Suites, 312 Tests Passing 100%.
+*   **Backend Unit Tests:** 41 Test Suites, 344 Tests Passing 100%.
 *   **Backend E2E Tests:** 6 Test Suites, 44 Tests Passing 100%.
 *   **Backend Build:** `yarn build` NestJS sukses 100%.
 *   **Frontend Build:** `yarn build` Vite React sukses 100% (0 errors, 0 warnings).
+*   **Landing Page Build:** `yarn build` Next.js 16 sukses 100% (standalone mode).
+*   **Production Deployment:** Seluruh 4 komponen aktif dan live di GCP region Jakarta.
 
 ---
 
 ## 6. Langkah Eksekusi Berikutnya (Next Steps)
-1.  **Pengujian User / QA Terhadap Modul Template Transaksi**: Verifikasi penginputan tagihan AP, faktur AR, dan Kas Kecil menggunakan template dinamis di browser.
-2.  **Formula Parser Service**: Evaluasi parser rumus/formula matematika dinamis pada template transaksi untuk kalkulasi variabel nominal otomatis.
-3.  **Simulasi End-to-End Lanjutan**: Pengujian komprehensif skenario lanjutan operasional bus & pelaporan akuntansi.
+1.  **Custom Domain & DNS Mapping:** Pemetaan domain resmi `sstravelink.id` / `app.sstravelink.id` / `api.sstravelink.id` ke Google Cloud Run domain mappings.
+2.  **CI/CD Pipeline (GitHub Actions):** Otomatisasi Cloud Build & deploy saat push/merge ke branch `main` atau `dev`.
+3.  **Monitoring & Alerting:** Konfigurasi Google Cloud Monitoring dan budget alert kredit GCP.
 

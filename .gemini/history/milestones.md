@@ -1,5 +1,33 @@
 # Project Milestones: SS Traveling
 
+## Phase 10: Production Cloud Infrastructure — GCP Cloud Run & Cloud SQL Deployment (Completed — 2026-12-14)
+
+### 2026-12-14: Deployment GCP Cloud Run (Serverless) & Restore Database Cloud SQL (BE + FE)
+- **Google Cloud SQL PostgreSQL 17 (`ss-travel-db`)**:
+  - Dibuat instance Cloud SQL PostgreSQL 17 di region Jakarta (`asia-southeast2-b`, IP: `34.101.210.190`) dengan tier hemat `db-f1-micro` (10GB SSD).
+  - Berhasil membuat database `Staging-ss-travel-1` dan melakukan migrasi/restore 100% data riil lokal (25 pengguna, 11 armada bus, 7 SPJ, 119 akun COA, dan 98 entri jurnal GL).
+- **Backend NestJS di Cloud Run (`ss-travel-api`)**:
+  - Dibuat `Dockerfile` multi-stage (`node:22-alpine`) dan `.dockerignore`.
+  - Build dan push ke Artifact Registry `ss-travel-repo` via Google Cloud Build.
+  - Deploy ke Cloud Run dengan spesifikasi ringan: `min-instances=0` ($0 saat idle), `max-instances=2`, `memory=512Mi`, `cpu=1`.
+  - Terkoneksi otomatis ke Cloud SQL via unix socket `--add-cloudsql-instances=ss-travel-project:asia-southeast2:ss-travel-db`.
+  - URL Resmi Live: `https://ss-travel-api-831269165580.asia-southeast2.run.app`.
+- **Frontend React 19 ERP di Cloud Run (`ss-travel-web`)**:
+  - Dibuat `Dockerfile` multi-stage (`node:22-alpine` builder + `nginx:alpine` runner), `nginx.conf` dengan routing SPA dan gzip compression, serta `.dockerignore`.
+  - Build dan push ke Artifact Registry via Google Cloud Build dengan parameter API `VITE_API_URL` mengarah ke `ss-travel-api`.
+  - Deploy ke Cloud Run dengan spesifikasi ultra-ringan: `min-instances=0`, `max-instances=2`, `memory=256Mi`, `cpu=1`.
+  - URL Resmi Live: `https://ss-travel-web-831269165580.asia-southeast2.run.app`.
+- **Website Publik Landing Page Next.js di Cloud Run (`ss-travel-landing`)**:
+  - Dibuat `Dockerfile` multi-stage Next.js standalone runner (`node:22-alpine`) dan `.dockerignore`.
+  - Dikonfigurasi `next.config.ts` dengan `output: 'standalone'` serta remote patterns domain GCS `storage.googleapis.com`.
+  - Injeksi build argument `NEXT_PUBLIC_API_URL` mengarah ke backend Cloud Run `https://ss-travel-api-831269165580.asia-southeast2.run.app/api/v1`.
+  - Build dan push ke Artifact Registry via Google Cloud Build.
+  - Deploy ke Cloud Run dengan spesifikasi hemat biaya: `min-instances=0`, `max-instances=2`, `memory=512Mi`, `cpu=1`.
+  - URL Resmi Live: `https://ss-travel-landing-831269165580.asia-southeast2.run.app`.
+- **Verifikasi Live**:
+  - Login via API live sukses 100% (`director@sstravel.com`).
+  - Frontend web ERP dan Landing Page mengembalikan status HTTP/2 200 OK dengan sertifikat SSL resmi Google Cloud.
+
 ## Phase 9: Transactional Email Infrastructure & Resend Integration (Completed — 2026-12-14)
 
 ### 2026-12-14: Integrasi Resend Email Service & Desain Template Resmi (BE)

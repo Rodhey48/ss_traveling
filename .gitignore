@@ -39,3 +39,8 @@ Thumbs.db
 *.pem
 .credentials
 .credentials/
+
+# Database dumps / backups
+*.sql
+scripts/*.sql
+!scripts/reset-operational-data.sql
