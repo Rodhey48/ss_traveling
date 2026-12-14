@@ -14,6 +14,7 @@ import { TripsModule } from './trips/trips.module';
 import { CashierModule } from './cashier/cashier.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { PublicModule } from './public/public.module';
+import { StorageModule } from './storage/storage.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import * as Models from './@models';
@@ -52,6 +53,7 @@ import * as Models from './@models';
     CashierModule,
     DashboardModule,
     PublicModule,
+    StorageModule,
   ],
   controllers: [AppController],
   providers: [AppService],

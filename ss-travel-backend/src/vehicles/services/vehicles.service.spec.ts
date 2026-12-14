@@ -13,6 +13,7 @@ import {
   OwnershipStatus,
 } from '@models';
 import { SeatClassName } from '../../@models/fleet/vehicle-seat-class.entity';
+import { StorageService } from '../../storage/services/storage.service';
 
 describe('VehiclesService', () => {
   let service: VehiclesService;
@@ -108,6 +109,16 @@ describe('VehiclesService', () => {
         {
           provide: DataSource,
           useValue: dataSource,
+        },
+        {
+          provide: StorageService,
+          useValue: {
+            uploadFile: jest.fn().mockResolvedValue({
+              url: 'https://storage.googleapis.com/ss-travel-media-bucket/vehicles/bus-1.webp',
+              key: 'vehicles/bus-1.webp',
+            }),
+            deleteFile: jest.fn().mockResolvedValue(true),
+          },
         },
       ],
     }).compile();
@@ -280,6 +291,60 @@ describe('VehiclesService', () => {
       });
       expect(result.status).toBe(true);
       expect(result.data.code).toBe('SUITES');
+    });
+  });
+
+  describe('Vehicle Images', () => {
+    it('should upload image directly to storage and save VehicleImageEntity', async () => {
+      const mockVehicle = { id: 'v1', code: 'SS-01' };
+      vehicleRepo.findOne.mockResolvedValue(mockVehicle);
+      vehicleImageRepo.count.mockResolvedValue(0);
+
+      const mockFile: Express.Multer.File = {
+        fieldname: 'file',
+        originalname: 'jetbus-5-front.jpg',
+        encoding: '7bit',
+        mimetype: 'image/jpeg',
+        size: 1024,
+        buffer: Buffer.from('test buffer'),
+        destination: '',
+        filename: '',
+        path: '',
+        stream: null as any,
+      };
+
+      const result = await service.uploadImage('v1', mockFile, 'Eksterior Depan', true);
+
+      expect(result.status).toBe(true);
+      expect(vehicleImageRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vehicleId: 'v1',
+          imageUrl: 'https://storage.googleapis.com/ss-travel-media-bucket/vehicles/bus-1.webp',
+          caption: 'Eksterior Depan',
+          isPrimary: true,
+        }),
+      );
+      expect(vehicleImageRepo.save).toHaveBeenCalled();
+    });
+
+    it('should throw NotFoundException if vehicle not found during uploadImage', async () => {
+      vehicleRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.uploadImage('invalid-v', {} as any),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should remove image from database and delete from storage', async () => {
+      const mockImg = {
+        id: 'img-1',
+        vehicleId: 'v1',
+        imageUrl: 'https://storage.googleapis.com/ss-travel-media-bucket/vehicles/bus-1.webp',
+      };
+      vehicleImageRepo.findOne.mockResolvedValue(mockImg);
+
+      const result = await service.removeImage('v1', 'img-1');
+      expect(result.status).toBe(true);
+      expect(vehicleImageRepo.remove).toHaveBeenCalledWith(mockImg);
     });
   });
 });

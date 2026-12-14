@@ -990,6 +990,7 @@ export default function VehiclesPage() {
         onClose={() => setIsDetailOpen(false)}
         vehicle={detailVehicle}
         onEdit={handleEdit}
+        onRefresh={fetchVehicles}
       />
 
       {/* Modal Master Kelas Kursi */}

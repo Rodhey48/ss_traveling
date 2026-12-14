@@ -159,6 +159,33 @@ export const VehicleService = {
     return response.data;
   },
 
+  uploadImage: async (
+    vehicleId: string,
+    file: File,
+    caption?: string,
+    isPrimary?: boolean,
+  ): Promise<BaseResponse<VehicleImage>> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (caption) {
+      formData.append('caption', caption);
+    }
+    if (isPrimary !== undefined) {
+      formData.append('isPrimary', String(isPrimary));
+    }
+
+    const response = await api.post<BaseResponse<VehicleImage>>(
+      `api/v1/vehicles/${vehicleId}/upload-image`,
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      },
+    );
+    return response.data;
+  },
+
   removeImage: async (
     vehicleId: string,
     imageId: string,

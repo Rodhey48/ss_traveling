@@ -28,8 +28,11 @@ import {
   Sparkles,
   Layers,
   Loader2,
+  Link as LinkIcon,
 } from 'lucide-react';
 import { VehicleService } from '@/services/vehicle.service';
+import type { UploadedFileResponse } from '@/services/storage.service';
+import { ImageUploadDropzone } from '@/components/shared/image-upload-dropzone';
 import type {
   Vehicle,
   VehicleFormData,
@@ -244,6 +247,17 @@ export default function VehicleModal({
   };
 
   // --- IMAGES HANDLERS ---
+  const handleUploadedFiles = (results: UploadedFileResponse[]) => {
+    const current = formData.images || [];
+    const newItems = results.map((item, idx) => ({
+      imageUrl: item.url,
+      caption: item.originalName.replace(/\.[^/.]+$/, ''),
+      isPrimary: current.length === 0 && idx === 0,
+      sequence: current.length + idx,
+    }));
+    setFormData({ ...formData, images: [...current, ...newItems] });
+  };
+
   const handleAddImage = () => {
     const updated = [
       ...(formData.images || []),
@@ -637,44 +651,44 @@ export default function VehicleModal({
             <div className="flex items-center justify-between border-b border-slate-200/60 dark:border-white/10 pb-2">
               <div>
                 <div className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                  <ImageIcon className="h-4 w-4 text-primary" /> 3. Galeri Foto Armada (*Website & Katalog*)
+                  <ImageIcon className="h-4 w-4 text-primary" /> 3. Galeri Foto Armada (*Google Cloud Storage*)
                 </div>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Foto resolusi tinggi untuk katalog publik dan identifikasi operasional armada bus.
+                  Foto resolusi tinggi yang tersimpan langsung di bucket Google Cloud Storage untuk katalog dan identifikasi bus.
                 </p>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleAddImage}
-                className="gap-1 text-xs h-7.5"
-              >
-                <Plus className="h-3.5 w-3.5" /> Tambah Foto
-              </Button>
-            </div>
-
-            {(!formData.images || formData.images.length === 0) ? (
-              <div className="p-6 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-xl bg-white/40 dark:bg-zinc-900/40">
-                <ImageIcon className="h-8 w-8 mx-auto text-muted-foreground opacity-30 mb-2" />
-                <p className="text-xs font-medium text-foreground">
-                  Belum ada foto armada ditambahkan
-                </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5 mb-3">
-                  Tambahkan tautan gambar eksterior atau interior bus agar tampil di katalog.
-                </p>
+              <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={handleAddImage}
-                  className="text-xs gap-1"
+                  className="gap-1 text-xs h-7.5"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Tambahkan Foto Pertama
+                  <LinkIcon className="h-3 w-3" /> Input URL Manual
                 </Button>
               </div>
-            ) : (
-              <div className="space-y-2.5">
+            </div>
+
+            {/* Dropzone Upload Langsung ke Google Cloud Storage */}
+            <ImageUploadDropzone
+              folder="vehicles"
+              multiple
+              onUploadMultipleSuccess={handleUploadedFiles}
+              label="Unggah Foto Bus ke Google Cloud Storage"
+              description="Tarik dan lepaskan file foto bus di sini, atau klik untuk memilih beberapa file (JPG, PNG, WebP)"
+            />
+
+            {/* Daftar Foto yang Terdaftar */}
+            {formData.images && formData.images.length > 0 && (
+              <div className="space-y-2.5 pt-1">
+                <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center justify-between">
+                  <span>Daftar Foto Terunggah ({formData.images.length})</span>
+                  <span className="text-[10px] lowercase text-muted-foreground font-normal">
+                    *foto dengan badge COVER akan menjadi foto profil utama bus
+                  </span>
+                </div>
+
                 {formData.images.map((img, index) => (
                   <div
                     key={index}
@@ -705,7 +719,7 @@ export default function VehicleModal({
                     <div className="flex-1 space-y-1">
                       <Input
                         className="h-8 text-xs font-mono"
-                        placeholder="https://..."
+                        placeholder="https://storage.googleapis.com/..."
                         value={img.imageUrl}
                         onChange={(e) =>
                           handleImageChange(index, 'imageUrl', e.target.value)

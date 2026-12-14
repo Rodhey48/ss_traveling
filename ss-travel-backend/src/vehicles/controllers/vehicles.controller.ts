@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -7,9 +8,18 @@ import {
   Post,
   Put,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
@@ -116,12 +126,57 @@ export class VehiclesController {
 
   @Post(':id/images')
   @RequirePermissions('vehicles:update')
-  @ApiOperation({ summary: 'Add gallery photo to vehicle' })
+  @ApiOperation({ summary: 'Add gallery photo to vehicle via URL' })
   async addImage(
     @Param('id') id: string,
     @Body() dto: any,
   ): Promise<ResponseInterface> {
     return this.vehiclesService.addImage(id, dto);
+  }
+
+  @Post(':id/upload-image')
+  @RequirePermissions('vehicles:update')
+  @ApiOperation({
+    summary: 'Unggah berkas foto langsung ke galeri armada bus (GCS / Storage)',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'Berkas foto armada bus (JPG, PNG, WebP, GIF)',
+        },
+        caption: {
+          type: 'string',
+          description: 'Keterangan foto (misal: Eksterior Depan, Kabin Luxury)',
+        },
+        isPrimary: {
+          type: 'boolean',
+          description: 'Jadikan foto cover utama armada',
+        },
+      },
+      required: ['file'],
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+    }),
+  )
+  async uploadImage(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Body('caption') caption?: string,
+    @Body('isPrimary') isPrimary?: any,
+  ): Promise<ResponseInterface> {
+    if (!file) {
+      throw new BadRequestException('Berkas foto bus wajib disertakan');
+    }
+    const isPrimaryBool = isPrimary === 'true' || isPrimary === true;
+    return this.vehiclesService.uploadImage(id, file, caption, isPrimaryBool);
   }
 
   @Delete(':id/images/:imageId')

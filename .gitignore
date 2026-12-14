@@ -34,3 +34,8 @@ Thumbs.db
 /ss-travel-finance-service/dist/
 /ss-travel-frontend/node_modules/
 /ss-travel-frontend/dist/
+
+# credentials
+*.pem
+.credentials
+.credentials/

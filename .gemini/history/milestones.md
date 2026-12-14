@@ -1,5 +1,49 @@
 # Project Milestones: SS Traveling
 
+## Phase 8: Cloud Infrastructure & Google Cloud Storage Media Engine (Completed — 2026-12-14)
+
+### 2026-12-14: Integrasi Google Cloud Storage & Fitur Upload Galeri Foto Armada Bus (BE + FE)
+- **Backend Google Cloud Storage Engine (`ss-travel-backend`)**:
+  - Mengintegrasikan pustaka resmi `@google-cloud/storage` dan `@types/multer` via Yarn.
+  - Menyiapkan variabel environment di `.env` dan `.env.example`: `STORAGE_DRIVER=gcs`, `GCP_PROJECT_ID=ss-travel-project`, `GCS_BUCKET_NAME=ss-travel-media-bucket`, dan `GCS_KEY_FILE_PATH=../.credentials/ss-travel-project-3d83a257d486.json`.
+  - Mengamankan file key service account GCP di folder `.credentials/` dengan proteksi ketat `.gitignore`.
+  - Membangun `StorageModule` dan `StorageService` modular di `src/storage/`:
+    * `uploadFile`: Otomatis melakukan sanitasi nama berkas, menyematkan timestamp & UUID unik anti-tabrakan nama, upload ke bucket GCS dengan header cache CDN publik, serta return metadata lengkap (`url`, `key`, `originalName`, `mimeType`, `size`, `driver`).
+    * `uploadMultipleFiles`: Mendukung batch upload banyak berkas dalam 1 transaksi.
+    * `deleteFile`: Cerdas mengekstrak storage key dari URL lengkap GCS maupun key relatif, lalu menghapus file dari bucket.
+    * Multi-driver architecture: Mendukung driver `gcs` dan fallback ke `local` (folder `./uploads/`) untuk fleksibilitas offline dev.
+    * Guardrails keamanan: Validasi ukuran berkas (maksimal 10–15MB) dan pembatasan MIME type gambar yang diizinkan (JPEG, PNG, WebP, GIF).
+  - Membangun `StorageController` di `src/storage/controllers/storage.controller.ts`:
+    * `POST /api/v1/storage/upload` (Upload berkas tunggal).
+    * `POST /api/v1/storage/upload-multiple` (Upload banyak berkas sekaligus).
+    * `DELETE /api/v1/storage` (Hapus berkas dari cloud).
+    * Terproteksi `JwtAuthGuard` dan terdokumentasi lengkap di Swagger OpenAPI (`/api/v1/docs`).
+  - Memperluas `VehiclesModule`, `VehiclesService`, dan `VehiclesController`:
+    * Menambahkan endpoint multipart `POST /api/v1/vehicles/:id/upload-image` yang mengunggah foto langsung ke GCS folder `vehicles` dan menyimpan entitas `VehicleImageEntity`.
+    * Memperbarui `removeImage` agar otomatis menghapus file foto dari bucket Google Cloud Storage saat data foto dihapus dari database.
+  - Pengujian & Kualitas Kode:
+    * 17 unit test di modul storage (`storage.service.spec.ts` & `storage.controller.spec.ts`) lulus 100%.
+    * 14 unit test di modul armada bus (`vehicles.service.spec.ts`) lulus 100%.
+    * Seluruh 40 test suites backend (336 unit tests) lulus 100% bebas error.
+    * Pengujian live integrasi langsung ke bucket GCS `ss-travel-media-bucket` sukses 100% (Upload URL & Delete OK).
+
+- **Frontend Cloud Media & Dropzone (`ss-travel-frontend`)**:
+  - Membangun API service client `src/services/storage.service.ts` (`uploadFile`, `uploadMultiple`, `deleteFile`).
+  - Memperluas `src/services/vehicle.service.ts` dengan method `uploadImage(vehicleId, file, caption, isPrimary)`.
+  - Membangun komponen UI modern `src/components/shared/image-upload-dropzone.tsx`:
+    * Drag & drop berkas interaktif dengan animasi visual hover, ikon, dan indikator progres spinner `Loader2`.
+    * Validasi tipe file & ukuran (maksimal 10MB) dengan notifikasi toast informatif via Sonner.
+    * Tersedia mode compact dan normal untuk fleksibilitas pemakaian di berbagai modal/halaman.
+  - Integrasi ke Form Manajemen Armada (`src/pages/vehicles/components/vehicle-modal.tsx`):
+    * Section 3 Galeri Foto kini mendukung drag & drop berkas langsung ke Google Cloud Storage.
+    * Thumbnail preview instan, input keterangan foto (caption), tombol jadikan cover utama (`isPrimary`), dan tombol hapus.
+    * Tetap menyediakan tombol "Input URL Manual" bagi admin yang ingin memasukkan tautan eksternal.
+  - Integrasi ke Detail Modal Armada (`src/pages/vehicles/components/vehicle-detail-modal.tsx`):
+    * Menambahkan tombol interaktif `[+ Upload Foto]` pada hero banner foto armada bus untuk unggah foto langsung ke GCS tanpa perlu membuka form edit.
+    * Menambahkan tombol `[Hapus Foto]` pada foto aktif yang terintegrasi dengan `ConfirmDialog` danger theme.
+    * Propagasi refresh otomatis `onRefresh` ke tabel/kartu daftar armada di `src/pages/vehicles/index.tsx`.
+  - Verifikasi: Kompilasi Vite + TypeScript (`yarn build`) sukses 100% bebas error (`built in 666ms`).
+
 ## Phase 7: Dynamic Transaction Template Engine & Accounting Dimension Guardrails (Completed — 2026-12-10)
 
 ### 2026-12-11: Modularisasi Frontend — Dekomposisi Halaman Buku Jurnal Umum GL (Tahap 11)

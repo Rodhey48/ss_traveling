@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -24,6 +25,7 @@ import {
   CreateVehicleImageDto,
 } from '../../@dto/vehicle/vehicle.dto';
 import { ResponseInterface } from '@interfaces';
+import { StorageService } from '../../storage/services/storage.service';
 
 @Injectable()
 export class VehiclesService {
@@ -41,6 +43,8 @@ export class VehiclesService {
     @InjectRepository(CompanyEntity)
     private companyRepo: Repository<CompanyEntity>,
     private dataSource: DataSource,
+    @Optional()
+    private storageService?: StorageService,
   ) {}
 
   // ==================== MASTER SEAT CLASSES (TIPE KELAS KURSI) ====================
@@ -574,6 +578,54 @@ export class VehiclesService {
     };
   }
 
+  async uploadImage(
+    vehicleId: string,
+    file: Express.Multer.File,
+    caption?: string,
+    isPrimary?: boolean,
+  ): Promise<ResponseInterface> {
+    const vehicle = await this.vehicleRepo.findOne({
+      where: { id: vehicleId },
+    });
+
+    if (!vehicle) {
+      throw new NotFoundException('Armada bus tidak ditemukan');
+    }
+
+    if (!this.storageService) {
+      throw new ConflictException('Storage service tidak tersedia');
+    }
+
+    const uploadResult = await this.storageService.uploadFile(file, {
+      folder: 'vehicles',
+      allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+      maxSizeBytes: 10 * 1024 * 1024, // 10MB
+    });
+
+    const count = await this.vehicleImageRepo.count({ where: { vehicleId } });
+    const shouldBePrimary = isPrimary ?? count === 0;
+
+    if (shouldBePrimary) {
+      await this.vehicleImageRepo.update({ vehicleId }, { isPrimary: false });
+    }
+
+    const img = this.vehicleImageRepo.create({
+      vehicleId,
+      imageUrl: uploadResult.url,
+      caption: caption || undefined,
+      isPrimary: shouldBePrimary,
+      sequence: count,
+    });
+
+    const saved = await this.vehicleImageRepo.save(img);
+
+    return {
+      status: true,
+      message: 'Foto armada berhasil diunggah ke Google Cloud Storage',
+      data: saved,
+    };
+  }
+
   async removeImage(
     vehicleId: string,
     imageId: string,
@@ -584,6 +636,14 @@ export class VehiclesService {
 
     if (!img) {
       throw new NotFoundException('Foto armada tidak ditemukan');
+    }
+
+    if (this.storageService && img.imageUrl) {
+      try {
+        await this.storageService.deleteFile(img.imageUrl);
+      } catch (err: any) {
+        this.logger.warn(`Gagal menghapus file dari storage: ${err.message}`);
+      }
     }
 
     await this.vehicleImageRepo.remove(img);
