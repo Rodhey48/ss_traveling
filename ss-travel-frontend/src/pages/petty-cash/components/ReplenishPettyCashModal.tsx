@@ -14,6 +14,7 @@ import type {
 } from '@/types';
 import { PettyCashService } from '@/services/petty-cash.service';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface ReplenishPettyCashModalProps {
   isOpen: boolean;
@@ -151,7 +152,7 @@ export default function ReplenishPettyCashModal({
         </DialogHeader>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="mt-2 space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="mt-2 space-y-4">
           {/* Target Cash Account */}
           <div>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">

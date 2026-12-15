@@ -26,6 +26,7 @@ import type {
 } from '@/types';
 import { RouteService } from '@/services/route.service';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface CoordinatorFeeModalProps {
   isOpen: boolean;
@@ -162,7 +163,7 @@ export default function CoordinatorFeeModal({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 pt-2">
           {/* Pilih Master Rute */}
           <div className="space-y-1.5 p-3 rounded-lg border border-primary/20 bg-primary/5">
             <div className="flex items-center gap-2">

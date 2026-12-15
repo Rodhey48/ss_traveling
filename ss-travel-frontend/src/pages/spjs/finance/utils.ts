@@ -1,18 +1,24 @@
-export const formatNumberWithDots = (val: string | number) => {
-  if (!val && val !== 0) return '';
-  let strVal = String(val);
-  // Tangani kasus format floating point/decimal dari database API (misal "2000000.00")
+export const formatNumberWithDots = (val: string | number | undefined | null) => {
+  if (val === null || val === undefined || val === '') return '';
+  let strVal = String(val).trim();
+  if (strVal === '0.00' || strVal === '0') return '0';
+
   if (typeof val === 'number') {
     strVal = String(Math.round(val));
-  } else if (/^\d+\.\d+$/.test(strVal)) {
+  } else if (/^\d{4,}\.\d+$/.test(strVal)) {
+    // Tangani format floating point/decimal unformatted dari database API (misal "2000000.00" atau "25000.50")
     strVal = String(Math.round(parseFloat(strVal)));
   }
+
+  // Bersihkan semua non-digit (termasuk titik ribuan dari formatting sebelumnya)
   const clean = strVal.replace(/\D/g, '');
   if (!clean) return '';
+
+  // Format ke integer Rupiah dipisah titik sesuai locale Indonesia
   return new Intl.NumberFormat('id-ID').format(Number(clean));
 };
 
-export const cleanDots = (val: string) => String(val || '').replace(/\./g, '');
+export const cleanDots = (val: string | number | undefined | null) => String(val || '').replace(/\./g, '').trim();
 
 export const formatRupiah = (val: string | number | undefined | null) => {
   return new Intl.NumberFormat('id-ID', {

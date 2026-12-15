@@ -47,6 +47,7 @@ import {
   Sparkles,
   CheckCircle2,
 } from 'lucide-react';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface Props {
   open: boolean;
@@ -341,7 +342,7 @@ export default function TemplateModal({
   const [requiresRecipientOrVendor, setRequiresRecipientOrVendor] = useState(false);
   const [lineDescriptionPlaceholder, setLineDescriptionPlaceholder] = useState('');
   const [notesPlaceholder, setNotesPlaceholder] = useState('');
-  const [sequence, setSequence] = useState<number>(1);
+  const [sequence, setSequence] = useState<number | string>(1);
   const [isActive, setIsActive] = useState(true);
 
   useEffect(() => {
@@ -517,7 +518,7 @@ export default function TemplateModal({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-6 pt-2">
           {/* SECTION 1: Identitas & Klasifikasi Dokumen */}
           <div className="rounded-xl p-4 sm:p-5 border border-slate-200/80 dark:border-white/10 bg-slate-50/50 dark:bg-zinc-900/40 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 pb-2">
@@ -694,7 +695,20 @@ export default function TemplateModal({
                   type="number"
                   min={1}
                   value={sequence}
-                  onChange={(e) => setSequence(parseInt(e.target.value) || 1)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '') {
+                      setSequence('');
+                      return;
+                    }
+                    const num = parseInt(val, 10);
+                    setSequence(isNaN(num) ? '' : num);
+                  }}
+                  onBlur={() => {
+                    if (!sequence || Number(sequence) < 1) {
+                      setSequence(1);
+                    }
+                  }}
                   className="mt-1 h-9.5 text-xs"
                 />
               </div>

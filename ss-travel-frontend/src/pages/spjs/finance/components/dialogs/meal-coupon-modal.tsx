@@ -21,6 +21,7 @@ import type { Restaurant, SpjLeg } from '@/types';
 import { UtensilsCrossed } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 import { cleanDots, formatNumberWithDots, formatRupiah } from '../../utils';
 
 interface MealCouponModalProps {
@@ -41,7 +42,7 @@ export default function MealCouponModal({
   onSuccess,
 }: MealCouponModalProps) {
   const [selectedMealRestaurantId, setSelectedMealRestaurantId] = useState('');
-  const [inputMealPaxCount, setInputMealPaxCount] = useState<number>(0);
+  const [inputMealPaxCount, setInputMealPaxCount] = useState<number | string>(0);
   const [inputMealRatePerPax, setInputMealRatePerPax] = useState('25.000');
   const [inputMealDiscrepancyNotes, setInputMealDiscrepancyNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -99,7 +100,7 @@ export default function MealCouponModal({
             {leg?.origin} ➔ {leg?.destination} (Manifes: {leg?.passengerCount || 0} Pax)
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="p-5 space-y-4">
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-foreground">
               Rumah Makan Mitra Singgah <span className="text-destructive">*</span>
@@ -137,7 +138,20 @@ export default function MealCouponModal({
                 type="number"
                 min="0"
                 value={inputMealPaxCount}
-                onChange={(e) => setInputMealPaxCount(Number(e.target.value) || 0)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '') {
+                    setInputMealPaxCount('');
+                    return;
+                  }
+                  const num = parseInt(val, 10);
+                  setInputMealPaxCount(isNaN(num) ? '' : num);
+                }}
+                onBlur={() => {
+                  if (inputMealPaxCount === '' || isNaN(Number(inputMealPaxCount))) {
+                    setInputMealPaxCount(0);
+                  }
+                }}
                 className="h-9 text-xs font-mono font-bold"
                 required
               />

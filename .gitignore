@@ -42,5 +42,7 @@ Thumbs.db
 
 # Database dumps / backups
 *.sql
-scripts/*.sql
-!scripts/reset-operational-data.sql
+!ss-travel-backend/scripts/reset-operational-data.sql
+
+# Local utility scripts & Domain Watcher
+/scripts/

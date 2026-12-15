@@ -41,6 +41,7 @@ import { TransactionTemplateService } from '@/services/transaction-template.serv
 import { OrganizationService } from '@/services/organization.service';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/use-auth';
+import { preventEnterSubmit } from '@/lib/utils';
 
 const PETTY_CASH_CATEGORIES: PettyCashCategory[] = [
   'FACILITY_SNACK',
@@ -417,7 +418,7 @@ export default function CreatePettyCashModal({
         </DialogHeader>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="mt-2 space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="mt-2 space-y-4">
           {/* Dynamic Template Selection Pills */}
           {templates.length > 0 && (
             <div>

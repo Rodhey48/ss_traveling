@@ -22,6 +22,7 @@ import {
   Save,
 } from 'lucide-react';
 import React from 'react';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface CompanyFormData {
   name: string;
@@ -88,7 +89,7 @@ export const CompanyProfileTab: React.FC<CompanyProfileTabProps> = ({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSaveCompany} className="space-y-4">
+          <form onSubmit={handleSaveCompany} onKeyDown={preventEnterSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1.5">
                 <Label

@@ -14,6 +14,7 @@ import { XCircle } from 'lucide-react';
 import { CashBankService } from '@/services/cash-bank.service';
 import type { FundTransfer } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface RejectTransferModalProps {
   transfer: FundTransfer | null;
@@ -74,7 +75,7 @@ export default function RejectTransferModal({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-1">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 py-1">
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">Alasan Penolakan</Label>
             <Input

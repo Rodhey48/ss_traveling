@@ -23,6 +23,7 @@ import type { SeatClass } from '@/types';
 import { Armchair, Check, Edit, Loader2, Sparkles, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface SeatClassMasterModalProps {
   isOpen: boolean;
@@ -156,6 +157,7 @@ export default function SeatClassMasterModal({
           {/* Form Input / Edit */}
           <form
             onSubmit={handleSave}
+            onKeyDown={preventEnterSubmit}
             className="p-4 bg-slate-50/80 dark:bg-white/5 rounded-xl border border-slate-200/80 dark:border-white/10 space-y-3"
           >
             <div className="flex items-center justify-between">

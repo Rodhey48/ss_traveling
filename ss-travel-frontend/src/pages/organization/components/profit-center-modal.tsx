@@ -20,6 +20,7 @@ import {
 import { TrendingUp, Check, Loader2, Sparkles } from 'lucide-react';
 import type { ProfitCenter, BusinessUnit } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface ProfitCenterModalProps {
   isOpen: boolean;
@@ -96,7 +97,7 @@ export default function ProfitCenterModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 py-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="code" className="text-xs font-semibold">

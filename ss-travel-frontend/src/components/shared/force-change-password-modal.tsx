@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import * as z from 'zod';
+import { preventEnterSubmit } from '@/lib/utils';
 
 const forcePasswordSchema = z.object({
   newPassword: z.string().min(6, 'Password baru minimal 6 karakter'),
@@ -86,7 +87,7 @@ export default function ForceChangePasswordModal() {
 
         <div className="p-6">
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} onKeyDown={preventEnterSubmit} className="space-y-4">
               <FormField
                 control={form.control}
                 name="newPassword"

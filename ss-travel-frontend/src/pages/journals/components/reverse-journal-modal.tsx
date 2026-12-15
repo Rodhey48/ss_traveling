@@ -13,6 +13,7 @@ import { AlertTriangle, RotateCcw, Loader2 } from 'lucide-react';
 import { JournalService } from '@/services/journal.service';
 import type { JournalEntry, ReverseJournalFormData } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface ReverseJournalModalProps {
   isOpen: boolean;
@@ -93,7 +94,7 @@ export default function ReverseJournalModal({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 pt-1">
           {/* Target Journal Snapshot */}
           <div className="bg-slate-50 p-3 rounded-lg border text-xs space-y-1.5">
             <div className="flex justify-between items-center">

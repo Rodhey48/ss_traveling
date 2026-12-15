@@ -21,6 +21,7 @@ import type { BankAccount, CashAccount, SpjPaymentMethod } from '@/types';
 import { RotateCcw } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 import { cleanDots, formatNumberWithDots } from '../../utils';
 
 interface ReturnUjModalProps {
@@ -94,7 +95,7 @@ export default function ReturnUjModal({
             Sopir menyerahkan sisa uang jalan tunai saat bus tiba kembali di pool.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-3.5 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-3.5 pt-2">
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground">Nominal Sisa UJ Dikembalikan</Label>
             <div className="relative">

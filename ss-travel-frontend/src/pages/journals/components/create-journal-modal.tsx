@@ -44,6 +44,7 @@ import type {
   CreateManualJournalFormData,
 } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface CreateJournalModalProps {
   isOpen: boolean;
@@ -540,7 +541,7 @@ export default function CreateJournalModal({
             <p className="text-sm font-medium">Memuat bagan akun COA dan dimensi perusahaan...</p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+          <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 pt-1">
             {/* Alert Peringatan Anti-Salah Penggunaan */}
             <div className="bg-amber-50/90 border border-amber-200 rounded-xl p-3 text-xs text-amber-950 flex items-start gap-2.5 shadow-xs">
               <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />

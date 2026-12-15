@@ -28,6 +28,7 @@ import type {
   SettleCharterContractFormData,
 } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface Props {
   open: boolean;
@@ -152,7 +153,7 @@ export function SettleCharterContractModal({
           </p>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4">
           {/* KARTU RINGKASAN KONTRAK */}
           <div className="p-4 rounded-xl border border-indigo-200/80 dark:border-indigo-900/40 bg-gradient-to-br from-indigo-50/60 to-transparent dark:from-indigo-950/20 space-y-3">
             <div className="flex items-start justify-between gap-3">

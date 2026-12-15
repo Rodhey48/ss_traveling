@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { UserService } from '@/services/user.service';
 import type { User } from '@/types';
 import { Eye, EyeOff, KeyRound, Loader2, ShieldAlert } from 'lucide-react';
+import { preventEnterSubmit } from '@/lib/utils';
 
 const resetPasswordSchema = z
   .object({
@@ -98,7 +99,7 @@ export default function ResetPasswordModal({
 
         <div className="p-6">
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} onKeyDown={preventEnterSubmit} className="space-y-4">
               <FormField
                 control={form.control}
                 name="adminPassword"

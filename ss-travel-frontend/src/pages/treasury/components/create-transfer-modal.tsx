@@ -26,6 +26,7 @@ import type {
   FundTransferType,
 } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface CreateTransferModalProps {
   isOpen: boolean;
@@ -198,7 +199,7 @@ export default function CreateTransferModal({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-1">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 py-1">
           {/* Template Selector */}
           <div className="space-y-2 p-3 rounded-lg border bg-muted/30">
             <Label className="text-xs font-medium text-muted-foreground">

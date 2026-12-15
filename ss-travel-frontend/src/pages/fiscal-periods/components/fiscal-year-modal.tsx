@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { CalendarRange, Sparkles, Loader2 } from 'lucide-react';
 import type { CreateFiscalYearFormData } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface FiscalYearModalProps {
   isOpen: boolean;
@@ -30,23 +31,29 @@ export default function FiscalYearModal({
   const currentYear = new Date().getFullYear();
   const nextYear = currentYear + 1;
 
-  const [formData, setFormData] = useState<CreateFiscalYearFormData>({
+  const [formData, setFormData] = useState<{
+    year: number | string;
+    startDate: string;
+    endDate: string;
+  }>({
     year: nextYear,
     startDate: `${nextYear}-01-01`,
     endDate: `${nextYear}-12-31`,
   });
 
-  const handleYearChange = (yearVal: number) => {
-    setFormData({
+  const handleYearChange = (yearVal: number | string) => {
+    setFormData((prev) => ({
+      ...prev,
       year: yearVal,
-      startDate: `${yearVal}-01-01`,
-      endDate: `${yearVal}-12-31`,
-    });
+      startDate: yearVal ? `${yearVal}-01-01` : prev.startDate,
+      endDate: yearVal ? `${yearVal}-12-31` : prev.endDate,
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.year || formData.year < 2020 || formData.year > 2100) {
+    const finalYear = Number(formData.year);
+    if (!finalYear || finalYear < 2020 || finalYear > 2100) {
       toast.error('Masukkan tahun kalender yang valid (2020 - 2100)');
       return;
     }
@@ -55,7 +62,11 @@ export default function FiscalYearModal({
       return;
     }
 
-    await onSubmit(formData);
+    await onSubmit({
+      year: finalYear,
+      startDate: formData.startDate,
+      endDate: formData.endDate,
+    });
   };
 
   return (
@@ -73,7 +84,7 @@ export default function FiscalYearModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 py-2">
           <div className="space-y-1.5">
             <Label htmlFor="year" className="text-xs font-semibold">
               Tahun Kalender Fiskal <span className="text-destructive">*</span>
@@ -84,9 +95,20 @@ export default function FiscalYearModal({
               min={2020}
               max={2100}
               value={formData.year}
-              onChange={(e) =>
-                handleYearChange(parseInt(e.target.value, 10) || currentYear)
-              }
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === '') {
+                  handleYearChange('');
+                  return;
+                }
+                const yr = parseInt(val, 10);
+                handleYearChange(isNaN(yr) ? '' : yr);
+              }}
+              onBlur={() => {
+                if (!formData.year || Number(formData.year) < 2020 || Number(formData.year) > 2100) {
+                  handleYearChange(currentYear);
+                }
+              }}
               className="font-mono text-sm font-bold h-9"
               required
               disabled={isLoading}

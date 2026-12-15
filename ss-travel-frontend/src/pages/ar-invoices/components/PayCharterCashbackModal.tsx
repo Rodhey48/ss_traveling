@@ -16,6 +16,7 @@ import { CashBankService } from '@/services/cash-bank.service';
 import { formatIndonesianDate } from '@/pages/spjs/finance/utils';
 import type { BankAccount, Spj } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface Props {
   open: boolean;
@@ -192,7 +193,7 @@ export function PayCharterCashbackModal({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 pt-2">
           {/* NAMA PENERIMA CASHBACK */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-foreground">

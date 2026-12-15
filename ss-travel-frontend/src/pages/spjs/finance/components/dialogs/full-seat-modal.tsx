@@ -15,6 +15,7 @@ import type { Spj, SpjLeg } from '@/types';
 import { Check, CheckCircle2, Lock, Sparkles } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 import { cleanDots, formatNumberWithDots, formatRupiah } from '../../utils';
 
 interface FullSeatModalProps {
@@ -115,7 +116,7 @@ export default function FullSeatModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="p-5 space-y-4">
           {/* Status Okupansi Live Per Leg */}
           <div className="p-3.5 bg-muted/20 border border-border/60 rounded-xl space-y-2.5">
             <div className="flex items-center justify-between text-xs">

@@ -22,6 +22,7 @@ import type { BankAccount, CashAccount, SpjPaymentMethod } from '@/types';
 import { CheckCircle2, Info, PlusCircle } from 'lucide-react';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 import { cleanDots, formatNumberWithDots } from '../../utils';
 
 interface DisburseUjModalProps {
@@ -121,9 +122,23 @@ export default function DisburseUjModal({
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5 pt-2">
+          <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-3.5 pt-2">
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-foreground">Nominal Pencairan</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-medium text-foreground">Nominal Pencairan</Label>
+                <div className="flex items-center gap-1">
+                  {[1000000, 2000000, 3000000, 3500000, 5000000].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setAmount(formatNumberWithDots(preset))}
+                      className="px-1.5 py-0.5 text-[10px] rounded bg-muted/60 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950 dark:hover:text-emerald-300 transition-colors font-mono font-medium border border-border/50"
+                    >
+                      {preset >= 1000000 ? `${preset / 1000000}Jt` : `${preset / 1000}Rb`}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-xs font-semibold text-muted-foreground select-none">Rp</span>
                 <Input

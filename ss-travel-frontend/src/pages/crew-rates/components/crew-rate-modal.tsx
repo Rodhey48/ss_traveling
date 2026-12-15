@@ -26,6 +26,7 @@ import type {
   CrewRateType,
 } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface CrewRateModalProps {
   isOpen: boolean;
@@ -129,7 +130,7 @@ export default function CrewRateModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 py-2">
           {/* Baris 1: Jabatan Kru & Jenis Layanan */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">

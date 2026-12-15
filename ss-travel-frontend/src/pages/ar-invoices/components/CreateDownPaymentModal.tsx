@@ -25,6 +25,7 @@ import type {
   CreateDownPaymentFormData,
 } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface Props {
   open: boolean;
@@ -186,7 +187,7 @@ export function CreateDownPaymentModal({
           </p>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4">
           {isLockedToSpj ? (
             <div className="p-4 bg-indigo-50/70 dark:bg-indigo-950/20 rounded-xl border border-indigo-200/80 dark:border-indigo-900/40 flex items-start justify-between gap-3">
               <div>

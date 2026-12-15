@@ -28,16 +28,16 @@ interface SimulationTabProps {
   restaurants: Restaurant[];
   simRestId: string;
   setSimRestId: (id: string) => void;
-  simMealPax: number;
-  setSimMealPax: (pax: number) => void;
+  simMealPax: number | string;
+  setSimMealPax: (pax: number | string) => void;
   handleSimulateMeal: () => void;
   mealResult: CalculatedMealResult | null;
   simCoordOrigin: string;
   setSimCoordOrigin: (origin: string) => void;
   simCoordDestination: string;
   setSimCoordDestination: (dest: string) => void;
-  simCoordPax: number;
-  setSimCoordPax: (pax: number) => void;
+  simCoordPax: number | string;
+  setSimCoordPax: (pax: number | string) => void;
   handleSimulateCoord: () => void;
   coordResult: CalculatedCoordinatorFeeResult | null;
   simulating: boolean;
@@ -127,9 +127,20 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
                 type="number"
                 min={1}
                 value={simMealPax}
-                onChange={(e) =>
-                  setSimMealPax(Math.max(1, parseInt(e.target.value) || 1))
-                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '') {
+                    setSimMealPax('');
+                    return;
+                  }
+                  const num = parseInt(val, 10);
+                  setSimMealPax(isNaN(num) ? '' : num);
+                }}
+                onBlur={() => {
+                  if (!simMealPax || Number(simMealPax) < 1) {
+                    setSimMealPax(1);
+                  }
+                }}
                 className="h-8.5 text-xs"
               />
             </div>
@@ -230,9 +241,20 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
                 type="number"
                 min={1}
                 value={simCoordPax}
-                onChange={(e) =>
-                  setSimCoordPax(Math.max(1, parseInt(e.target.value) || 1))
-                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '') {
+                    setSimCoordPax('');
+                    return;
+                  }
+                  const num = parseInt(val, 10);
+                  setSimCoordPax(isNaN(num) ? '' : num);
+                }}
+                onBlur={() => {
+                  if (!simCoordPax || Number(simCoordPax) < 1) {
+                    setSimCoordPax(1);
+                  }
+                }}
                 className="h-8.5 text-xs"
               />
             </div>

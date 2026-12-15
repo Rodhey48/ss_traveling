@@ -21,6 +21,7 @@ import { UserPlus, Sparkles, Building2 } from 'lucide-react';
 import { CustomerService } from '@/services/customer.service';
 import type { Customer, CustomerType, LeadSource } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface QuickCustomerModalProps {
   open: boolean;
@@ -116,7 +117,7 @@ export default function QuickCustomerModal({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 pt-2">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs font-semibold">Tipe Klien / Segmen *</Label>

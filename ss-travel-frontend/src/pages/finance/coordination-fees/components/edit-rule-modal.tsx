@@ -20,6 +20,7 @@ import type { Coordinator, CoordinatorFeeRule } from '@/types';
 import { ShieldAlert } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface EditRuleModalProps {
   open: boolean;
@@ -83,7 +84,7 @@ export const EditRuleModal: React.FC<EditRuleModalProps> = ({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleUpdateRule} className="pt-3 space-y-4">
+        <form onSubmit={handleUpdateRule} onKeyDown={preventEnterSubmit} className="pt-3 space-y-4">
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-foreground">
               Koordinator Lapangan Penerima Transfer

@@ -21,6 +21,7 @@ import type {
   CreateArReceiptFormData,
 } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface Props {
   open: boolean;
@@ -137,7 +138,7 @@ export function CreateArReceiptModal({ open, onOpenChange, invoice, onSuccess }:
           </p>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4">
           {/* Banner Metode Setoran Mitra Agen */}
           {(invoice.settlementType ||
             invoice.notes?.includes('BANK_TRANSFER') ||

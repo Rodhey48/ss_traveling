@@ -26,6 +26,7 @@ import type {
   LeadSource,
 } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface CustomerModalProps {
   isOpen: boolean;
@@ -136,7 +137,7 @@ export default function CustomerModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 py-2">
           {/* Baris 1: Segmen Tipe & Tier */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="space-y-1.5">

@@ -88,7 +88,7 @@ export default function CrewRatesPage() {
   // Snapshot simulation state
   const [simRole, setSimRole] = useState<CrewRole>('DRIVER');
   const [simService, setSimService] = useState<CrewServiceType>('AKAP');
-  const [simDays, setSimDays] = useState<number>(3);
+  const [simDays, setSimDays] = useState<number | string>(3);
   const [snapshotResult, setSnapshotResult] =
     useState<CrewRateSnapshotResult | null>(null);
   const [calculating, setCalculating] = useState(false);
@@ -735,7 +735,20 @@ export default function CrewRatesPage() {
                       type="number"
                       min={1}
                       value={simDays}
-                      onChange={(e) => setSimDays(Math.max(1, Number(e.target.value) || 1))}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '') {
+                          setSimDays('');
+                          return;
+                        }
+                        const num = parseInt(val, 10);
+                        setSimDays(isNaN(num) ? '' : num);
+                      }}
+                      onBlur={() => {
+                        if (!simDays || Number(simDays) < 1) {
+                          setSimDays(1);
+                        }
+                      }}
                       className="h-8.5 font-mono text-xs"
                     />
                   </div>

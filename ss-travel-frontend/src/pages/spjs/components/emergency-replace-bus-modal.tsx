@@ -23,6 +23,7 @@ import { SpjService } from '@/services/spj.service';
 import { VehicleService } from '@/services/vehicle.service';
 import type { Spj, Vehicle, EmergencyReplaceBusFormData } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface EmergencyReplaceBusModalProps {
   open: boolean;
@@ -121,7 +122,7 @@ export default function EmergencyReplaceBusModal({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 pt-2">
           {/* Banner Peringatan Skenario 3 (Harmonis & Mudah Dibaca) */}
           <div className="p-3.5 rounded-xl border bg-muted/40 text-xs text-foreground space-y-1 shadow-2xs">
             <div className="font-bold flex items-center gap-1.5 text-xs text-foreground">

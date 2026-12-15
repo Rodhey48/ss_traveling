@@ -20,6 +20,7 @@ import {
 import { Users, Building2, User, Landmark, Phone, Loader2, Sparkles } from 'lucide-react';
 import type { Coordinator, CoordinatorFormData, CoordinatorType } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface CoordinatorModalProps {
   isOpen: boolean;
@@ -142,7 +143,7 @@ export default function CoordinatorModal({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 pt-2">
           {/* Baris 1: Kode, Tipe, Status */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">

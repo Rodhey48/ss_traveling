@@ -23,6 +23,7 @@ import type { BankAccount, CashAccount, Restaurant } from '@/types';
 import { CheckCircle2, Info, RefreshCw, Send } from 'lucide-react';
 import React from 'react';
 import { formatRupiah } from '../utils';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface BulkTransferModalProps {
   open: boolean;
@@ -81,6 +82,7 @@ export const BulkTransferModal: React.FC<BulkTransferModalProps> = ({
 
         <form
           onSubmit={onSubmit}
+          onKeyDown={preventEnterSubmit}
           className="p-5 space-y-4 overflow-y-auto flex-1"
         >
           {/* Box Info Penerima Restoran */}

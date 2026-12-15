@@ -13,6 +13,7 @@ import { Building2, Wallet, CheckCircle2 } from 'lucide-react';
 import type { BankAccount, CashAccount, SpjPaymentMethod, SpjUjAdditionalRequest } from '@/types';
 import { formatRupiah } from '../../utils';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface Props {
   open: boolean;
@@ -91,7 +92,7 @@ export default function ApproveAdditionalUjModal({
           </p>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 pt-2">
           {/* Ringkasan Pengajuan */}
           <div className="p-3 bg-muted/40 rounded-xl border border-border/60 space-y-1.5 text-xs">
             <div className="flex justify-between items-center">

@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { Account, AccountFormData, AccountType, NormalBalance } from '@/types';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface AccountModalProps {
   isOpen: boolean;
@@ -123,7 +124,7 @@ export default function AccountModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 py-2">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="code">

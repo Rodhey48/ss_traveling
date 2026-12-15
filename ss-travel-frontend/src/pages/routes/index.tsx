@@ -56,6 +56,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 export default function RoutesPage() {
   const { isCreate, isUpdate, isDelete } = usePermission();
@@ -515,7 +516,7 @@ export default function RoutesPage() {
       {/* Modal Create / Edit */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="sm:max-w-[550px]">
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit}>
             <DialogHeader>
               <DialogTitle>
                 {selectedRoute ? 'Perbarui Rute Trayek' : 'Daftarkan Rute Trayek Baru'}

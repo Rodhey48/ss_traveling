@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AlertTriangle, CheckCircle2, Info, Trash2 } from 'lucide-react';
+import { preventEnterSubmit } from '@/lib/utils';
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -101,7 +102,7 @@ export default function ConfirmDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[450px]">
-        <form onSubmit={handleConfirm} className="space-y-4">
+        <form onSubmit={handleConfirm} onKeyDown={preventEnterSubmit} className="space-y-4">
           <DialogHeader>
             <div className="flex items-start gap-3">
               {getIcon()}

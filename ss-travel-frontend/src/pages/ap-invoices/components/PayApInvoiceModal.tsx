@@ -21,6 +21,7 @@ import type {
   CreateApPaymentFormData,
 } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface Props {
   open: boolean;
@@ -126,7 +127,7 @@ export function PayApInvoiceModal({ open, onOpenChange, invoice, onSuccess }: Pr
           </p>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4">
           <div className="p-4 bg-slate-50/80 rounded-xl border border-slate-200 space-y-1.5">
             <div className="flex justify-between text-xs text-slate-500">
               <span>Total Nilai Tagihan:</span>

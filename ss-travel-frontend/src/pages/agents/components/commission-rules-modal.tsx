@@ -37,6 +37,7 @@ import type {
   SeatClass,
 } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface CommissionRulesModalProps {
   isOpen: boolean;
@@ -244,6 +245,7 @@ export default function CommissionRulesModal({
           {/* Add New Rule Form */}
           <form
             onSubmit={handleAddRule}
+            onKeyDown={preventEnterSubmit}
             className="p-3.5 border border-slate-200/80 dark:border-white/10 rounded-xl bg-slate-50 dark:bg-white/5 space-y-3"
           >
             <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">

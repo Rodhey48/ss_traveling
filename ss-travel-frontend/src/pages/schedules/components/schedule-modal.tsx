@@ -26,6 +26,7 @@ import type {
 import { Clock, Lock } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 import QuickCustomerModal from './quick-customer-modal';
 import { CharterSection } from './schedule-modal/charter-section';
 import { FooterActions } from './schedule-modal/footer-actions';
@@ -614,7 +615,7 @@ export default function ScheduleModal({
             schedule={schedule}
           />
 
-          <form onSubmit={handleSubmit} className="space-y-5 pt-2">
+          <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-5 pt-2">
             {/* Layanan & Pilihan Waktu Terpisah 24 Jam */}
             <TimingSection
               serviceType={serviceType}

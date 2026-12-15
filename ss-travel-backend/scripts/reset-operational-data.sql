@@ -1,19 +1,28 @@
 -- ==============================================================================
 -- PT SS Travelink Official - Database Operational Data Reset Script
--- Membersihkan data transaksi operasional (SPJ, Kasir, AR, AP, Jurnal Operasional)
--- dengan tetap mempertahankan Master Data, Rekening Bank/Kas, dan Saldo Awal.
+-- Membersihkan seluruh data transaksi operasional (SPJ, Kasir, AR, AP, Jurnal Operasional)
+-- dengan tetap mempertahankan Master Data (User, Armada, COA, Rute, Tarif, Rekening),
+-- serta Saldo Awal Modal dan Dropping Likuiditas Kas/Bank.
 -- ==============================================================================
 
 BEGIN;
 
--- 1. Putuskan relasi sirkular mutual antara trip_schedules dan spjs
+-- 1. Putuskan relasi sirkular mutual antar entitas
 UPDATE trip_schedules SET spj_id = NULL;
 UPDATE spjs SET trip_schedule_id = NULL;
+UPDATE journal_entries SET reversal_of_id = NULL;
 
 -- 2. Hapus data jadwal perjalanan operasional
 DELETE FROM trip_schedules;
 
--- 3. Hapus entitas anak operasional SPJ
+-- 3. Hapus data operasional Meja Kasir Pool terlebih dahulu
+-- (karena mengikat referensi ke deklarasi pendapatan spj_revenue_declarations)
+DELETE FROM crew_cash_discrepancies;
+DELETE FROM crew_cash_remittance_allocations;
+DELETE FROM crew_cash_remittances;
+DELETE FROM crew_cash_settlements;
+
+-- 4. Hapus entitas anak operasional SPJ
 DELETE FROM spj_crew_assignments;
 DELETE FROM spj_legs;
 DELETE FROM spj_uj_returns;
@@ -26,12 +35,6 @@ DELETE FROM spj_revenue_declarations;
 DELETE FROM spj_meal_records;
 DELETE FROM spj_coordination_fees;
 DELETE FROM crew_meal_payments;
-
--- 4. Hapus data operasional Meja Kasir Pool
-DELETE FROM crew_cash_discrepancies;
-DELETE FROM crew_cash_remittance_allocations;
-DELETE FROM crew_cash_remittances;
-DELETE FROM crew_cash_settlements;
 
 -- 5. Hapus entitas induk SPJ
 DELETE FROM spjs;
@@ -54,7 +57,11 @@ DELETE FROM coordination_fee_batches;
 DELETE FROM cash_transactions;
 DELETE FROM period_close_checks;
 
--- 9. Hapus event akuntansi dan jurnal umum operasional
+-- 9. Hapus transfer dana operasional di luar 4 dropping awal likuiditas
+DELETE FROM fund_transfers 
+WHERE transfer_no NOT IN ('TRF/2611/0002', 'TRF/2611/0003', 'TRF/2611/0004', 'TRF/2611/0005');
+
+-- 10. Hapus event akuntansi dan jurnal umum operasional
 -- (Mempertahankan 5 jurnal modal awal & transfer dropping likuiditas)
 DELETE FROM accounting_events 
 WHERE journal_entry_id NOT IN (
@@ -83,22 +90,17 @@ WHERE id NOT IN (
   '90849e09-428c-4817-a244-97db3c36e7d2'
 );
 
--- 10. Reset penomoran dokumen operasional ke awal (0)
+-- 11. Reset penomoran dokumen operasional ke awal (0)
 UPDATE document_sequences 
 SET last_number = 0 
-WHERE document_type IN (
-  'AP_INVOICE', 'AR_INVOICE', 'AR_INVOICE_CHARTER', 'AR_RECEIPT', 
-  'BKK', 'BKM', 'REMITTANCE', 'SCHEDULE', 'SCHEDULE_AKAP', 
-  'SETTLEMENT', 'SPJ_AKAP', 'SPJ_AKP', 'SPJ_WISATA', 'SPJ_WIS'
-);
+WHERE (period_key != '2611' OR document_type NOT IN ('JOURNAL', 'JOURNAL_ENTRY', 'FUND_TRANSFER'));
 
--- Penomoran jurnal periode aktif 2611 diatur ke 29 (mengikuti 5 jurnal awal)
 UPDATE document_sequences 
 SET last_number = 29 
 WHERE document_type IN ('JOURNAL', 'JOURNAL_ENTRY') AND period_key = '2611';
 
 UPDATE document_sequences 
-SET last_number = 0 
-WHERE document_type IN ('JOURNAL', 'JOURNAL_ENTRY') AND period_key = '2610';
+SET last_number = 5 
+WHERE document_type = 'FUND_TRANSFER' AND period_key = '2611';
 
 COMMIT;

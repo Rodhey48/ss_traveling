@@ -42,6 +42,7 @@ import type {
   SeatClass,
 } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface VehicleModalProps {
   isOpen: boolean;
@@ -345,7 +346,7 @@ export default function VehicleModal({
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-6 pt-2">
           {/* SECTION 1: Identitas & Spesifikasi Fisik */}
           <div className="p-4 rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-white/5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200/60 dark:border-white/10 pb-2">

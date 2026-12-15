@@ -22,6 +22,7 @@ import { Ticket, Loader2, Route as RouteIcon, Calendar } from 'lucide-react';
 import type { FareMatrix, FareMatrixFormData, FareSeason, SeatClass, Route } from '@/types';
 import { RouteService } from '@/services/route.service';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface FareMatrixModalProps {
   isOpen: boolean;
@@ -181,7 +182,7 @@ export default function FareMatrixModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 py-2">
           {/* Musim Tarif Selector */}
           <div className="space-y-1.5">
             <Label htmlFor="fareSeasonId" className="text-xs font-semibold">

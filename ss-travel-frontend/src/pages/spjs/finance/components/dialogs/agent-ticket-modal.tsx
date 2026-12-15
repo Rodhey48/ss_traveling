@@ -44,6 +44,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 import { cleanDots, formatNumberWithDots, formatRupiah } from '../../utils';
 
 interface AgentTicketModalProps {
@@ -74,7 +75,7 @@ export default function AgentTicketModal({
   const [filteredAgents, setFilteredAgents] = useState<Agent[]>([]);
   const [agentId, setAgentId] = useState('');
   const [agentSeatClassId, setAgentSeatClassId] = useState('');
-  const [agentTicketCount, setAgentTicketCount] = useState<number>(1);
+  const [agentTicketCount, setAgentTicketCount] = useState<number | string>(1);
   const [agentTicketPrice, setAgentTicketPrice] = useState<string>('250000');
   const [agentCommissionAmount, setAgentCommissionAmount] = useState<string>('20000');
   const [agentSettlementType, setAgentSettlementType] = useState<AgentSettlementType>('CASH_TO_CREW');
@@ -143,7 +144,7 @@ export default function AgentTicketModal({
   const calculateCommissionForAgent = async (
     targetAgentId: string,
     targetSeatClassId: string,
-    count: number,
+    count: number | string,
     ticketPriceNum: number,
   ) => {
     const selAgent = allAgents.find((a) => a.id === targetAgentId) || filteredAgents.find((a) => a.id === targetAgentId);
@@ -152,6 +153,8 @@ export default function AgentTicketModal({
     }
 
     if (!targetAgentId) return;
+
+    const numCount = typeof count === 'string' ? (Number(count) || 0) : count;
 
     try {
       const res = await AgentService.calculateCommission({
@@ -162,11 +165,11 @@ export default function AgentTicketModal({
 
       if (res.data) {
         const commPerTicket = res.data.calculatedCommission || 20000;
-        const totalComm = commPerTicket * (count || 1);
+        const totalComm = commPerTicket * (numCount || 1);
         setAgentCommissionAmount(String(totalComm));
       }
     } catch {
-      const fallbackComm = 20000 * (count || 1);
+      const fallbackComm = 20000 * (numCount || 1);
       setAgentCommissionAmount(String(fallbackComm));
     }
   };
@@ -175,7 +178,7 @@ export default function AgentTicketModal({
     targetLegId?: string,
     targetSeatClassId?: string,
     currentAgentId?: string,
-    count?: number,
+    count?: number | string,
   ) => {
     const activeLegId = targetLegId || agentSpjLegId;
     const activeSeatClassId = targetSeatClassId || agentSeatClassId;
@@ -305,7 +308,7 @@ export default function AgentTicketModal({
     calculateCommissionForAgent(newAgentId, agentSeatClassId, agentTicketCount, currentPriceNum);
   };
 
-  const handleTicketCountChange = (count: number) => {
+  const handleTicketCountChange = (count: number | string) => {
     setAgentTicketCount(count);
     const currentPriceNum = Number(cleanDots(agentTicketPrice)) || 250000;
     calculateCommissionForAgent(agentId, agentSeatClassId, count, currentPriceNum);
@@ -395,6 +398,7 @@ export default function AgentTicketModal({
               }
               setIsPreviewOpen(true);
             }}
+            onKeyDown={preventEnterSubmit}
             className="p-6 overflow-y-auto space-y-4"
           >
             {/* 1. Pilihan Leg Rute Perjalanan */}
@@ -504,7 +508,20 @@ export default function AgentTicketModal({
                   min="1"
                   max="100"
                   value={agentTicketCount}
-                  onChange={(e) => handleTicketCountChange(Number(e.target.value) || 1)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '') {
+                      handleTicketCountChange('');
+                      return;
+                    }
+                    const num = parseInt(val, 10);
+                    handleTicketCountChange(isNaN(num) ? '' : num);
+                  }}
+                  onBlur={() => {
+                    if (!agentTicketCount || Number(agentTicketCount) < 1) {
+                      handleTicketCountChange(1);
+                    }
+                  }}
                   className="h-10 text-xs font-mono font-bold w-full"
                   required
                 />
@@ -552,10 +569,10 @@ export default function AgentTicketModal({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold text-foreground">
-                  Beban Komisi Agen ({agentTicketCount} Pax x Komisi Satuan) (Rp) <span className="text-destructive">*</span>
+                  Beban Komisi Agen ({agentTicketCount || 0} Pax x Komisi Satuan) (Rp) <span className="text-destructive">*</span>
                 </Label>
                 <span className="text-[11px] text-muted-foreground font-mono">
-                  @ {formatRupiah(Math.round((Number(cleanDots(agentCommissionAmount)) || 0) / (agentTicketCount || 1)))} / Pax
+                  @ {formatRupiah(Math.round((Number(cleanDots(agentCommissionAmount)) || 0) / (Number(agentTicketCount) || 1)))} / Pax
                 </span>
               </div>
               <div className="relative">

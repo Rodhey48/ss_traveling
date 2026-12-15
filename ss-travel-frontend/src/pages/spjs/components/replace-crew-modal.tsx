@@ -22,6 +22,7 @@ import { SpjService } from '@/services/spj.service';
 import { UserService } from '@/services/user.service';
 import type { Spj, User, ReplaceCrewFormData } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface ReplaceCrewModalProps {
   open: boolean;
@@ -109,7 +110,7 @@ export default function ReplaceCrewModal({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 pt-2">
           <div>
             <Label className="text-xs font-semibold">Pilih Kru yang Berhalangan / Sakit *</Label>
             <Select value={assignmentId} onValueChange={setAssignmentId}>

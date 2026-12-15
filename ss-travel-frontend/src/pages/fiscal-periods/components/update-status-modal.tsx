@@ -24,6 +24,7 @@ import type {
   FiscalPeriodStatus,
 } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface UpdateStatusModalProps {
   isOpen: boolean;
@@ -94,7 +95,7 @@ export default function UpdateStatusModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 py-2">
           <div className="space-y-1.5">
             <Label htmlFor="status" className="text-xs font-semibold">
               Status Periode Akuntansi <span className="text-destructive">*</span>

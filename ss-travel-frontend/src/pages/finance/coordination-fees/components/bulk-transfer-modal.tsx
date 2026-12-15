@@ -39,6 +39,7 @@ import {
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { formatRupiah } from '../utils';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface BulkTransferModalProps {
   open: boolean;
@@ -171,6 +172,7 @@ export const BulkTransferModal: React.FC<BulkTransferModalProps> = ({
 
         <form
           onSubmit={handleExecuteBulkPayment}
+          onKeyDown={preventEnterSubmit}
           className="p-5 space-y-4 overflow-y-auto flex-1"
         >
           {/* CALLOUT INFO: DATA REKENING PENERIMA */}

@@ -21,6 +21,7 @@ import type { SpjExpensePaymentSource, SpjExpenseType } from '@/types';
 import { Receipt } from 'lucide-react';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 import { cleanDots, formatNumberWithDots } from '../../utils';
 
 interface ExpenseFormModalProps {
@@ -94,7 +95,7 @@ export default function ExpenseFormModal({
             Nota fisik BBM, tol, parkir, retribusi terminal, servis makan, maupun biaya darurat.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-3.5 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-3.5 pt-2">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-foreground">Jenis Beban</Label>

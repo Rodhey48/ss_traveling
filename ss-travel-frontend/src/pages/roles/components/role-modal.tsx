@@ -31,6 +31,7 @@ import { Info, Loader2, Shield } from 'lucide-react';
 import { useEffect } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface RoleModalProps {
   isOpen: boolean;
@@ -175,7 +176,7 @@ export default function RoleModal({
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5 pt-1">
+          <form onSubmit={form.handleSubmit(onSubmit)} onKeyDown={preventEnterSubmit} className="space-y-5 pt-1">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* NAMA PERAN */}
               <FormField

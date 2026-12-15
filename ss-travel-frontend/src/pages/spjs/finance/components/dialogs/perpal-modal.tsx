@@ -21,6 +21,7 @@ import type { Spj } from '@/types';
 import { Check, Hotel } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 import { cleanDots, formatNumberWithDots, formatRupiah } from '../../utils';
 
 interface PerpalModalProps {
@@ -39,7 +40,7 @@ export default function PerpalModal({
   onSuccess,
 }: PerpalModalProps) {
   const [perpalTerminal, setPerpalTerminal] = useState('Terminal Giwangan Yogyakarta');
-  const [perpalDays, setPerpalDays] = useState(1);
+  const [perpalDays, setPerpalDays] = useState<number | string>(1);
   const [perpalRatePerDay, setPerpalRatePerDay] = useState('100.000');
   const [perpalTiming, setPerpalTiming] = useState<'AT_SETTLEMENT' | 'EARLY_DISBURSEMENT'>('AT_SETTLEMENT');
   const [perpalSelectedCrew, setPerpalSelectedCrew] = useState<string[]>([]);
@@ -102,7 +103,7 @@ export default function PerpalModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="p-5 space-y-4">
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-foreground">
               Lokasi Terminal / Kota Tempat Perpal <span className="text-destructive">*</span>
@@ -126,7 +127,20 @@ export default function PerpalModal({
                 min="1"
                 max="14"
                 value={perpalDays}
-                onChange={(e) => setPerpalDays(Math.max(1, Number(e.target.value) || 1))}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '') {
+                    setPerpalDays('');
+                    return;
+                  }
+                  const num = parseInt(val, 10);
+                  setPerpalDays(isNaN(num) ? '' : num);
+                }}
+                onBlur={() => {
+                  if (!perpalDays || Number(perpalDays) < 1) {
+                    setPerpalDays(1);
+                  }
+                }}
                 className="h-9 text-xs font-mono font-bold"
                 required
               />

@@ -29,6 +29,7 @@ import { RoleService } from '@/services/role.service';
 import type { User, UserFormData, Role } from '@/types';
 import { toast } from 'sonner';
 import { Eye, EyeOff, Loader2, ShieldCheck, User as UserIcon } from 'lucide-react';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface UserModalProps {
   isOpen: boolean;
@@ -123,7 +124,7 @@ export default function UserModal({
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-1">
+          <form onSubmit={form.handleSubmit(onSubmit)} onKeyDown={preventEnterSubmit} className="space-y-4 pt-1">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* NAMA LENGKAP */}
               <FormField

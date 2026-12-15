@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface MenuModalProps {
   isOpen: boolean;
@@ -195,7 +196,12 @@ export default function MenuModal({
 
         <div className="p-6 overflow-y-auto flex-1">
           <Form {...form}>
-            <form id="menu-modal-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+            <form
+              id="menu-modal-form"
+              onSubmit={form.handleSubmit(onSubmit)}
+              onKeyDown={preventEnterSubmit}
+              className="space-y-5"
+            >
               {/* Row 1: Nama Menu & URL */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField

@@ -48,6 +48,7 @@ import type {
   TransactionTemplate,
 } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface Props {
   open: boolean;
@@ -562,7 +563,7 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5 pt-1">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-5 pt-1">
           {/* Header Tagihan */}
           <div className="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
@@ -833,7 +834,20 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                           min={0.01}
                           step={0.01}
                           value={line.qty}
-                          onChange={(e) => updateLine(idx, 'qty', parseFloat(e.target.value) || 0)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === '') {
+                              updateLine(idx, 'qty', '');
+                              return;
+                            }
+                            const num = parseFloat(val);
+                            updateLine(idx, 'qty', isNaN(num) ? '' : num);
+                          }}
+                          onBlur={() => {
+                            if (!line.qty || Number(line.qty) <= 0) {
+                              updateLine(idx, 'qty', 1);
+                            }
+                          }}
                           className="h-9 text-xs text-center font-bold"
                           required
                         />
@@ -847,7 +861,20 @@ export function CreateGeneralApBillModal({ open, onOpenChange, onSuccess }: Prop
                           type="number"
                           min={0}
                           value={line.unitPrice}
-                          onChange={(e) => updateLine(idx, 'unitPrice', parseFloat(e.target.value) || 0)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === '') {
+                              updateLine(idx, 'unitPrice', '');
+                              return;
+                            }
+                            const num = parseFloat(val);
+                            updateLine(idx, 'unitPrice', isNaN(num) ? '' : num);
+                          }}
+                          onBlur={() => {
+                            if (!line.unitPrice || Number(line.unitPrice) < 0) {
+                              updateLine(idx, 'unitPrice', 0);
+                            }
+                          }}
                           className="h-9 text-xs font-mono font-semibold"
                           required
                         />

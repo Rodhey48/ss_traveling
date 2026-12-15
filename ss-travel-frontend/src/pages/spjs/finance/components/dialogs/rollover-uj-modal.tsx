@@ -21,6 +21,7 @@ import type { Spj } from '@/types';
 import { ArrowRightLeft, CheckCircle2 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 import { cleanDots, formatNumberWithDots } from '../../utils';
 
 interface RolloverUjModalProps {
@@ -128,7 +129,7 @@ export default function RolloverUjModal({
             Mentransfer sisa fisik saldo amplop UJ dari bus yang rusak ke dokumen SPJ bus pengganti.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-3.5 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-3.5 pt-2">
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground">Pilih SPJ Armada Pengganti</Label>
             <Select value={rolloverTargetSpj} onValueChange={setRolloverTargetSpj}>

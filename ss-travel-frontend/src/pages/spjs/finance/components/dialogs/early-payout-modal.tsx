@@ -21,6 +21,7 @@ import type { BankAccount, CrewMealPayment, SpjPaymentMethod } from '@/types';
 import { CreditCard } from 'lucide-react';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 import { formatRupiah } from '../../utils';
 
 interface EarlyPayoutModalProps {
@@ -84,7 +85,7 @@ export default function EarlyPayoutModal({
             Mencairkan sebagian uang premi ke rekening keluarga supir saat perjalanan wisata multi-day.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-3.5 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-3.5 pt-2">
           <div className="p-3 bg-muted/25 rounded-lg space-y-1 text-xs border border-border/50">
             <div>
               <strong className="text-foreground">Penerima:</strong>{' '}

@@ -79,20 +79,20 @@ export default function PartnersPage() {
     item: Restaurant | Coordinator | CoordinatorFeeRule;
   } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+// Simulations State
+const [simRestId, setSimRestId] = useState<string>('');
+const [simMealPax, setSimMealPax] = useState<number | string>(24);
+const [mealResult, setMealResult] = useState<CalculatedMealResult | null>(
+  null,
+);
 
-  // Simulation State
-  const [simRestId, setSimRestId] = useState('');
-  const [simMealPax, setSimMealPax] = useState<number>(24);
-  const [mealResult, setMealResult] = useState<CalculatedMealResult | null>(
-    null,
-  );
-
-  const [simCoordOrigin, setSimCoordOrigin] = useState('JAKARTA');
-  const [simCoordDestination, setSimCoordDestination] = useState('YOGYAKARTA');
-  const [simCoordPax, setSimCoordPax] = useState<number>(24);
-  const [coordResult, setCoordResult] =
-    useState<CalculatedCoordinatorFeeResult | null>(null);
-  const [simulating, setSimulating] = useState(false);
+const [simCoordOrigin, setSimCoordOrigin] = useState<string>('JAKARTA');
+const [simCoordDestination, setSimCoordDestination] =
+  useState<string>('YOGYAKARTA');
+const [simCoordPax, setSimCoordPax] = useState<number | string>(24);
+const [coordResult, setCoordResult] =
+  useState<CalculatedCoordinatorFeeResult | null>(null);
+const [simulating, setSimulating] = useState(false);
 
   // Debounce search effect (300ms)
   useEffect(() => {

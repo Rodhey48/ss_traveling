@@ -2,6 +2,18 @@
 
 ## Phase 10: Production Cloud Infrastructure — GCP Cloud Run & Cloud SQL Deployment (Completed — 2026-12-14)
 
+### 2026-12-15: Penguatan UX Form Modal & Pencegahan Submit Prematur Tombol Enter
+- **Helper `preventEnterSubmit`**:
+  - Dibuat fungsi helper `preventEnterSubmit` di `ss-travel-frontend/src/lib/utils.ts` untuk mencegat submit otomatis yang tidak disengaja saat pengguna menekan tombol Enter pada input teks atau angka.
+  - Tetap mendukung input baris baru (`multiline`) pada elemen `<textarea>`.
+- **Standardisasi Seluruh Form Modal Frontend**:
+  - Diterapkan `onKeyDown={preventEnterSubmit}` secara menyeluruh ke lebih dari 45 form modal di aplikasi frontend (SPJ finance dialogs, AP/AR invoices & receipts, Kasir pool, Treasury transfer, Partner & Korlap, Master Rute, Master Tarif, Periode Fiskal, Bagan Akun COA, Struktur Organisasi, Manajemen Pengguna & RBAC Roles, serta Shared Modals).
+  - Penyempurnaan penanganan input numerik (hari simulasi, nomor urut template, pax tiket) agar input dapat dikosongkan secara fleksibel tanpa mengalami reset instan.
+- **Penyempurnaan Script Reset Data Operasional**:
+  - Memperbarui `ss-travel-backend/scripts/reset-operational-data.sql` untuk memutus dependensi sirkular transaksi operasional (SPJ, jadwal, kasir, jurnal reversal) secara bersih dengan tetap mempertahankan master data dan saldo dropping kas/bank.
+- **Verifikasi & Build**:
+  - Berhasil lulus uji TypeScript kompilasi penuh (`tsc -b`), bundle produksi Vite (`vite build`), dan backend E2E test suite (6/6 suites, 44/44 tests passed).
+
 ### 2026-12-14: Deployment GCP Cloud Run (Serverless) & Restore Database Cloud SQL (BE + FE)
 - **Google Cloud SQL PostgreSQL 17 (`ss-travel-db`)**:
   - Dibuat instance Cloud SQL PostgreSQL 17 di region Jakarta (`asia-southeast2-b`, IP: `34.101.210.190`) dengan tier hemat `db-f1-micro` (10GB SSD).

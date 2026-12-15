@@ -21,6 +21,7 @@ import type { SpjRevenueDeclarationType } from '@/types';
 import { Coins } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 import { cleanDots, formatNumberWithDots, formatRupiah } from '../../utils';
 
 interface RevenueFormModalProps {
@@ -46,7 +47,7 @@ export default function RevenueFormModal({
     isWisata ? 'CHARTER_CASH' : 'CARGO_MOTORCYCLE',
   );
   const [revLegId, setRevLegId] = useState('');
-  const [revTicketCount, setRevTicketCount] = useState<number>(1);
+  const [revTicketCount, setRevTicketCount] = useState<number | string>(1);
   const [revTicketPrice, setRevTicketPrice] = useState('250.000');
   const [revAmount, setRevAmount] = useState('');
   const [revRef, setRevRef] = useState('');
@@ -104,7 +105,7 @@ export default function RevenueFormModal({
   const handleTypeChange = (type: SpjRevenueDeclarationType) => {
     setRevType(type);
     if (type === 'TICKET_CASH') {
-      const cnt = revTicketCount || 1;
+      const cnt = Number(revTicketCount) || 1;
       const prc = Number(cleanDots(revTicketPrice)) || 250000;
       setRevAmount(formatNumberWithDots(String(cnt * prc)));
     }
@@ -160,7 +161,7 @@ export default function RevenueFormModal({
               : 'Tiket langsung naik pool/jalan atau kargo motor/kardus di bagasi bus (Anti-Netting).'}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-3.5 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-3.5 pt-2">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-foreground">Jenis Penerimaan</Label>
@@ -226,10 +227,23 @@ export default function RevenueFormModal({
                     max="100"
                     value={revTicketCount}
                     onChange={(e) => {
-                      const cnt = Math.max(1, parseInt(e.target.value, 10) || 1);
-                      setRevTicketCount(cnt);
+                      const val = e.target.value;
+                      if (val === '') {
+                        setRevTicketCount('');
+                        setRevAmount('');
+                        return;
+                      }
+                      const cnt = parseInt(val, 10);
+                      setRevTicketCount(isNaN(cnt) ? '' : cnt);
                       const prc = Number(cleanDots(revTicketPrice)) || 0;
-                      setRevAmount(formatNumberWithDots(String(cnt * prc)));
+                      setRevAmount(formatNumberWithDots(String((isNaN(cnt) ? 0 : cnt) * prc)));
+                    }}
+                    onBlur={() => {
+                      if (!revTicketCount || Number(revTicketCount) < 1) {
+                        setRevTicketCount(1);
+                        const prc = Number(cleanDots(revTicketPrice)) || 0;
+                        setRevAmount(formatNumberWithDots(String(1 * prc)));
+                      }
                     }}
                     className="h-9 text-xs font-semibold bg-background"
                     required
@@ -245,7 +259,8 @@ export default function RevenueFormModal({
                       const cleanPrc = cleanDots(e.target.value);
                       setRevTicketPrice(formatNumberWithDots(cleanPrc));
                       const prc = Number(cleanPrc) || 0;
-                      setRevAmount(formatNumberWithDots(String(revTicketCount * prc)));
+                      const cnt = Number(revTicketCount) || 1;
+                      setRevAmount(formatNumberWithDots(String(cnt * prc)));
                     }}
                     className="h-9 text-xs font-semibold bg-background"
                     placeholder="250.000"

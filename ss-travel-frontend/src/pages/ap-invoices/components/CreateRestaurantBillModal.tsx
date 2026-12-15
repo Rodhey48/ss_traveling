@@ -24,6 +24,7 @@ import { ApService } from '@/services/ap.service';
 import { PartnerService } from '@/services/partner.service';
 import type { Restaurant, UnbilledSpjItem, CreateRestaurantBillFormData } from '@/types';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 
 interface Props {
   open: boolean;
@@ -200,7 +201,7 @@ export function CreateRestaurantBillModal({ open, onOpenChange, onSuccess }: Pro
           </p>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
             <div>
               <Label className="text-xs font-semibold text-slate-700">Restoran Mitra</Label>

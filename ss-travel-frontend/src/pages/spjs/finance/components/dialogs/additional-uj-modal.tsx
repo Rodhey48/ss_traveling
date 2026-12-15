@@ -13,6 +13,7 @@ import { SpjFinanceService } from '@/services/spj-finance.service';
 import { Send } from 'lucide-react';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
+import { preventEnterSubmit } from '@/lib/utils';
 import { cleanDots, formatNumberWithDots } from '../../utils';
 
 interface AdditionalUjModalProps {
@@ -64,7 +65,7 @@ export default function AdditionalUjModal({
             Kru mengajukan transfer tambahan dana operasional di jalan akibat keperluan darurat.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-3.5 pt-2">
+        <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-3.5 pt-2">
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground">Nominal Tambahan yang Diminta</Label>
             <div className="relative">
