@@ -216,6 +216,14 @@ export class TripScheduleQueryFilterDto {
   @IsOptional()
   @Type(() => Number)
   limit?: number = 20;
+
+  @IsString()
+  @IsOptional()
+  sortBy?: string = 'plannedDepartureAt';
+
+  @IsString()
+  @IsOptional()
+  sortOrder?: 'ASC' | 'DESC' = 'DESC';
 }
 
 export class ConflictCheckDto {

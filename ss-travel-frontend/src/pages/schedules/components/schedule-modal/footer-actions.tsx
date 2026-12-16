@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import type { TripSchedule } from '@/types';
-import { Bus, CheckCircle2, FileText } from 'lucide-react';
+import { Bus, CheckCircle2, FileText, Trash2 } from 'lucide-react';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -14,6 +14,7 @@ interface FooterActionsProps {
   vehicleId: string;
   onConfirmCurrentSchedule: () => void;
   onGenerateSpj?: (schedule: TripSchedule) => void;
+  onDeleteSchedule?: (id: string, no: string) => void;
   onClose: () => void;
 }
 
@@ -26,6 +27,7 @@ export const FooterActions: React.FC<FooterActionsProps> = ({
   vehicleId,
   onConfirmCurrentSchedule,
   onGenerateSpj,
+  onDeleteSchedule,
   onClose,
 }) => {
   const navigate = useNavigate();
@@ -92,6 +94,25 @@ export const FooterActions: React.FC<FooterActionsProps> = ({
             >
               <CheckCircle2 className="w-4 h-4 mr-1.5" /> Review &amp; Terbitkan
               SPJ
+            </Button>
+          )}
+
+        {/* Tombol Hapus Jadwal (hanya jika DRAFT atau CANCELLED dan belum terbit SPJ) */}
+        {schedule &&
+          (schedule.status === 'DRAFT' || schedule.status === 'CANCELLED') &&
+          !hasSpj &&
+          onDeleteSchedule && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                onClose();
+                onDeleteSchedule(schedule.id, schedule.scheduleNo);
+              }}
+              className="text-rose-600 border-rose-200 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/50 dark:hover:bg-rose-950/30 text-xs h-9 w-full sm:w-auto font-semibold gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+              {schedule.status === 'DRAFT' ? 'Hapus Draf' : 'Hapus Jadwal Batal'}
             </Button>
           )}
       </div>

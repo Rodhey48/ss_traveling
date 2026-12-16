@@ -2,6 +2,21 @@
 
 ## Phase 10: Production Cloud Infrastructure — GCP Cloud Run & Cloud SQL Deployment (Completed — 2026-12-14)
 
+### 2026-12-16: Penghapusan Jadwal Berproteksi Ketat & Penambahan Sorting Dinamis Tabel Jadwal
+- **Business Rules & Proteksi Penghapusan Jadwal (`TripSchedulesService.delete`)**:
+  - Penghapusan jadwal dibatasi ketat: hanya diperbolehkan untuk status `DRAFT` atau `CANCELLED`.
+  - Jadwal berstatus `CONFIRMED`, `IN_PROGRESS`, atau `COMPLETED` dilarang keras dihapus (harus melalui alur pembatalan dinas).
+  - Jadwal yang telah menerbitkan dokumen SPJ resmi (`spjId` atau relasi `spj` terisi) diblokir mutlak dari penghapusan demi menjaga integritas data audit dan jurnal akuntansi.
+  - Menambahkan aksi `Hapus Draf` / `Hapus Jadwal Batal` pada modal detail jadwal (`ScheduleModal` / `FooterActions`) yang dapat diakses langsung dari tampilan Gantt Chart maupun Tabel, terhubung dengan `ConfirmDialog` danger theme.
+  - Memperbarui tombol aksi baris pada tabel jadwal (`/schedules`) untuk memunculkan tombol hapus pada status `DRAFT` dan `CANCELLED` yang belum menerbitkan SPJ.
+- **Sorting Dinamis Server-Side Tabel Jadwal (Default: Keberangkatan Terbaru)**:
+  - Memperluas `TripScheduleQueryFilterDto` dengan opsi `sortBy` (`plannedDepartureAt`, `createdAt`, `scheduleNo`, `status`) dan `sortOrder` (`ASC` / `DESC`), dengan default keberangkatan terbaru (`plannedDepartureAt DESC, createdAt DESC`).
+  - Menambahkan dropdown pemilih urutan jadwal di CardHeader tabel (Keberangkatan Terbaru/Terlama, Waktu Input Terbaru/Terlama, Nomor Jadwal A-Z/Z-A, Status A-Z/Z-A).
+  - Menambahkan header tabel interaktif yang dapat diklik (`No. Jadwal`, `Rute & Waktu Dinas`, `Status`) dengan indikator arah panah `ArrowDown`, `ArrowUp`, atau `ArrowUpDown`.
+- **Verifikasi & Build**:
+  - Seluruh 41 unit test suites backend (347 unit tests) lulus 100% bebas error.
+  - Kompilasi TypeScript frontend (`tsc -b`) dan build produksi Vite (`vite build`) sukses 100%.
+
 ### 2026-12-16: Pewarnaan Dinamis Armada Bus Database & Peningkatan Tajam Visual Jadwal/SPJ
 - **Database & Backend Skalabilitas Armada (`VehicleEntity`)**:
   - Menambahkan kolom `color character varying(30) DEFAULT '#0284c7'` pada tabel `vehicles` via migrasi TypeORM `1794510000000-AddColorToVehicles.ts`.

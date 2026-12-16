@@ -40,6 +40,9 @@ import type {
   Vehicle,
 } from '@/types';
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Ban,
   Bus,
   Calendar,
@@ -90,6 +93,10 @@ export default function SchedulesPage() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const [total, setTotal] = useState(0);
+
+  // Sorting State (Default: Jadwal keberangkatan terbaru terlebih dahulu)
+  const [sortBy, setSortBy] = useState<'plannedDepartureAt' | 'createdAt' | 'scheduleNo' | 'status'>('plannedDepartureAt');
+  const [sortOrder, setSortOrder] = useState<'ASC' | 'DESC'>('DESC');
 
   // Gantt Timeline Range & View Mode
   const [ganttViewMode, setGanttViewMode] = useState<GanttViewMode>('7days');
@@ -158,6 +165,8 @@ export default function SchedulesPage() {
       const params: any = {
         page: activeTab === 'calendar' ? 1 : page,
         limit: activeTab === 'calendar' ? 200 : limit,
+        sortBy,
+        sortOrder,
       };
 
       if (serviceFilter !== 'ALL') params.serviceType = serviceFilter as TripServiceType;
@@ -174,11 +183,21 @@ export default function SchedulesPage() {
     } finally {
       setLoading(false);
     }
-  }, [serviceFilter, statusFilter, startDateFilter, endDateFilter, page, limit, activeTab, debouncedSearch]);
+  }, [serviceFilter, statusFilter, startDateFilter, endDateFilter, page, limit, activeTab, debouncedSearch, sortBy, sortOrder]);
 
   useEffect(() => {
     loadSchedules();
   }, [loadSchedules]);
+
+  const handleToggleSort = (field: 'plannedDepartureAt' | 'createdAt' | 'scheduleNo' | 'status') => {
+    if (sortBy === field) {
+      setSortOrder((prev) => (prev === 'DESC' ? 'ASC' : 'DESC'));
+    } else {
+      setSortBy(field);
+      setSortOrder(field === 'plannedDepartureAt' || field === 'createdAt' ? 'DESC' : 'ASC');
+    }
+    setPage(1);
+  };
 
   const handleViewModeChange = (mode: GanttViewMode) => {
     setGanttViewMode(mode);
@@ -199,7 +218,9 @@ export default function SchedulesPage() {
     statusFilter !== 'ALL' ||
     startDateFilter !== '' ||
     endDateFilter !== '' ||
-    searchInput.trim() !== '';
+    searchInput.trim() !== '' ||
+    sortBy !== 'plannedDepartureAt' ||
+    sortOrder !== 'DESC';
 
   const handleResetFilters = () => {
     setServiceFilter('ALL');
@@ -208,6 +229,8 @@ export default function SchedulesPage() {
     setEndDateFilter('');
     setSearchInput('');
     setDebouncedSearch('');
+    setSortBy('plannedDepartureAt');
+    setSortOrder('DESC');
     setPage(1);
   };
 
@@ -569,86 +592,134 @@ export default function SchedulesPage() {
                 </div>
               </form>
 
-              {/* Filter Rentang Tanggal Keberangkatan */}
+              {/* Filter Rentang Tanggal Keberangkatan & Sorting */}
               <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-border/40">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Rentang Tanggal:
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      type="date"
-                      value={startDateFilter}
-                      onChange={(e) => {
-                        setStartDateFilter(e.target.value);
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Rentang Tanggal:
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        type="date"
+                        value={startDateFilter}
+                        onChange={(e) => {
+                          setStartDateFilter(e.target.value);
+                          setPage(1);
+                        }}
+                        className="h-8 text-xs w-33.75 px-2.5 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
+                        placeholder="Dari Tanggal"
+                      />
+                      <span className="text-xs text-muted-foreground">s/d</span>
+                      <Input
+                        type="date"
+                        min={startDateFilter}
+                        value={endDateFilter}
+                        onChange={(e) => {
+                          setEndDateFilter(e.target.value);
+                          setPage(1);
+                        }}
+                        className="h-8 text-xs w-33.75 px-2.5 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
+                        placeholder="Sampai Tanggal"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10px] text-muted-foreground font-medium">Preset:</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        const todayStr = new Date().toISOString().split('T')[0];
+                        setStartDateFilter(todayStr);
+                        setEndDateFilter(todayStr);
                         setPage(1);
                       }}
-                      className="h-8 text-xs w-33.75 px-2.5 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
-                      placeholder="Dari Tanggal"
-                    />
-                    <span className="text-xs text-muted-foreground">s/d</span>
-                    <Input
-                      type="date"
-                      min={startDateFilter}
-                      value={endDateFilter}
-                      onChange={(e) => {
-                        setEndDateFilter(e.target.value);
+                      className="h-7 text-[11px] px-2 font-medium"
+                    >
+                      Hari Ini
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        const now = new Date();
+                        const y = now.getFullYear();
+                        const m = String(now.getMonth() + 1).padStart(2, '0');
+                        const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
+                        setStartDateFilter(`${y}-${m}-01`);
+                        setEndDateFilter(`${y}-${m}-${String(lastDay).padStart(2, '0')}`);
                         setPage(1);
                       }}
-                      className="h-8 text-xs w-33.75 px-2.5 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
-                      placeholder="Sampai Tanggal"
-                    />
+                      className="h-7 text-[11px] px-2 font-medium"
+                    >
+                      Bulan Ini
+                    </Button>
+                    {(startDateFilter || endDateFilter) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setStartDateFilter('');
+                          setEndDateFilter('');
+                          setPage(1);
+                        }}
+                        className="h-7 text-[11px] px-2 text-rose-600 border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1"
+                      >
+                        <RotateCcw className="w-3 h-3" /> Reset Tanggal
+                      </Button>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] text-muted-foreground font-medium">Preset:</span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      const todayStr = new Date().toISOString().split('T')[0];
-                      setStartDateFilter(todayStr);
-                      setEndDateFilter(todayStr);
+                {/* Dropdown Sorting Cepat */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                    <ArrowUpDown className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Urutan:
+                  </span>
+                  <Select
+                    value={`${sortBy}_${sortOrder}`}
+                    onValueChange={(val) => {
+                      const [field, order] = val.split('_') as [any, 'ASC' | 'DESC'];
+                      setSortBy(field);
+                      setSortOrder(order);
                       setPage(1);
                     }}
-                    className="h-7 text-[11px] px-2 font-medium"
                   >
-                    Hari Ini
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      const now = new Date();
-                      const y = now.getFullYear();
-                      const m = String(now.getMonth() + 1).padStart(2, '0');
-                      const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
-                      setStartDateFilter(`${y}-${m}-01`);
-                      setEndDateFilter(`${y}-${m}-${String(lastDay).padStart(2, '0')}`);
-                      setPage(1);
-                    }}
-                    className="h-7 text-[11px] px-2 font-medium"
-                  >
-                    Bulan Ini
-                  </Button>
-                  {(startDateFilter || endDateFilter) && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setStartDateFilter('');
-                        setEndDateFilter('');
-                        setPage(1);
-                      }}
-                      className="h-7 text-[11px] px-2 text-rose-600 border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1"
-                    >
-                      <RotateCcw className="w-3 h-3" /> Reset Tanggal
-                    </Button>
-                  )}
+                    <SelectTrigger className="w-54 h-8 text-xs font-medium">
+                      <SelectValue placeholder="Urutan Jadwal" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="plannedDepartureAt_DESC" className="text-xs">
+                        Keberangkatan: Terbaru (Default)
+                      </SelectItem>
+                      <SelectItem value="plannedDepartureAt_ASC" className="text-xs">
+                        Keberangkatan: Terlama
+                      </SelectItem>
+                      <SelectItem value="createdAt_DESC" className="text-xs">
+                        Waktu Input: Terbaru
+                      </SelectItem>
+                      <SelectItem value="createdAt_ASC" className="text-xs">
+                        Waktu Input: Terlama
+                      </SelectItem>
+                      <SelectItem value="scheduleNo_ASC" className="text-xs">
+                        No. Jadwal: A s.d. Z
+                      </SelectItem>
+                      <SelectItem value="scheduleNo_DESC" className="text-xs">
+                        No. Jadwal: Z s.d. A
+                      </SelectItem>
+                      <SelectItem value="status_ASC" className="text-xs">
+                        Status: A s.d. Z
+                      </SelectItem>
+                      <SelectItem value="status_DESC" className="text-xs">
+                        Status: Z s.d. A
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </CardHeader>
@@ -657,13 +728,69 @@ export default function SchedulesPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-50/80 dark:bg-white/5 border-b border-slate-200/80 dark:border-white/10">
-                    <TableHead className="w-36">No. Jadwal</TableHead>
+                    <TableHead
+                      onClick={() => handleToggleSort('scheduleNo')}
+                      className="w-36 cursor-pointer select-none hover:bg-slate-100/60 dark:hover:bg-white/10 transition-colors font-bold text-foreground"
+                      title="Klik untuk mengubah urutan nomor jadwal"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span>No. Jadwal</span>
+                        {sortBy === 'scheduleNo' ? (
+                          sortOrder === 'DESC' ? (
+                            <ArrowDown className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 font-bold" />
+                          ) : (
+                            <ArrowUp className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 font-bold" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="h-3 w-3 text-muted-foreground/60" />
+                        )}
+                      </div>
+                    </TableHead>
+
                     <TableHead className="w-28">Layanan</TableHead>
                     <TableHead className="w-36">Armada Bus</TableHead>
-                    <TableHead className="w-56">Rute &amp; Waktu Dinas</TableHead>
+
+                    <TableHead
+                      onClick={() => handleToggleSort('plannedDepartureAt')}
+                      className="w-56 cursor-pointer select-none hover:bg-slate-100/60 dark:hover:bg-white/10 transition-colors font-bold text-foreground"
+                      title="Klik untuk mengubah urutan waktu keberangkatan (Terbaru / Terlama)"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span>Rute &amp; Waktu Dinas</span>
+                        {sortBy === 'plannedDepartureAt' ? (
+                          sortOrder === 'DESC' ? (
+                            <ArrowDown className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 font-bold" />
+                          ) : (
+                            <ArrowUp className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 font-bold" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="h-3 w-3 text-muted-foreground/60" />
+                        )}
+                      </div>
+                    </TableHead>
+
                     <TableHead className="w-44">Kru Bertugas</TableHead>
                     <TableHead className="w-36">Pemesan / Sewa</TableHead>
-                    <TableHead className="w-40">Status</TableHead>
+
+                    <TableHead
+                      onClick={() => handleToggleSort('status')}
+                      className="w-40 cursor-pointer select-none hover:bg-slate-100/60 dark:hover:bg-white/10 transition-colors font-bold text-foreground"
+                      title="Klik untuk mengurutkan berdasarkan status"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span>Status</span>
+                        {sortBy === 'status' ? (
+                          sortOrder === 'DESC' ? (
+                            <ArrowDown className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 font-bold" />
+                          ) : (
+                            <ArrowUp className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 font-bold" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="h-3 w-3 text-muted-foreground/60" />
+                        )}
+                      </div>
+                    </TableHead>
+
                     <TableHead className="text-right w-28">Aksi</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -891,13 +1018,14 @@ export default function SchedulesPage() {
                             </Button>
                           )}
 
-                          {s.status === 'DRAFT' && isDelete && (
+                          {/* Tombol Hapus: Izinkan untuk status DRAFT atau CANCELLED yang belum menerbitkan SPJ */}
+                          {(s.status === 'DRAFT' || s.status === 'CANCELLED') && !s.spj && !s.spjId && isDelete && (
                             <Button
                               size="sm"
                               variant="ghost"
                               onClick={() => handleDeleteSchedule(s.id, s.scheduleNo)}
                               className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                              title="Hapus Draf"
+                              title={s.status === 'DRAFT' ? 'Hapus Draf' : 'Hapus Jadwal Batal'}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>
@@ -985,6 +1113,7 @@ export default function SchedulesPage() {
         onSuccess={loadSchedules}
         onConfirmSchedule={handleConfirmSchedule}
         onGenerateSpj={handleGenerateSpj}
+        onDeleteSchedule={isDelete ? handleDeleteSchedule : undefined}
       />
 
       {/* Modal Review & Terbitkan SPJ Resmi */}

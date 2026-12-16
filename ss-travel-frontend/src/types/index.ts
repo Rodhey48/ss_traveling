@@ -1137,6 +1137,8 @@ export interface ScheduleFilterParams {
   startDate?: string;
   endDate?: string;
   search?: string;
+  sortBy?: 'plannedDepartureAt' | 'createdAt' | 'scheduleNo' | 'status' | string;
+  sortOrder?: 'ASC' | 'DESC';
   page?: number;
   limit?: number;
 }

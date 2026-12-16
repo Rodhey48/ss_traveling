@@ -256,8 +256,26 @@ export class TripSchedulesService {
       .leftJoinAndSelect('s.plannedConductor', 'conductor')
       .leftJoinAndSelect('s.businessUnit', 'businessUnit')
       .leftJoinAndSelect('s.costCenter', 'costCenter')
-      .leftJoinAndSelect('s.spj', 'spj')
-      .orderBy('s.plannedDepartureAt', 'ASC');
+      .leftJoinAndSelect('s.spj', 'spj');
+
+    const sortBy = query.sortBy || 'plannedDepartureAt';
+    const sortOrder: 'ASC' | 'DESC' =
+      query.sortOrder?.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+
+    const sortMap: Record<string, string> = {
+      plannedDepartureAt: 's.plannedDepartureAt',
+      plannedReturnAt: 's.plannedReturnAt',
+      createdAt: 's.createdAt',
+      scheduleNo: 's.scheduleNo',
+      status: 's.status',
+      serviceType: 's.serviceType',
+    };
+
+    const primarySort = sortMap[sortBy] || 's.plannedDepartureAt';
+    qb.orderBy(primarySort, sortOrder);
+    if (primarySort !== 's.createdAt') {
+      qb.addOrderBy('s.createdAt', 'DESC');
+    }
 
     if (query.serviceType) {
       qb.andWhere('s.serviceType = :serviceType', {
@@ -627,20 +645,20 @@ export class TripSchedulesService {
       schedule.status !== TripScheduleStatus.CANCELLED
     ) {
       throw new BadRequestException(
-        `Hanya jadwal berstatus DRAFT atau CANCELLED yang dapat dihapus.`,
+        `Hanya jadwal berstatus DRAFT atau CANCELLED yang dapat dihapus. Jadwal '${schedule.scheduleNo}' saat ini berstatus ${schedule.status}.`,
       );
     }
 
-    if (schedule.spjId) {
+    if (schedule.spjId || schedule.spj) {
       throw new BadRequestException(
-        `Jadwal telah menerbitkan dokumen SPJ, tidak dapat dihapus.`,
+        `Jadwal '${schedule.scheduleNo}' telah menerbitkan dokumen SPJ resmi, tidak dapat dihapus.`,
       );
     }
 
     await this.scheduleRepo.remove(schedule);
     return {
       success: true,
-      message: `Jadwal ${schedule.scheduleNo} berhasil dihapus.`,
+      message: `Jadwal '${schedule.scheduleNo}' berhasil dihapus.`,
     };
   }
 }

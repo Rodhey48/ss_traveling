@@ -43,6 +43,7 @@ interface ScheduleModalProps {
   onSuccess: () => void;
   onConfirmSchedule?: (id: string, no: string) => void;
   onGenerateSpj?: (schedule: TripSchedule) => void;
+  onDeleteSchedule?: (id: string, no: string) => void;
 }
 
 export default function ScheduleModal({
@@ -51,6 +52,7 @@ export default function ScheduleModal({
   schedule,
   onSuccess,
   onGenerateSpj,
+  onDeleteSchedule,
 }: ScheduleModalProps) {
   const [loading, setLoading] = useState(false);
   const [checkingConflict, setCheckingConflict] = useState(false);
@@ -721,6 +723,7 @@ export default function ScheduleModal({
               vehicleId={vehicleId}
               onConfirmCurrentSchedule={handleConfirmCurrentSchedule}
               onGenerateSpj={onGenerateSpj}
+              onDeleteSchedule={onDeleteSchedule}
               onClose={() => onOpenChange(false)}
             />
           </form>

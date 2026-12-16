@@ -249,6 +249,7 @@ describe('TripSchedulesService', () => {
       const qbMock: any = {
         leftJoinAndSelect: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
         skip: jest.fn().mockReturnThis(),
         take: jest.fn().mockReturnThis(),
@@ -270,6 +271,28 @@ describe('TripSchedulesService', () => {
       expect(result.total).toBe(1);
       expect(result.page).toBe(1);
       expect(result.limit).toBe(10);
+      expect(qbMock.orderBy).toHaveBeenCalledWith('s.plannedDepartureAt', 'DESC');
+      expect(qbMock.addOrderBy).toHaveBeenCalledWith('s.createdAt', 'DESC');
+    });
+
+    it('harus mendukung custom sorting ASC', async () => {
+      const qbMock: any = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+      };
+      scheduleRepo.createQueryBuilder.mockReturnValue(qbMock);
+
+      await service.findAll({
+        sortBy: 'scheduleNo',
+        sortOrder: 'ASC',
+      });
+
+      expect(qbMock.orderBy).toHaveBeenCalledWith('s.scheduleNo', 'ASC');
     });
   });
 
@@ -316,25 +339,60 @@ describe('TripSchedulesService', () => {
   });
 
   describe('delete', () => {
-    it('harus menghapus jadwal berstatus DRAFT', async () => {
+    it('harus menghapus jadwal berstatus DRAFT tanpa SPJ', async () => {
       scheduleRepo.findOne.mockResolvedValue({
         id: 'sched-draft',
+        scheduleNo: 'SCH/AKP/2612/0001',
         status: TripScheduleStatus.DRAFT,
         spjId: null,
+        spj: null,
       });
 
-      await service.delete('sched-draft');
+      const res = await service.delete('sched-draft');
       expect(scheduleRepo.remove).toHaveBeenCalled();
+      expect(res.success).toBe(true);
     });
 
-    it('harus menolak hapus jadwal jika sudah memiliki SPJ', async () => {
+    it('harus menghapus jadwal berstatus CANCELLED tanpa SPJ', async () => {
       scheduleRepo.findOne.mockResolvedValue({
-        id: 'sched-with-spj',
-        status: TripScheduleStatus.CONFIRMED,
-        spjId: 'spj-123',
+        id: 'sched-cancelled',
+        scheduleNo: 'SCH/WIS/2612/0002',
+        status: TripScheduleStatus.CANCELLED,
+        spjId: null,
+        spj: null,
       });
 
-      await expect(service.delete('sched-with-spj')).rejects.toThrow(BadRequestException);
+      const res = await service.delete('sched-cancelled');
+      expect(scheduleRepo.remove).toHaveBeenCalled();
+      expect(res.success).toBe(true);
+    });
+
+    it('harus menolak hapus jadwal berstatus CONFIRMED', async () => {
+      scheduleRepo.findOne.mockResolvedValue({
+        id: 'sched-confirmed',
+        scheduleNo: 'SCH/AKP/2612/0003',
+        status: TripScheduleStatus.CONFIRMED,
+        spjId: null,
+        spj: null,
+      });
+
+      await expect(service.delete('sched-confirmed')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('harus menolak hapus jadwal jika sudah memiliki SPJ resmi', async () => {
+      scheduleRepo.findOne.mockResolvedValue({
+        id: 'sched-with-spj',
+        scheduleNo: 'SCH/AKP/2612/0004',
+        status: TripScheduleStatus.CANCELLED,
+        spjId: 'spj-123',
+        spj: { id: 'spj-123', spjNo: 'SPJ/AKP/2612/0001' },
+      });
+
+      await expect(service.delete('sched-with-spj')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 });
