@@ -47,6 +47,10 @@ export const ScheduleColorLegend: React.FC<ScheduleColorLegendProps> = ({ vehicl
               <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
               Minggu
             </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-800">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse" />
+              Tanggal Merah
+            </span>
           </div>
         </div>
 
@@ -139,13 +143,13 @@ export const ScheduleColorLegend: React.FC<ScheduleColorLegendProps> = ({ vehicl
               </ul>
             </div>
 
-            {/* Bagian 3: Akhir Pekan (Weekend Peak) */}
+            {/* Bagian 3: Akhir Pekan & Tanggal Merah (Holiday & Peak) */}
             <div className="space-y-1.5">
               <div className="font-bold text-[11px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-rose-500" /> Kolom Weekend (Sabtu &amp; Minggu)
+                <Calendar className="w-3.5 h-3.5 text-rose-500" /> Weekend &amp; Tanggal Merah
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Kolom tanggal dan jadwal keberangkatan akhir pekan dibedakan secara visual:
+                Kolom tanggal dan jadwal keberangkatan akhir pekan dan hari libur nasional:
               </p>
               <ul className="space-y-1 text-[11px] pt-0.5">
                 <li className="flex items-center gap-2">
@@ -158,7 +162,13 @@ export const ScheduleColorLegend: React.FC<ScheduleColorLegendProps> = ({ vehicl
                   <span className="w-20 px-1.5 py-0.5 rounded border border-rose-200 bg-rose-50/80 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 font-bold text-center text-[10px]">
                     MINGGU
                   </span>
-                  <span className="text-muted-foreground">Kolom merah-rose lembut (arus balik / puncak dinas).</span>
+                  <span className="text-muted-foreground">Kolom merah-rose (puncak arus mudik/balik).</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="w-20 px-1.5 py-0.5 rounded border border-rose-300 bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 font-extrabold text-center text-[10px]">
+                    TANGGAL MERAH
+                  </span>
+                  <span className="text-muted-foreground">Libur nasional resmi &amp; cuti bersama (rose tint + tooltip nama hari libur).</span>
                 </li>
               </ul>
             </div>

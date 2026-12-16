@@ -982,6 +982,31 @@ export interface RouteFormData {
   isActive?: boolean;
 }
 
+export type PublicHolidayType = 'NATIONAL_HOLIDAY' | 'JOINT_LEAVE' | 'COMPANY_HOLIDAY' | 'OTHER';
+
+export interface PublicHoliday {
+  id: string;
+  companyId?: string;
+  holidayDate: string; // 'YYYY-MM-DD'
+  name: string;
+  type: PublicHolidayType | string;
+  isLeave: boolean;
+  source: 'SYNC' | 'MANUAL' | string;
+  description?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublicHolidayFormData {
+  holidayDate: string;
+  name: string;
+  type?: PublicHolidayType | string;
+  isLeave?: boolean;
+  description?: string;
+  isActive?: boolean;
+}
+
 export interface BufferWarning {
   type: 'VEHICLE' | 'CREW';
   targetId: string;

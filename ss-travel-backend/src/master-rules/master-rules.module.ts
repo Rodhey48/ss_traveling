@@ -11,18 +11,21 @@ import { CoordinatorFeeRuleEntity } from '../@models/master-rules/coordinator-fe
 import { RouteEntity } from '../@models/master-rules/route.entity';
 import { SeatClassEntity } from '../@models/fleet/seat-class.entity';
 import { UsersEntity } from '../@models/user/user.entity';
+import { PublicHolidayEntity } from '../@models/master-rules/public-holiday.entity';
 
 import { FaresService } from './services/fares.service';
 import { AgentsService } from './services/agents.service';
 import { CrewRatesService } from './services/crew-rates.service';
 import { PartnersService } from './services/partners.service';
 import { RoutesService } from './services/routes.service';
+import { PublicHolidaysService } from './services/public-holidays.service';
 
 import { FaresController } from './controllers/fares.controller';
 import { AgentsController } from './controllers/agents.controller';
 import { CrewRatesController } from './controllers/crew-rates.controller';
 import { PartnersController } from './controllers/partners.controller';
 import { RoutesController } from './controllers/routes.controller';
+import { PublicHolidaysController } from './controllers/public-holidays.controller';
 import { JWTService } from '../@services/jwt/jwt.service';
 
 @Module({
@@ -39,6 +42,7 @@ import { JWTService } from '../@services/jwt/jwt.service';
       RouteEntity,
       SeatClassEntity,
       UsersEntity,
+      PublicHolidayEntity,
     ]),
   ],
   controllers: [
@@ -47,6 +51,7 @@ import { JWTService } from '../@services/jwt/jwt.service';
     CrewRatesController,
     PartnersController,
     RoutesController,
+    PublicHolidaysController,
   ],
   providers: [
     FaresService,
@@ -54,6 +59,7 @@ import { JWTService } from '../@services/jwt/jwt.service';
     CrewRatesService,
     PartnersService,
     RoutesService,
+    PublicHolidaysService,
     JWTService,
   ],
   exports: [
@@ -62,6 +68,7 @@ import { JWTService } from '../@services/jwt/jwt.service';
     CrewRatesService,
     PartnersService,
     RoutesService,
+    PublicHolidaysService,
   ],
 })
 export class MasterRulesModule {}

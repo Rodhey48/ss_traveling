@@ -44,6 +44,7 @@ export * from './master-rules/restaurant.entity';
 export * from './master-rules/coordinator.entity';
 export * from './master-rules/coordinator-fee-rule.entity';
 export * from './master-rules/route.entity';
+export * from './master-rules/public-holiday.entity';
 export * from './trips/trip-schedule.entity';
 export * from './trips/spj.entity';
 export * from './trips/spj-leg.entity';

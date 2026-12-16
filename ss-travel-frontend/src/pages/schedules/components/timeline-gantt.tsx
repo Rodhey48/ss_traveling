@@ -14,7 +14,7 @@ import {
   getSpjStatusVisual,
   getVehicleColorStyles,
 } from '@/lib/fleet-colors';
-import type { TripSchedule, Vehicle } from '@/types';
+import type { PublicHoliday, TripSchedule, Vehicle } from '@/types';
 import {
   ChevronLeft as ArrowLeft,
   ChevronRight as ArrowRight,
@@ -28,6 +28,7 @@ import {
   FileText,
   Sparkles,
 } from 'lucide-react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ScheduleColorLegend } from './schedule-color-legend';
 
@@ -45,6 +46,8 @@ interface TimelineGanttProps {
   onGenerateSpj: (schedule: TripSchedule) => void;
   vehicleFilter?: string;
   onVehicleFilterChange?: (vId: string) => void;
+  publicHolidays?: PublicHoliday[];
+  onManageHolidays?: () => void;
 }
 
 interface ScheduledBar {
@@ -71,11 +74,26 @@ export default function TimelineGantt({
   onGenerateSpj,
   vehicleFilter = 'ALL',
   onVehicleFilterChange,
+  publicHolidays = [],
+  onManageHolidays,
 }: TimelineGanttProps) {
   const navigate = useNavigate();
 
   // Hitung jumlah hari kalender berdasarkan viewMode
   const daysCount = viewMode === '7days' ? 7 : viewMode === '14days' ? 14 : 30;
+
+  // Map tanggal merah untuk pencarian cepat O(1)
+  const holidayMap = useMemo(() => {
+    const map = new Map<string, PublicHoliday>();
+    if (publicHolidays && Array.isArray(publicHolidays)) {
+      for (const h of publicHolidays) {
+        if (h.isActive !== false) {
+          map.set(h.holidayDate, h);
+        }
+      }
+    }
+    return map;
+  }, [publicHolidays]);
 
   // Buat array Date untuk seluruh hari dalam rentang tampilan
   const days: Date[] = [];
@@ -160,6 +178,11 @@ export default function TimelineGantt({
     const isWeekend = isSunday || isSaturday;
     const isToday = new Date().toDateString() === d.toDateString();
 
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const isoDate = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const holiday = holidayMap.get(isoDate);
+    const isHoliday = Boolean(holiday);
+
     return {
       dayName: dayNames[dayOfWeek],
       dateNum: d.getDate(),
@@ -169,6 +192,9 @@ export default function TimelineGantt({
       isSunday,
       isSaturday,
       dayOfWeek,
+      isoDate,
+      isHoliday,
+      holiday,
     };
   };
 
@@ -406,6 +432,20 @@ export default function TimelineGantt({
                 Hari Ini
               </Button>
 
+              {/* Tombol Buka Kelola Tanggal Merah */}
+              {onManageHolidays && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={onManageHolidays}
+                  className="h-8 text-xs font-semibold px-2.5 gap-1.5 border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-300 dark:hover:bg-rose-950/30"
+                  title="Kelola master hari libur nasional & cuti bersama"
+                >
+                  <Calendar className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                  Tanggal Merah
+                </Button>
+              )}
+
               {/* Navigasi Prev/Next */}
               <div className="flex items-center gap-1 border rounded-lg bg-background p-0.5">
                 <Button variant="ghost" size="icon" onClick={handlePrev} className="h-7 w-7">
@@ -453,6 +493,8 @@ export default function TimelineGantt({
                     isWeekend,
                     isSunday,
                     isSaturday,
+                    isHoliday,
+                    holiday,
                   } = formatDateLabel(d);
                   return (
                     <div
@@ -460,16 +502,21 @@ export default function TimelineGantt({
                       className={`p-1.5 text-center border-r last:border-r-0 transition-colors relative select-none ${
                         isToday
                           ? 'bg-primary/15 text-primary font-bold ring-1 ring-inset ring-primary/40'
-                          : isSunday
+                          : isHoliday || isSunday
                             ? 'bg-rose-50/85 dark:bg-rose-950/35 text-rose-700 dark:text-rose-400 font-bold border-rose-200/50 dark:border-rose-900/40'
                             : isSaturday
                               ? 'bg-amber-50/75 dark:bg-amber-950/30 text-amber-800 dark:text-amber-400 font-bold border-amber-200/50 dark:border-amber-900/40'
                               : 'text-foreground/80'
                       }`}
+                      title={
+                        isHoliday
+                          ? `Tanggal Merah: ${holiday?.name} (${holiday?.isLeave ? 'Cuti Bersama' : 'Libur Nasional'})`
+                          : undefined
+                      }
                     >
                       <div
                         className={`text-[10px] uppercase tracking-wider flex items-center justify-center gap-1 font-bold ${
-                          isSunday
+                          isHoliday || isSunday
                             ? 'text-rose-600 dark:text-rose-400'
                             : isSaturday
                               ? 'text-amber-600 dark:text-amber-400'
@@ -477,15 +524,17 @@ export default function TimelineGantt({
                         }`}
                       >
                         <span>{dayName}</span>
-                        {isWeekend && (
+                        {(isWeekend || isHoliday) && (
                           <span
                             className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                              isSunday ? 'bg-rose-500' : 'bg-amber-500'
+                              isHoliday || isSunday ? 'bg-rose-500' : 'bg-amber-500'
                             }`}
                             title={
-                              isSunday
-                                ? 'Hari Minggu (Weekend)'
-                                : 'Hari Sabtu (Weekend)'
+                              isHoliday
+                                ? `Tanggal Merah: ${holiday?.name}`
+                                : isSunday
+                                  ? 'Hari Minggu (Weekend)'
+                                  : 'Hari Sabtu (Weekend)'
                             }
                           />
                         )}
@@ -494,7 +543,7 @@ export default function TimelineGantt({
                         className={`text-sm font-extrabold leading-tight my-0.5 ${
                           isToday
                             ? 'text-primary'
-                            : isSunday
+                            : isHoliday || isSunday
                               ? 'text-rose-600 dark:text-rose-400'
                               : isSaturday
                                 ? 'text-amber-700 dark:text-amber-400'
@@ -505,7 +554,7 @@ export default function TimelineGantt({
                       </div>
                       <div
                         className={`text-[9px] ${
-                          isSunday
+                          isHoliday || isSunday
                             ? 'text-rose-500/80 dark:text-rose-400/80 font-semibold'
                             : isSaturday
                               ? 'text-amber-600/80 dark:text-amber-400/80 font-semibold'
@@ -514,6 +563,16 @@ export default function TimelineGantt({
                       >
                         {month}
                       </div>
+
+                      {/* Label Nama Hari Libur (Bila Ada) */}
+                      {isHoliday && (
+                        <div
+                          className="text-[8px] leading-tight font-extrabold text-rose-600 dark:text-rose-400 truncate max-w-full px-0.5 mt-0.5"
+                          title={holiday?.name}
+                        >
+                          {holiday?.name}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -568,7 +627,7 @@ export default function TimelineGantt({
                         style={{ gridTemplateColumns: `repeat(${daysCount}, minmax(0, 1fr))` }}
                       >
                         {days.map((dayDate, dayIdx) => {
-                          const { isToday, isSunday, isSaturday } =
+                          const { isToday, isSunday, isSaturday, isHoliday } =
                             formatDateLabel(dayDate);
                           return (
                             <div
@@ -576,7 +635,7 @@ export default function TimelineGantt({
                               className={`border-r last:border-r-0 h-full transition-colors ${
                                 isToday
                                   ? 'bg-primary/10'
-                                  : isSunday
+                                  : isHoliday || isSunday
                                     ? 'bg-rose-50/45 dark:bg-rose-950/20'
                                     : isSaturday
                                       ? 'bg-amber-50/35 dark:bg-amber-950/15'
@@ -807,6 +866,21 @@ export default function TimelineGantt({
                                             })}{' '}
                                             WIB
                                           </p>
+                                          {(() => {
+                                            const depD = new Date(s.plannedDepartureAt);
+                                            const pad = (n: number) => String(n).padStart(2, '0');
+                                            const depIso = `${depD.getFullYear()}-${pad(depD.getMonth() + 1)}-${pad(depD.getDate())}`;
+                                            const depHoliday = holidayMap.get(depIso);
+                                            if (depHoliday) {
+                                              return (
+                                                <p className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400 font-bold pt-0.5 border-t border-rose-200/50 dark:border-rose-900/50">
+                                                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                                                  <span>Tanggal Merah: {depHoliday.name}</span>
+                                                </p>
+                                              );
+                                            }
+                                            return null;
+                                          })()}
                                         </div>
 
                                         {s.plannedDriver1 && (

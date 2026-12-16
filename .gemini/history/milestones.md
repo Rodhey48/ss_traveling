@@ -2,6 +2,40 @@
 
 ## Phase 10: Production Cloud Infrastructure — GCP Cloud Run & Cloud SQL Deployment (Completed — 2026-12-14)
 
+### 2026-12-16: Master Data Tanggal Merah, Sinkronisasi API Libur Nasional (Timeout 5 Detik & Opsional) serta Integrasi Visual Kalender Dinas
+- **Master Data Tanggal Merah & Libur Nasional (`public_holidays`)**:
+  - **Tabel & Migrasi PostgreSQL (`CreatePublicHolidays1794520000000`)**:
+    * Membuat tabel `public_holidays` lengkap dengan index unik pada `holiday_date` untuk menjaga integritas data dan efisiensi upsert.
+    * Melakukan pre-seeding 23 hari libur nasional resmi dan cuti bersama tahun 2026 (SKB 3 Menteri) langsung di database sehingga sistem siap pakai secara mandiri (*ready out-of-the-box*) tanpa bergantung pada koneksi internet.
+  - **Backend Service & Controller (`PublicHolidaysService` & `PublicHolidaysController`)**:
+    * Menyediakan endpoints CRUD lengkap: `GET /api/v1/public-holidays`, `GET :id`, `POST` (manual create), `PUT :id`, `DELETE :id`, dan `POST /sync`.
+    * **Safeguard Batas Waktu API Eksternal (Strict 5-Second Timeout)**: Pemanggilan API pihak ketiga (`tanggalmerah.upset.dev`) dibatasi secara ketat maksimal 5000 ms via `AbortController`.
+    * **Sifat API Bersifat Opsional & Graceful Fallback**: Jika server libur nasional tidak merespons dalam 5 detik atau koneksi offline, sistem menangkap kegagalan secara anggun (*graceful timeout handling*) tanpa merusak aplikasi, serta memberikan pesan ramah bahwa user tetap dapat menginput/mengelola hari libur secara manual.
+    * Menulis unit test komprehensif (`public-holidays.service.spec.ts`) yang memverifikasi CRUD, query filter, deteksi duplikasi tanggal, pengujian sukses sinkronisasi, dan pembuktian pembatalan request setelah timeout 5 detik (11/11 tests passed).
+- **Antarmuka Frontend & Dialog Manajemen Libur (`ManagePublicHolidaysModal`)**:
+  - Dibuat komponen modal `ManagePublicHolidaysModal` dengan Glassmorphism UI yang menyajikan:
+    * Dropdown pemilihan tahun kalender (`currentYear - 1` s.d. `currentYear + 2`).
+    * Filter pencarian cepat nama atau tanggal libur.
+    * Tombol **`[⚡ Sinkronkan API ({year})]`** dengan spinner loading dan proteksi timeout maksimal 5 detik.
+    * Tombol & form in-place **`[+ Tambah Libur Manual]`** menggunakan `DatePicker` (`DD/MM/YYYY`), pilihan kategori (`NATIONAL_HOLIDAY`, `JOINT_LEAVE`, `COMPANY_HOLIDAY`), dan catatan operasional.
+    * Tabel daftar hari libur dengan badge kategori dan sumber data (`API Resmi` vs `Manual`), tombol edit in-place, serta tombol hapus dengan konfirmasi dialog.
+- **Integrasi Visual Kalender Dinas & Tabel Jadwal**:
+  - **Gantt Chart Timeline Plotting Armada (`TimelineGantt`)**:
+    * Mengintegrasikan lookup cepat O(1) via `holidayMap`.
+    * Kolom header tanggal yang bertepatan dengan tanggal merah / cuti bersama otomatis diberi warna aksen rose/merah, dot penanda merah, dan judul nama hari libur yang muncul langsung di kolom tanggal dan tooltip interaktif.
+    * Background grid per armada ke bawah diberi tinting rose lembut untuk menandai hari libur nasional.
+    * HoverCard detail jadwal bus secara dinamis menampilkan badge peringatan tanggal merah jika tanggal keberangkatan armada bertepatan dengan hari libur nasional.
+    * Tombol pintas `[📅 Tanggal Merah]` ditambahkan di toolbar kalender untuk akses kilat dispatcher.
+  - **Tabel Daftar Jadwal (`TableView` di `schedules/index.tsx`)**:
+    * Menambahkan tombol aksi `[📅 Tanggal Merah ({count})]` di header halaman.
+    * Pada kolom waktu dinas, jadwal yang berangkat pada hari libur nasional diberi badge rose khusus `[Libur: {nama_libur}]` di samping tanggal, memperjelas estimasi lonjakan penumpang bagi dispatcher dan bagian operasional.
+  - **Legenda Visual (`ScheduleColorLegend`)**:
+    * Menambahkan chip quick preview `Tanggal Merah` dan penjelasan rinci di legenda warna.
+- **Verifikasi Kualitas Penuh**:
+  - Backend NestJS build (`yarn build`): sukses 100%.
+  - Backend unit test suites (`src/master-rules` & `src/trips`): 12 suites, 109 tests passed 100%.
+  - Frontend TypeScript & Vite build (`yarn build`): sukses 100% tanpa error maupun warning tipe.
+
 ### 2026-12-16: Penguatan Alur Review SPJ (Armada/Kru Terkunci), Fitur Buka Kunci Jadwal (Reopen to DRAFT) & Pembedaan Visual Kolom Weekend
 - **Penguncian Terpusat Armada & Kru pada Review SPJ (`ReviewPublishSpjModal`)**:
   - Mengubah pilihan armada bus dan kru dinas menjadi kartu ringkasan terkunci (*Locked Summary Cards*) berlabel "Terkunci dari Jadwal Dinas" demi menjaga konsistensi 100% antara dokumen SPJ resmi dengan master jadwal yang telah melalui validasi anti-bentrok dan jeda istirahat 3 jam.

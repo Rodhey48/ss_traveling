@@ -34,7 +34,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePermission } from '@/hooks/use-permission';
 import { TripScheduleService } from '@/services/trip-schedule.service';
 import { VehicleService } from '@/services/vehicle.service';
+import { PublicHolidayService } from '@/services/public-holiday.service';
 import type {
+  PublicHoliday,
   TripSchedule,
   TripScheduleStatus,
   TripServiceType,
@@ -73,6 +75,7 @@ import {
   getVehicleColorStyles,
 } from '@/lib/fleet-colors';
 import { ScheduleColorLegend } from './components/schedule-color-legend';
+import ManagePublicHolidaysModal from './components/manage-public-holidays-modal';
 import ReviewPublishSpjModal from './components/review-publish-spj-modal';
 import ScheduleModal from './components/schedule-modal';
 import TimelineGantt, { type GanttViewMode } from './components/timeline-gantt';
@@ -108,6 +111,21 @@ export default function SchedulesPage() {
     d.setHours(0, 0, 0, 0);
     return d;
   });
+
+  // Master Tanggal Merah State
+  const [publicHolidays, setPublicHolidays] = useState<PublicHoliday[]>([]);
+  const [isHolidaysModalOpen, setIsHolidaysModalOpen] = useState(false);
+
+  // Map tanggal merah untuk pencarian cepat O(1)
+  const holidayMap = useMemo(() => {
+    const map = new Map<string, PublicHoliday>();
+    for (const h of publicHolidays) {
+      if (h.isActive !== false) {
+        map.set(h.holidayDate, h);
+      }
+    }
+    return map;
+  }, [publicHolidays]);
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -157,9 +175,23 @@ export default function SchedulesPage() {
     }
   };
 
+  const loadHolidays = useCallback(async () => {
+    try {
+      const year = timelineStart.getFullYear();
+      const data = await PublicHolidayService.getPublicHolidays({ year });
+      setPublicHolidays(data);
+    } catch {
+      // Sifat opsional, tidak menghentikan flow aplikasi
+    }
+  }, [timelineStart]);
+
   useEffect(() => {
     loadVehicles();
   }, []);
+
+  useEffect(() => {
+    loadHolidays();
+  }, [loadHolidays]);
 
   const loadSchedules = useCallback(async () => {
     setLoading(true);
@@ -423,17 +455,37 @@ export default function SchedulesPage() {
           description="Kelola jadwal dinas armada bus SS-01 s.d. SS-10, validasi anti-bentrok & jeda istirahat 3 jam, serta terbitkan SPJ resmi 1-klik."
         />
 
-        {isCreate && (
+        <div className="flex items-center gap-2 flex-wrap">
           <Button
-            onClick={() => {
-              setSelectedSchedule(null);
-              setModalOpen(true);
-            }}
-            className="h-9 text-xs gap-1.5"
+            variant="outline"
+            onClick={() => setIsHolidaysModalOpen(true)}
+            className="h-9 text-xs font-semibold gap-1.5 border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-300 dark:hover:bg-rose-950/30"
+            title="Kelola Master Hari Libur Nasional & Tanggal Merah"
           >
-            <Plus className="w-4 h-4" /> Booking Jadwal Baru
+            <Calendar className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+            Tanggal Merah
+            {publicHolidays.length > 0 && (
+              <Badge
+                variant="secondary"
+                className="ml-0.5 text-[10px] px-1.5 py-0 h-4 bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-bold"
+              >
+                {publicHolidays.length}
+              </Badge>
+            )}
           </Button>
-        )}
+
+          {isCreate && (
+            <Button
+              onClick={() => {
+                setSelectedSchedule(null);
+                setModalOpen(true);
+              }}
+              className="h-9 text-xs gap-1.5"
+            >
+              <Plus className="w-4 h-4" /> Booking Jadwal Baru
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Kartu Ringkasan Metrik KPI */}
@@ -589,6 +641,8 @@ export default function SchedulesPage() {
             onGenerateSpj={handleGenerateSpj}
             vehicleFilter={timelineVehicleFilter}
             onVehicleFilterChange={setTimelineVehicleFilter}
+            publicHolidays={publicHolidays}
+            onManageHolidays={() => setIsHolidaysModalOpen(true)}
           />
         </TabsContent>
 
@@ -964,13 +1018,18 @@ export default function SchedulesPage() {
                             const isRetSun = retDay === 0;
                             const isRetSat = retDay === 6;
 
+                            const pad = (n: number) => String(n).padStart(2, '0');
+                            const depIso = `${dep.getFullYear()}-${pad(dep.getMonth() + 1)}-${pad(dep.getDate())}`;
+                            const depHoliday = holidayMap.get(depIso);
+                            const isDepHoliday = Boolean(depHoliday);
+
                             return (
                               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                                 <div className="text-[11px] flex items-center gap-1">
                                   <Clock className="w-3 h-3 text-muted-foreground shrink-0" />
                                   <span
                                     className={
-                                      isDepSun
+                                      isDepHoliday || isDepSun
                                         ? 'text-rose-600 dark:text-rose-400 font-bold'
                                         : isDepSat
                                           ? 'text-amber-700 dark:text-amber-400 font-bold'
@@ -1009,7 +1068,18 @@ export default function SchedulesPage() {
                                   </span>
                                 </div>
 
-                                {isDepWeekend && (
+                                {isDepHoliday && (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[9px] h-4 px-1.5 font-bold bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
+                                    title={depHoliday?.name}
+                                  >
+                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 mr-1 shrink-0" />
+                                    {depHoliday?.isLeave ? 'Cuti Bersama' : 'Libur'}: {depHoliday?.name}
+                                  </Badge>
+                                )}
+
+                                {!isDepHoliday && isDepWeekend && (
                                   <Badge
                                     variant="outline"
                                     className={`text-[9px] h-4 px-1.5 font-bold ${
@@ -1224,6 +1294,13 @@ export default function SchedulesPage() {
         schedule={scheduleForSpj}
         vehicles={vehicles}
         onSuccess={loadSchedules}
+      />
+
+      {/* Modal Master Tanggal Merah & Libur Nasional */}
+      <ManagePublicHolidaysModal
+        open={isHolidaysModalOpen}
+        onOpenChange={setIsHolidaysModalOpen}
+        onHolidaysUpdated={loadHolidays}
       />
 
       {/* Reusable Confirm Dialog */}
