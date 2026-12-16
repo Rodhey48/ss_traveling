@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import type { TripSchedule } from '@/types';
-import { Bus, CheckCircle2, FileText, Trash2 } from 'lucide-react';
+import { Bus, CheckCircle2, FileText, Lock, Trash2 } from 'lucide-react';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -13,6 +13,7 @@ interface FooterActionsProps {
   isTimeInvalid: boolean;
   vehicleId: string;
   onConfirmCurrentSchedule: () => void;
+  onReopenSchedule?: () => void;
   onGenerateSpj?: (schedule: TripSchedule) => void;
   onDeleteSchedule?: (id: string, no: string) => void;
   onClose: () => void;
@@ -26,6 +27,7 @@ export const FooterActions: React.FC<FooterActionsProps> = ({
   isTimeInvalid,
   vehicleId,
   onConfirmCurrentSchedule,
+  onReopenSchedule,
   onGenerateSpj,
   onDeleteSchedule,
   onClose,
@@ -78,6 +80,23 @@ export const FooterActions: React.FC<FooterActionsProps> = ({
             (Konfirmasi)
           </Button>
         )}
+
+        {/* Tombol Buka Kunci (Kembalikan ke DRAFT) jika CONFIRMED tanpa SPJ */}
+        {schedule &&
+          schedule.status === 'CONFIRMED' &&
+          !hasSpj &&
+          onReopenSchedule && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onReopenSchedule}
+              disabled={loading}
+              className="text-amber-700 border-amber-300 hover:bg-amber-50 hover:text-amber-800 dark:text-amber-300 dark:border-amber-800 text-xs h-9 w-full sm:w-auto font-semibold gap-1.5"
+            >
+              <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              Buka Kunci (Draf)
+            </Button>
+          )}
 
         {/* Tombol Review & Terbitkan SPJ jika CONFIRMED tanpa SPJ */}
         {schedule &&

@@ -2,6 +2,40 @@
 
 ## Phase 10: Production Cloud Infrastructure — GCP Cloud Run & Cloud SQL Deployment (Completed — 2026-12-14)
 
+### 2026-12-16: Penguatan Alur Review SPJ (Armada/Kru Terkunci), Fitur Buka Kunci Jadwal (Reopen to DRAFT) & Pembedaan Visual Kolom Weekend
+- **Penguncian Terpusat Armada & Kru pada Review SPJ (`ReviewPublishSpjModal`)**:
+  - Mengubah pilihan armada bus dan kru dinas menjadi kartu ringkasan terkunci (*Locked Summary Cards*) berlabel "Terkunci dari Jadwal Dinas" demi menjaga konsistensi 100% antara dokumen SPJ resmi dengan master jadwal yang telah melalui validasi anti-bentrok dan jeda istirahat 3 jam.
+  - Kartu armada menyajikan dot warna dinamis dari database (`getVehicleColorStyles`), kode lambung, plat nomor, kapasitas, jenis kendaraan, dan identitas klien B2B.
+  - Kartu kru dinas menyajikan status supir 1 (utama), supir 2 (cadangan), dan kondektur/helper lengkap dengan badge verifikasi.
+  - Pratinjau nomor dokumen SPJ dibuat dinamis berbasis bulan dan tahun keberangkatan dinas (`SPJ/AKP/YYMM/XXXX (Sekuensial Otomatis Server)`).
+  - Tampilan jam dinas riil keberangkatan dan kepulangan diaktifkan pada kartu Leg 1 dan Leg 2.
+  - Input kompensasi kru (Uang Makan & Premi) ditingkatkan ke format numerik Rupiah otomatis (`toLocaleString('id-ID')`) dengan sanitasi regex.
+- **Fitur Buka Kunci Jadwal Terproteksi Ketat (`reopen` / CONFIRMED -> DRAFT)**:
+  - **Backend API & Business Rules (`TripSchedulesService.reopen` & Controller `POST :id/reopen`)**:
+    * Membuka kunci jadwal berstatus `CONFIRMED` yang belum menerbitkan SPJ (`!schedule.spjId`) kembali ke status `DRAFT` agar data armada, supir, rute, dan waktu dapat disesuaikan kembali.
+    * Menolak keras pembukaan kunci jika jadwal telah menerbitkan SPJ resmi (`schedule.spjId` terisi) demi menjaga kepatuhan audit operasional.
+    * Mewajibkan pencatatan alasan bisnis pembukaan kunci secara transparan ke dalam riwayat catatan jadwal (`schedule.notes`) bertanda waktu WIB.
+    * Mengoreksi kembali counter pemakaian trip CRM pelanggan (`customer.totalTripsCount`) jika jadwal sewa wisata dibuka kuncinya.
+    * Terproteksi RBAC `@RequirePermissions('TripSchedules:update')`.
+  - **Frontend UI & Dual-Control Warnings (`ScheduleModal` & `SchedulesPage`)**:
+    * Penambahan tombol aksi `[🔓 Buka Kunci (Draf)]` pada `LockedBanner` dan `FooterActions` modal jadwal dinas.
+    * Penambahan tombol aksi cepat `[🔓 Buka Kunci]` pada baris jadwal `CONFIRMED` di tabel `/schedules`.
+    * Mengintegrasikan modal `ConfirmDialog` (tema peringatan `warning`) dengan input wajib alasan pembukaan kunci sebelum status dikembalikan ke `DRAFT`.
+    * Membuka kunci secara in-place di dalam modal jadwal tanpa menutup dialog, sehingga pengguna dapat langsung mengedit armada, kru, rute, atau waktu keberangkatan dan melakukan konfirmasi ulang seketika.
+- **Pembedaan Visual Kolom & Jadwal Hari Weekend (Sabtu & Minggu)**:
+  - **Gantt Chart Timeline (`TimelineGantt`)**:
+    * Kolom header hari Minggu diberi warna latar rose lembut dengan dot merah, hari Sabtu diberi warna latar amber lembut dengan dot amber.
+    * Seluruh lajur background grid per armada ke bawah diberi tinting halus untuk Sabtu dan Minggu, memudahkan pengenalan periode padat liburan.
+  - **Tabel Jadwal (`TableView`)**:
+    * Kolom 'Rute & Waktu Dinas' menampilkan nama hari keberangkatan dan kepulangan (contoh: 'Sab, 19 Des 07.30 s/d Min, 20 Des 19.00').
+    * Tanggal keberangkatan akhir pekan diberi warna aksen amber/rose tebal dan badge penanda `[Sabtu]` / `[Minggu]`.
+  - **Legenda Visual (`ScheduleColorLegend`)**:
+    * Menambahkan panduan kolom weekend pada quick preview chips dan detail expanded legenda.
+- **Verifikasi Kualitas Penuh**:
+  - Kompilasi TypeScript frontend dan build produksi Vite (`yarn build`) sukses 100% (724 ms).
+  - Seluruh unit test backend `TripSchedulesService` dan `SpjService` lulus 100% (62/62 tests passed).
+  - Build produksi backend NestJS (`yarn build`) sukses 100%.
+
 ### 2026-12-16: Standardisasi Penuh Komponen DatePicker Seluruh Frontend & Pengetatan Validasi Jadwal
 - **Standardisasi Input Tanggal Frontend (`@/components/ui/date-picker`)**:
   - Mengembangkan komponen terpadu `DatePicker` (`src/components/ui/date-picker.tsx`) dengan antarmuka lokal Indonesia (`DD/MM/YYYY`), kalender pop-up interaktif Radix Popover, auto-slashing saat pengetikan manual, tombol pintas "Hari Ini" dan "Kosongkan" (jika opsional), serta dukungan styling kustom tinggi `h-*`.

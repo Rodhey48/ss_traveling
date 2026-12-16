@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import ConfirmDialog from '@/components/shared/confirm-dialog';
 import { CustomerService } from '@/services/customer.service';
 import { RouteService } from '@/services/route.service';
 import { TripScheduleService } from '@/services/trip-schedule.service';
@@ -57,14 +58,25 @@ export default function ScheduleModal({
   const [checkingConflict, setCheckingConflict] = useState(false);
   const [quickCustomerModalOpen, setQuickCustomerModalOpen] = useState(false);
 
+  // Current active schedule state inside modal
+  const [currentSchedule, setCurrentSchedule] = useState<TripSchedule | null>(
+    schedule || null,
+  );
+  const [reopenConfirmOpen, setReopenConfirmOpen] = useState(false);
+  const [isReopening, setIsReopening] = useState(false);
+
+  useEffect(() => {
+    setCurrentSchedule(schedule || null);
+  }, [schedule]);
+
   // Status proteksi: jika sudah ada SPJ atau status non-DRAFT, jadwal terkunci mutlak (Read-Only)
-  const hasSpj = Boolean(schedule?.spjId || schedule?.spj);
+  const hasSpj = Boolean(currentSchedule?.spjId || currentSchedule?.spj);
   const isLocked = Boolean(
     hasSpj ||
-      schedule?.status === 'IN_PROGRESS' ||
-      schedule?.status === 'COMPLETED' ||
-      schedule?.status === 'CANCELLED' ||
-      (schedule && schedule.status !== 'DRAFT'),
+      currentSchedule?.status === 'IN_PROGRESS' ||
+      currentSchedule?.status === 'COMPLETED' ||
+      currentSchedule?.status === 'CANCELLED' ||
+      (currentSchedule && currentSchedule.status !== 'DRAFT'),
   );
 
   // Master Data
@@ -524,6 +536,39 @@ export default function ScheduleModal({
     }
   };
 
+  const handleReopenSchedule = () => {
+    setReopenConfirmOpen(true);
+  };
+
+  const handleConfirmReopen = async (reason?: string) => {
+    if (!currentSchedule) return;
+    setIsReopening(true);
+    try {
+      const updated = await TripScheduleService.reopenSchedule(
+        currentSchedule.id,
+        reason,
+      );
+      setCurrentSchedule(updated);
+      setNotes(updated.notes || '');
+      toast.success(
+        `Kunci jadwal '${currentSchedule.scheduleNo}' berhasil dibuka (Status: DRAFT).`,
+        {
+          description:
+            'Armada bus, supir, rute trayek, dan waktu keberangkatan sekarang dapat disesuaikan kembali.',
+        },
+      );
+      setReopenConfirmOpen(false);
+      onSuccess();
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { message?: string } } };
+      toast.error(
+        error.response?.data?.message || 'Gagal membuka kunci jadwal.',
+      );
+    } finally {
+      setIsReopening(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -676,19 +721,19 @@ export default function ScheduleModal({
                 <DialogTitle className="text-xl font-bold flex items-center gap-2 flex-wrap">
                   <span>
                     {isLocked
-                      ? `Detail Jadwal Dinas: ${schedule?.scheduleNo}`
-                      : schedule
-                        ? `Edit Jadwal Dinas: ${schedule.scheduleNo}`
+                      ? `Detail Jadwal Dinas: ${currentSchedule?.scheduleNo}`
+                      : currentSchedule
+                        ? `Edit Jadwal Dinas: ${currentSchedule.scheduleNo}`
                         : 'Booking / Rencana Jadwal Dinas Bus'}
                   </span>
-                  {isLocked && schedule?.status && (
+                  {isLocked && currentSchedule?.status && (
                     <Badge className="text-[10px] h-5 font-mono font-bold bg-amber-600 text-white">
-                      {schedule.status}
+                      {currentSchedule.status}
                     </Badge>
                   )}
-                  {hasSpj && schedule?.spj?.spjNo && (
+                  {hasSpj && currentSchedule?.spj?.spjNo && (
                     <Badge className="text-[10px] h-5 font-mono font-bold bg-indigo-600 text-white">
-                      SPJ: {schedule.spj.spjNo}
+                      SPJ: {currentSchedule.spj.spjNo}
                     </Badge>
                   )}
                 </DialogTitle>
@@ -705,7 +750,8 @@ export default function ScheduleModal({
           <LockedBanner
             isLocked={isLocked}
             hasSpj={hasSpj}
-            schedule={schedule}
+            schedule={currentSchedule}
+            onReopenSchedule={handleReopenSchedule}
           />
 
           <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-5 pt-2">
@@ -827,13 +873,14 @@ export default function ScheduleModal({
             </div>
 
             <FooterActions
-              schedule={schedule}
+              schedule={currentSchedule}
               hasSpj={hasSpj}
               isLocked={isLocked}
               loading={loading}
               isTimeInvalid={isTimeInvalid}
               vehicleId={vehicleId}
               onConfirmCurrentSchedule={handleConfirmCurrentSchedule}
+              onReopenSchedule={handleReopenSchedule}
               onGenerateSpj={onGenerateSpj}
               onDeleteSchedule={onDeleteSchedule}
               onClose={() => onOpenChange(false)}
@@ -847,6 +894,24 @@ export default function ScheduleModal({
         open={quickCustomerModalOpen}
         onOpenChange={setQuickCustomerModalOpen}
         onCreated={handleQuickCustomerCreated}
+      />
+
+      {/* Modal Konfirmasi Buka Kunci Jadwal */}
+      <ConfirmDialog
+        open={reopenConfirmOpen}
+        onOpenChange={setReopenConfirmOpen}
+        title={`Buka Kunci Jadwal Dinas (${currentSchedule?.scheduleNo || ''})`}
+        description={`PERINGATAN: Jadwal '${currentSchedule?.scheduleNo || ''}' saat ini berstatus CONFIRMED (Terkunci). Membuka kunci akan mengembalikannya menjadi status DRAFT sehingga armada bus, kru supir, master trayek, dan waktu keberangkatan dapat disesuaikan kembali. Pastikan belum ada lembar SPJ fisik yang telah dicetak.`}
+        variant="warning"
+        confirmText="Buka Kunci Jadwal"
+        cancelText="Batal (Tetap Kunci)"
+        isLoading={isReopening}
+        promptInput={{
+          label: 'Alasan Pembukaan Kunci Jadwal (Wajib)',
+          placeholder: 'Contoh: Kendala armada bus di garasi / supir berhalangan / penyesuaian jam dinas',
+          required: true,
+        }}
+        onConfirm={handleConfirmReopen}
       />
     </>
   );

@@ -56,6 +56,7 @@ import {
   FileCheck,
   FileText,
   Info,
+  Lock,
   Plus,
   RotateCcw,
   Search,
@@ -274,6 +275,36 @@ export default function SchedulesPage() {
           loadSchedules();
         } catch (err: any) {
           toast.error(err.response?.data?.message || 'Gagal mengonfirmasi jadwal.');
+        } finally {
+          setIsConfirmLoading(false);
+        }
+      },
+    });
+  };
+
+  const handleReopenSchedule = (id: string, no: string) => {
+    setConfirmDialog({
+      open: true,
+      title: `Buka Kunci Jadwal Dinas (${no})`,
+      description: `PERINGATAN: Jadwal '${no}' saat ini berstatus CONFIRMED (Terkunci). Membuka kunci akan mengembalikannya menjadi status DRAFT sehingga armada bus, kru supir, master trayek, dan waktu keberangkatan dapat disesuaikan kembali sebelum dikonfirmasi ulang. Pastikan belum ada lembar SPJ fisik yang telah dicetak.`,
+      variant: 'warning',
+      confirmText: 'Buka Kunci Jadwal',
+      promptInput: {
+        label: 'Alasan Pembukaan Kunci Jadwal (Wajib)',
+        placeholder: 'Contoh: Kendala teknis armada bus / supir berhalangan / penyesuaian rute dinas',
+        required: true,
+      },
+      onConfirm: async (reason?: string) => {
+        setIsConfirmLoading(true);
+        try {
+          await TripScheduleService.reopenSchedule(id, reason);
+          toast.success(`Jadwal '${no}' berhasil dibuka kuncinya ke status DRAFT.`, {
+            description: 'Silakan buka modal jadwal untuk menyesuaikan armada, kru, atau rute.',
+          });
+          setConfirmDialog((prev) => ({ ...prev, open: false }));
+          loadSchedules();
+        } catch (err: any) {
+          toast.error(err.response?.data?.message || 'Gagal membuka kunci jadwal.');
         } finally {
           setIsConfirmLoading(false);
         }
@@ -920,22 +951,79 @@ export default function SchedulesPage() {
                             )}
                             <span>{s.origin} ➔ {s.destination}</span>
                           </div>
-                          <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
-                            <Clock className="w-3 h-3 shrink-0" />
-                            {new Date(s.plannedDepartureAt).toLocaleString('id-ID', {
-                              day: 'numeric',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}{' '}
-                            s/d{' '}
-                            {new Date(s.plannedReturnAt).toLocaleString('id-ID', {
-                              day: 'numeric',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </div>
+
+                          {(() => {
+                            const dep = new Date(s.plannedDepartureAt);
+                            const ret = new Date(s.plannedReturnAt);
+                            const depDay = dep.getDay(); // 0: Min, 6: Sab
+                            const isDepSun = depDay === 0;
+                            const isDepSat = depDay === 6;
+                            const isDepWeekend = isDepSun || isDepSat;
+
+                            const retDay = ret.getDay();
+                            const isRetSun = retDay === 0;
+                            const isRetSat = retDay === 6;
+
+                            return (
+                              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                                <div className="text-[11px] flex items-center gap-1">
+                                  <Clock className="w-3 h-3 text-muted-foreground shrink-0" />
+                                  <span
+                                    className={
+                                      isDepSun
+                                        ? 'text-rose-600 dark:text-rose-400 font-bold'
+                                        : isDepSat
+                                          ? 'text-amber-700 dark:text-amber-400 font-bold'
+                                          : 'text-muted-foreground font-medium'
+                                    }
+                                  >
+                                    {dep.toLocaleDateString('id-ID', {
+                                      weekday: 'short',
+                                      day: 'numeric',
+                                      month: 'short',
+                                    })}{' '}
+                                    {dep.toLocaleTimeString('id-ID', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })}
+                                  </span>
+                                  <span className="text-muted-foreground/60 text-[10px]">s/d</span>
+                                  <span
+                                    className={
+                                      isRetSun
+                                        ? 'text-rose-600 dark:text-rose-400 font-bold'
+                                        : isRetSat
+                                          ? 'text-amber-700 dark:text-amber-400 font-bold'
+                                          : 'text-muted-foreground font-medium'
+                                    }
+                                  >
+                                    {ret.toLocaleDateString('id-ID', {
+                                      weekday: 'short',
+                                      day: 'numeric',
+                                      month: 'short',
+                                    })}{' '}
+                                    {ret.toLocaleTimeString('id-ID', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })}
+                                  </span>
+                                </div>
+
+                                {isDepWeekend && (
+                                  <Badge
+                                    variant="outline"
+                                    className={`text-[9px] h-4 px-1.5 font-bold ${
+                                      isDepSun
+                                        ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-900'
+                                        : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900'
+                                    }`}
+                                  >
+                                    {isDepSun ? 'Minggu' : 'Sabtu'}
+                                  </Badge>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </TableCell>
 
                         <TableCell>
@@ -1004,6 +1092,18 @@ export default function SchedulesPage() {
                               title="Review & Terbitkan SPJ Resmi"
                             >
                               <FileCheck className="w-3.5 h-3.5 mr-1" /> Rilis SPJ
+                            </Button>
+                          )}
+
+                          {s.status === 'CONFIRMED' && !s.spjId && isUpdate && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleReopenSchedule(s.id, s.scheduleNo)}
+                              className="h-7 text-xs text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/30 px-2 font-medium"
+                              title="Buka Kunci Jadwal (Kembalikan ke Draf untuk Disesuaikan)"
+                            >
+                              <Lock className="w-3.5 h-3.5 mr-1 text-amber-600 dark:text-amber-400" /> Buka Kunci
                             </Button>
                           )}
 

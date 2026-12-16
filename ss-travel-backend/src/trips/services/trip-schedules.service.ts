@@ -696,6 +696,54 @@ export class TripSchedulesService {
     return this.findOne(id);
   }
 
+  async reopen(id: string, reason?: string): Promise<TripScheduleEntity> {
+    const schedule = await this.findOne(id);
+
+    if (schedule.status !== TripScheduleStatus.CONFIRMED) {
+      throw new BadRequestException(
+        `Hanya jadwal berstatus CONFIRMED (terkunci) yang dapat dibuka kuncinya kembali ke status DRAFT.`,
+      );
+    }
+
+    if (schedule.spjId || schedule.spj) {
+      const spjNo = schedule.spj?.spjNo || 'SPJ Terbit';
+      throw new BadRequestException(
+        `Jadwal '${schedule.scheduleNo}' telah menerbitkan dokumen SPJ resmi (${spjNo}) dan dilarang keras dibuka kuncinya demi integritas operasional.`,
+      );
+    }
+
+    schedule.status = TripScheduleStatus.DRAFT;
+
+    // Catat alasan pembukaan kunci ke dalam riwayat catatan jadwal jika ada
+    if (reason && reason.trim()) {
+      const timestamp = new Date().toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      const reopenNote = `[BUKA KUNCI DRAF pada ${timestamp}] Alasan: ${reason.trim()}`;
+      schedule.notes = schedule.notes
+        ? `${schedule.notes}\n${reopenNote}`
+        : reopenNote;
+    }
+
+    // Koreksi counter trip CRM jika wisata
+    if (schedule.customerId) {
+      const customer = await this.customerRepo.findOne({
+        where: { id: schedule.customerId },
+      });
+      if (customer && (customer.totalTripsCount || 0) > 0) {
+        customer.totalTripsCount = (customer.totalTripsCount || 1) - 1;
+        await this.customerRepo.save(customer);
+      }
+    }
+
+    await this.scheduleRepo.save(schedule);
+    return this.findOne(id);
+  }
+
   async cancel(id: string, reason?: string): Promise<TripScheduleEntity> {
     const schedule = await this.findOne(id);
 

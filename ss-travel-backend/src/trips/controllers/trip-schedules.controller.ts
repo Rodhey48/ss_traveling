@@ -144,6 +144,21 @@ export class TripSchedulesController {
     };
   }
 
+  @Post(':id/reopen')
+  @RequirePermissions('TripSchedules:update')
+  @ApiOperation({ summary: 'Buka kembali kunci jadwal (CONFIRMED -> DRAFT)' })
+  async reopen(
+    @Param('id') id: string,
+    @Body('reason') reason?: string,
+  ): Promise<ResponseInterface> {
+    const data = await this.schedulesService.reopen(id, reason);
+    return {
+      status: true,
+      message: 'Jadwal bus berhasil dibuka kuncinya dan dikembalikan ke status DRAFT',
+      data,
+    };
+  }
+
   @Post(':id/cancel')
   @RequirePermissions('TripSchedules:update')
   @ApiOperation({ summary: 'Batalkan jadwal dinas bus' })

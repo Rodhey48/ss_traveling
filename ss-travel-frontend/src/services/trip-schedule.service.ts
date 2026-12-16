@@ -66,6 +66,11 @@ export const TripScheduleService = {
     return response.data.data;
   },
 
+  reopenSchedule: async (id: string, reason?: string): Promise<TripSchedule> => {
+    const response = await api.post(`api/v1/trip-schedules/${id}/reopen`, { reason });
+    return response.data.data;
+  },
+
   cancelSchedule: async (id: string, reason?: string): Promise<TripSchedule> => {
     const response = await api.post(`api/v1/trip-schedules/${id}/cancel`, { reason });
     return response.data.data;

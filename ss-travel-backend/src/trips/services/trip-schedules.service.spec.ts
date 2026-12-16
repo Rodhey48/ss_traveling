@@ -312,6 +312,52 @@ describe('TripSchedulesService', () => {
     });
   });
 
+  describe('reopen', () => {
+    it('harus membuka kembali kunci jadwal CONFIRMED ke DRAFT jika belum memiliki SPJ', async () => {
+      scheduleRepo.findOne.mockResolvedValue({
+        id: 'sched-1',
+        scheduleNo: 'SCH/AKP/2610/0001',
+        status: TripScheduleStatus.CONFIRMED,
+        spjId: null,
+        spj: null,
+        customerId: 'cust-1',
+        notes: 'Catatan awal',
+      });
+
+      customerRepo.findOne.mockResolvedValue({
+        id: 'cust-1',
+        totalTripsCount: 2,
+      });
+
+      const reopened = await service.reopen('sched-1', 'Pergantian armada bus di garasi');
+      expect(scheduleRepo.save).toHaveBeenCalled();
+      expect(customerRepo.save).toHaveBeenCalled();
+    });
+
+    it('harus menolak reopen jika status jadwal bukan CONFIRMED', async () => {
+      scheduleRepo.findOne.mockResolvedValue({
+        id: 'sched-draft',
+        status: TripScheduleStatus.DRAFT,
+      });
+
+      await expect(service.reopen('sched-draft')).rejects.toThrow(BadRequestException);
+    });
+
+    it('harus menolak keras reopen jika jadwal telah menerbitkan SPJ resmi', async () => {
+      scheduleRepo.findOne.mockResolvedValue({
+        id: 'sched-with-spj',
+        scheduleNo: 'SCH/AKP/2610/0002',
+        status: TripScheduleStatus.CONFIRMED,
+        spjId: 'spj-1',
+        spj: { id: 'spj-1', spjNo: 'SPJ/AKP/2610/0002' },
+      });
+
+      await expect(
+        service.reopen('sched-with-spj', 'Membuka kunci yang sudah ber-SPJ'),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
   describe('cancel', () => {
     it('harus membatalkan jadwal yang belum berjalan', async () => {
       scheduleRepo.findOne.mockResolvedValue({

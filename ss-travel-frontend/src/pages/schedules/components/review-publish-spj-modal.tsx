@@ -10,14 +10,9 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { getVehicleColorStyles } from '@/lib/fleet-colors';
+import { preventEnterSubmit } from '@/lib/utils';
 import { CrewRateService } from '@/services/crew-rate.service';
 import { TripScheduleService, type CustomCrewRatePayload } from '@/services/trip-schedule.service';
 import { UserService } from '@/services/user.service';
@@ -31,16 +26,16 @@ import {
   Coins,
   FileText,
   Info,
+  Lock,
   MapPin,
   RotateCcw,
   Route,
   ShieldCheck,
-  Users
+  Users,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { preventEnterSubmit } from '@/lib/utils';
 
 interface ReviewPublishSpjModalProps {
   open: boolean;
@@ -62,15 +57,11 @@ export default function ReviewPublishSpjModal({
   const [availableUsers, setAvailableUsers] = useState<User[]>([]);
   const [crewRules, setCrewRules] = useState<CrewRateRule[]>([]);
 
-  // State yang dapat diedit sebelum SPJ diterbitkan resmi
-  const [vehicleId, setVehicleId] = useState('');
-  const [driver1Id, setDriver1Id] = useState('');
-  const [driver2Id, setDriver2Id] = useState('');
-  const [conductorId, setConductorId] = useState('');
+  // State operasional (Armada & Kru dikunci murni dari jadwal dinas terkonfirmasi)
   const [notes, setNotes] = useState('');
   const [isRoundTrip, setIsRoundTrip] = useState(true);
 
-  // State Kompensasi Kru Fleksibel (Addendum v1.19)
+  // State Kompensasi Kru Fleksibel (Addendum v1.19 - In-SPJ Customizer)
   const [driver1Meal, setDriver1Meal] = useState<number>(0);
   const [driver1Incentive, setDriver1Incentive] = useState<number>(0);
   const [driver1Timing, setDriver1Timing] = useState<'AT_SETTLEMENT' | 'EARLY_DISBURSEMENT'>('AT_SETTLEMENT');
@@ -83,10 +74,50 @@ export default function ReviewPublishSpjModal({
   const [conductorIncentive, setConductorIncentive] = useState<number>(0);
   const [conductorTiming, setConductorTiming] = useState<'AT_SETTLEMENT' | 'EARLY_DISBURSEMENT'>('AT_SETTLEMENT');
 
-  // Menandai apakah user melakukan manual override
+  // Menandai apakah user melakukan manual override pada kompensasi
   const [isUserOverridden, setIsUserOverridden] = useState(false);
 
-  const selectedBus = useMemo(() => vehicles.find((v) => v.id === vehicleId), [vehicles, vehicleId]);
+  // Penugasan armada dan kru terikat erat dengan rencana jadwal (Read-Only)
+  const vehicleId = schedule?.vehicleId || '';
+  const driver1Id = schedule?.plannedDriver1Id || '';
+  const driver2Id = schedule?.plannedDriver2Id || '';
+  const conductorId = schedule?.plannedConductorId || '';
+
+  const selectedBus = useMemo(() => {
+    if (!schedule) return null;
+    return schedule.vehicle || vehicles.find((v) => v.id === vehicleId) || null;
+  }, [schedule, vehicles, vehicleId]);
+
+  const busVisual = useMemo(() => {
+    if (!selectedBus) return null;
+    return getVehicleColorStyles(selectedBus.color, selectedBus.code);
+  }, [selectedBus]);
+
+  const driver1User = useMemo(() => {
+    if (!schedule) return null;
+    return schedule.plannedDriver1 || availableUsers.find((u) => u.id === driver1Id) || null;
+  }, [schedule, availableUsers, driver1Id]);
+
+  const driver2User = useMemo(() => {
+    if (!schedule) return null;
+    return schedule.plannedDriver2 || availableUsers.find((u) => u.id === driver2Id) || null;
+  }, [schedule, availableUsers, driver2Id]);
+
+  const conductorUser = useMemo(() => {
+    if (!schedule) return null;
+    return schedule.plannedConductor || availableUsers.find((u) => u.id === conductorId) || null;
+  }, [schedule, availableUsers, conductorId]);
+
+  // Nomor pratinjau SPJ dinamis berdasarkan bulan dan tahun keberangkatan dinas
+  const spjPrefixPreview = useMemo(() => {
+    if (!schedule) return 'SPJ/AKP/YYMM/XXXX';
+    const depDate = schedule.plannedDepartureAt ? new Date(schedule.plannedDepartureAt) : new Date();
+    const yy = String(depDate.getFullYear()).slice(-2);
+    const mm = String(depDate.getMonth() + 1).padStart(2, '0');
+    return schedule.serviceType === 'AKAP'
+      ? `SPJ/AKP/${yy}${mm}/XXXX`
+      : `SPJ/WIS/${yy}${mm}/XXXX`;
+  }, [schedule]);
 
   // Hitung durasi satuan: 1 Hari = 1 Leg (AKAP), N Hari (Wisata)
   const { multiplier, unitLabel } = useMemo(() => {
@@ -134,7 +165,7 @@ export default function ReviewPublishSpjModal({
         r.isActive,
     );
 
-    // Ambil nilai murni dari database (default 0 jika tidak disetup di DB)
+    // Ambil nilai murni dari database (default 0 jika belum disetup di DB)
     const rawDriverMeal = Number(driverRule?.mealAllowance || 0);
     const rawDriverInc = Number(driverRule?.tripIncentive || 0);
 
@@ -186,10 +217,6 @@ export default function ReviewPublishSpjModal({
 
   useEffect(() => {
     if (open && schedule) {
-      setVehicleId(schedule.vehicleId || '');
-      setDriver1Id(schedule.plannedDriver1Id || '');
-      setDriver2Id(schedule.plannedDriver2Id || '');
-      setConductorId(schedule.plannedConductorId || '');
       setNotes(schedule.notes || '');
       setIsRoundTrip(schedule.serviceType === 'AKAP');
       setIsUserOverridden(false);
@@ -235,10 +262,6 @@ export default function ReviewPublishSpjModal({
     ? new Date(schedule.plannedDepartureAt).getTime() < Date.now()
     : false;
 
-  const driver1User = availableUsers.find((u) => u.id === driver1Id);
-  const driver2User = availableUsers.find((u) => u.id === driver2Id);
-  const conductorUser = availableUsers.find((u) => u.id === conductorId);
-
   // Total estimasi hak kru
   const totalCrewCompensation =
     (driver1Id ? Number(driver1Meal || 0) + Number(driver1Incentive || 0) : 0) +
@@ -249,12 +272,12 @@ export default function ReviewPublishSpjModal({
     e.preventDefault();
 
     if (!vehicleId) {
-      toast.error('Pilih armada bus yang akan jalan.');
+      toast.error('Armada bus belum ditentukan pada jadwal dinas ini. Lengkapi di jadwal terlebih dahulu.');
       return;
     }
 
     if (!driver1Id && !driver2Id) {
-      toast.error('Penerbitan SPJ memerlukan minimal 1 orang Supir (Driver).');
+      toast.error('Penerbitan SPJ memerlukan minimal 1 orang Supir (Driver). Lengkapi di jadwal terlebih dahulu.');
       return;
     }
 
@@ -331,12 +354,15 @@ export default function ReviewPublishSpjModal({
                   Review & Konfirmasi Penerbitan SPJ Resmi
                 </DialogTitle>
                 <DialogDescription className="text-xs">
-                  Periksa armada, rute, alokasi {unitLabel}, serta sesuaikan hak kompensasi kru sebelum SPJ diterbitkan.
+                  Periksa rute dinas, alokasi {unitLabel}, serta sesuaikan kompensasi hak kru sebelum SPJ diterbitkan resmi.
                 </DialogDescription>
               </div>
             </div>
 
-            <Badge variant="outline" className="bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800 font-semibold text-[10px] self-start sm:self-auto">
+            <Badge
+              variant="outline"
+              className="bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800 font-semibold text-[10px] self-start sm:self-auto"
+            >
               Target Status: ISSUED (Siap Jalan)
             </Badge>
           </div>
@@ -346,26 +372,33 @@ export default function ReviewPublishSpjModal({
           {/* Header Preview Dokumen Fisik */}
           <div className="p-3.5 rounded-xl border bg-muted/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
             <div>
-              <span className="text-[10px] text-muted-foreground block font-medium">Nomor Urut SPJ Otomatis:</span>
+              <span className="text-[10px] text-muted-foreground block font-medium">
+                Nomor Urut Dokumen SPJ:
+              </span>
               <div className="flex items-center gap-2 mt-0.5">
                 <span className="text-sm font-extrabold text-foreground tracking-wide font-mono text-emerald-700 dark:text-emerald-400">
-                  {schedule.serviceType === 'AKAP' ? 'SPJ/AKP/2612/0013+' : 'SPJ/WIS/2612/0017+'}
+                  {spjPrefixPreview}
                 </span>
-                <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 font-semibold">
-                  Sekuensial Unik Server
+                <Badge
+                  variant="outline"
+                  className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 font-semibold"
+                >
+                  Sekuensial Otomatis Server
                 </Badge>
               </div>
               <span className="text-[10px] text-muted-foreground block mt-1">
-                Bersumber dari Jadwal: <strong>{schedule.scheduleNo}</strong> • Nomor resmi dialokasikan berurutan secara unik oleh server database (tanpa risiko nomor ganda).
+                Bersumber dari Jadwal: <strong>{schedule.scheduleNo}</strong> • Nomor resmi dialokasikan berurutan secara atomik oleh server database.
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <Badge className={
-                schedule.serviceType === 'AKAP'
-                  ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-              }>
+              <Badge
+                className={
+                  schedule.serviceType === 'AKAP'
+                    ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                    : 'bg-amber-50 text-amber-700 border border-amber-200'
+                }
+              >
                 {schedule.serviceType === 'AKAP' ? 'Layanan AKAP Reguler' : 'Layanan Sewa Wisata'}
               </Badge>
               <Badge variant="secondary" className="font-semibold text-[10px]">
@@ -402,10 +435,11 @@ export default function ReviewPublishSpjModal({
                       setIsRoundTrip(true);
                       setIsUserOverridden(false);
                     }}
-                    className={`text-[11px] px-2.5 py-1 rounded-md font-semibold transition-colors ${isRoundTrip
-                      ? 'bg-background text-foreground shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                      }`}
+                    className={`text-[11px] px-2.5 py-1 rounded-md font-semibold transition-colors ${
+                      isRoundTrip
+                        ? 'bg-background text-foreground shadow-2xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
                   >
                     2 Leg (PP Pulang-Pergi)
                   </button>
@@ -415,10 +449,11 @@ export default function ReviewPublishSpjModal({
                       setIsRoundTrip(false);
                       setIsUserOverridden(false);
                     }}
-                    className={`text-[11px] px-2.5 py-1 rounded-md font-semibold transition-colors ${!isRoundTrip
-                      ? 'bg-background text-foreground shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                      }`}
+                    className={`text-[11px] px-2.5 py-1 rounded-md font-semibold transition-colors ${
+                      !isRoundTrip
+                        ? 'bg-background text-foreground shadow-2xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
                   >
                     1 Leg (Satu Arah)
                   </button>
@@ -452,12 +487,14 @@ export default function ReviewPublishSpjModal({
               <div className="p-3 rounded-lg border border-indigo-200/80 bg-indigo-50/30 dark:bg-indigo-950/20 dark:border-indigo-900/40 space-y-2">
                 <div className="flex items-center justify-between">
                   <Badge variant="outline" className="bg-indigo-100/70 text-indigo-800 border-indigo-300 dark:bg-indigo-900/60 dark:text-indigo-200 font-bold text-[10px]">
-                    Leg 1: Keberangkatan {isRoundTrip ? '(Arah Timur / DEPARTURE)' : '(ONE WAY)'}
+                    Leg 1: Keberangkatan {isRoundTrip ? '(Arah Berangkat / DEPARTURE)' : '(ONE WAY)'}
                   </Badge>
-                  {/* <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-sky-600" />
-                    {new Date(schedule.plannedDepartureAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
-                  </span> */}
+                  {schedule.plannedDepartureAt && (
+                    <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1 font-mono">
+                      <Clock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      {new Date(schedule.plannedDepartureAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
+                    </span>
+                  )}
                 </div>
 
                 <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
@@ -470,10 +507,11 @@ export default function ReviewPublishSpjModal({
                 <div className="text-[11px] text-muted-foreground space-y-0.5">
                   <p>
                     Tanggal Berangkat: <strong>{new Date(schedule.plannedDepartureAt).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+                    {' '}• Pukul <strong>{new Date(schedule.plannedDepartureAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB</strong>
                   </p>
                   {driver1User && (
                     <p className="text-indigo-700 dark:text-indigo-400 font-medium">
-                      👤 Kru Awal: {driver1User.name} {driver2User ? `& ${driver2User.name}` : ''}
+                      👤 Kru Dinas: {driver1User.name} {driver2User ? `& ${driver2User.name}` : ''}
                     </p>
                   )}
                 </div>
@@ -484,12 +522,14 @@ export default function ReviewPublishSpjModal({
                 <div className="p-3 rounded-lg border border-amber-200/80 bg-amber-50/30 dark:bg-amber-950/20 dark:border-amber-900/40 space-y-2">
                   <div className="flex items-center justify-between">
                     <Badge variant="outline" className="bg-amber-100/70 text-amber-800 border-amber-300 dark:bg-amber-900/60 dark:text-amber-200 font-bold text-[10px]">
-                      Leg 2: Kepulangan (Arah Barat / RETURN)
+                      Leg 2: Kepulangan (Arah Pulang / RETURN)
                     </Badge>
-                    {/* <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-sky-600" />
-                      {new Date(schedule.plannedReturnAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
-                    </span> */}
+                    {schedule.plannedReturnAt && (
+                      <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1 font-mono">
+                        <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                        {new Date(schedule.plannedReturnAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
+                      </span>
+                    )}
                   </div>
 
                   <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
@@ -502,6 +542,7 @@ export default function ReviewPublishSpjModal({
                   <div className="text-[11px] text-muted-foreground space-y-0.5">
                     <p>
                       Estimasi Tiba di Pool: <strong>{new Date(schedule.plannedReturnAt).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+                      {' '}• Pukul <strong>{new Date(schedule.plannedReturnAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB</strong>
                     </p>
                     <p className="text-amber-800 dark:text-amber-300 font-medium">
                       🔄 Kru Leg 2: {driver2User ? `${driver1User?.name || 'Driver 1'} & ${driver2User.name}` : (driver1User?.name || 'Driver Terjadwal')} (Fleksibel diganti di transit)
@@ -516,128 +557,197 @@ export default function ReviewPublishSpjModal({
             </div>
           </div>
 
-          {/* Grid Pilihan Armada & Plotting Kru */}
+          {/* Grid Ringkasan Armada & Plotting Kru (Terkunci Sesuai Jadwal Dinas) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Kolom Kiri: Pilihan Armada Bus */}
-            <div className="space-y-3.5 p-3.5 rounded-xl border bg-card">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-foreground border-b pb-2">
-                <Bus className="w-4 h-4 text-indigo-600" />
-                <span>Armada Bus Ditugaskan</span>
+            {/* Kolom Kiri: Pilihan Armada Bus (Terkunci) */}
+            <div className="space-y-3 p-3.5 rounded-xl border bg-card">
+              <div className="flex items-center justify-between border-b pb-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                  <Bus className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <span>Armada Bus Tertugaskan</span>
+                </div>
+                <Badge
+                  variant="outline"
+                  className="text-[10px] bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300 border-slate-300 dark:border-zinc-700 font-semibold flex items-center gap-1"
+                >
+                  <Lock className="w-3 h-3 text-slate-500" />
+                  Terkunci dari Jadwal
+                </Badge>
               </div>
 
-              <div>
-                <Label className="text-xs font-semibold">Pilih Unit Armada Bus *</Label>
-                <Select
-                  value={vehicleId}
-                  onValueChange={(val) => {
-                    setVehicleId(val);
-                    setIsUserOverridden(false);
-                  }}
-                >
-                  <SelectTrigger className="mt-1.5 h-10 text-xs">
-                    <SelectValue placeholder="Pilih armada bus..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {vehicles.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {v.code} - {v.plateNumber} ({v.capacity} Seat - {v.vehicleType})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {selectedBus && (
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Kapasitas: <strong>{selectedBus.capacity} Kursi</strong> | Kelas: <strong>{selectedBus.nickname || selectedBus.vehicleType}</strong>
-                  </p>
-                )}
-              </div>
+              {selectedBus ? (
+                <div className="p-3 rounded-lg border bg-muted/20 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span
+                      style={busVisual?.styleBadge}
+                      className="px-2 py-0.5 rounded text-xs font-mono font-extrabold border flex items-center gap-1.5 shadow-2xs"
+                    >
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: busVisual?.hex }} />
+                      {selectedBus.code}
+                    </span>
+                    <Badge variant="secondary" className="font-mono text-xs font-bold">
+                      {selectedBus.plateNumber}
+                    </Badge>
+                  </div>
+                  <div className="text-xs font-bold text-foreground">
+                    {selectedBus.nickname ? `"${selectedBus.nickname}"` : selectedBus.vehicleType}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground flex items-center gap-2">
+                    <span>
+                      Kapasitas: <strong className="text-foreground">{selectedBus.capacity} Kursi</strong>
+                    </span>
+                    <span>•</span>
+                    <span>
+                      Tipe: <strong className="text-foreground">{selectedBus.vehicleType}</strong>
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 rounded-lg border border-rose-200 bg-rose-50/50 dark:bg-rose-950/20 dark:border-rose-900/40 text-rose-800 dark:text-rose-300 text-xs">
+                  ⚠️ Armada bus belum ditentukan pada jadwal dinas.
+                </div>
+              )}
 
               {schedule.customer && (
-                <div className="p-2.5 rounded-lg border bg-muted/30 text-xs space-y-0.5 mt-2">
-                  <div className="font-semibold text-foreground flex items-center gap-1">
-                    <Building2 className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Penyewa: {schedule.customer.institutionName || schedule.customer.picName}</span>
+                <div className="p-2.5 rounded-lg border bg-muted/30 text-xs space-y-1">
+                  <div className="font-semibold text-foreground flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span className="truncate">Klien B2B: {schedule.customer.institutionName || schedule.customer.picName}</span>
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Harga Kontrak: <strong>Rp {Number(schedule.totalPackagePrice || 0).toLocaleString('id-ID')}</strong>
+                  <div className="text-[11px] text-muted-foreground flex items-center justify-between">
+                    <span>Nilai Kontrak Sewa:</span>
+                    <strong className="text-foreground font-mono">
+                      Rp {Number(schedule.totalPackagePrice || 0).toLocaleString('id-ID')}
+                    </strong>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Kolom Kanan: Personel Kru Dinas */}
-            <div className="space-y-3.5 p-3.5 rounded-xl border bg-card">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-foreground border-b pb-2">
-                <Users className="w-4 h-4 text-indigo-600" />
-                <span>Personel Kru Bertugas</span>
+            {/* Kolom Kanan: Personel Kru Dinas (Terkunci) */}
+            <div className="space-y-3 p-3.5 rounded-xl border bg-card">
+              <div className="flex items-center justify-between border-b pb-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                  <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <span>Personel Kru Bertugas</span>
+                </div>
+                <Badge
+                  variant="outline"
+                  className="text-[10px] bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300 border-slate-300 dark:border-zinc-700 font-semibold flex items-center gap-1"
+                >
+                  <Lock className="w-3 h-3 text-slate-500" />
+                  Terkunci dari Jadwal
+                </Badge>
               </div>
 
-              <div>
-                <Label className="text-xs font-semibold">Pengemudi Utama (Driver 1) *</Label>
-                <Select value={driver1Id} onValueChange={setDriver1Id}>
-                  <SelectTrigger className="mt-1.5 h-10 text-xs">
-                    <SelectValue placeholder="Pilih supir 1..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableUsers.map((u) => (
-                      <SelectItem key={u.id} value={u.id}>
-                        {u.name} ({u.nip || u.email})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <div className="space-y-2 text-xs">
+                {/* Driver 1 */}
+                <div className="p-2.5 rounded-lg border bg-muted/20 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                    <div>
+                      <div className="font-bold text-foreground flex items-center gap-1.5">
+                        <span>{driver1User?.name || 'Driver 1 Terjadwal'}</span>
+                        <Badge
+                          variant="outline"
+                          className="text-[9px] h-4 px-1.5 bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 font-semibold"
+                        >
+                          Driver 1 (Utama)
+                        </Badge>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground block">
+                        {driver1User?.nip ? `NIP: ${driver1User.nip}` : (driver1User?.email || 'Awak Utama')}
+                      </span>
+                    </div>
+                  </div>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                </div>
 
-              <div>
-                <Label className="text-xs font-semibold">Pengemudi Cadangan (Driver 2 / Co-Driver)</Label>
-                <Select value={driver2Id || 'NONE'} onValueChange={(v) => setDriver2Id(v === 'NONE' ? '' : v)}>
-                  <SelectTrigger className="mt-1.5 h-10 text-xs">
-                    <SelectValue placeholder="Tidak ada Driver 2" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="NONE">-- Tidak Ada Driver 2 --</SelectItem>
-                    {availableUsers
-                      .filter((u) => u.id !== driver1Id)
-                      .map((u) => (
-                        <SelectItem key={u.id} value={u.id}>
-                          {u.name} ({u.nip || u.email})
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                {/* Driver 2 */}
+                <div className="p-2.5 rounded-lg border bg-muted/20 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        driver2User ? 'bg-sky-500' : 'bg-slate-300 dark:bg-zinc-600'
+                      }`}
+                    />
+                    <div>
+                      <div className="font-bold text-foreground flex items-center gap-1.5">
+                        <span>{driver2User ? driver2User.name : 'Tidak Ada Driver 2'}</span>
+                        {driver2User && (
+                          <Badge
+                            variant="outline"
+                            className="text-[9px] h-4 px-1.5 bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/40 dark:text-sky-300 font-semibold"
+                          >
+                            Driver 2 (Cadangan)
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-muted-foreground block">
+                        {driver2User
+                          ? driver2User.nip
+                            ? `NIP: ${driver2User.nip}`
+                            : driver2User.email
+                          : 'Dinas tunggal / tanpa supir kedua'}
+                      </span>
+                    </div>
+                  </div>
+                  {driver2User ? (
+                    <CheckCircle2 className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                  ) : (
+                    <span className="text-[10px] text-muted-foreground italic font-normal">Opsional</span>
+                  )}
+                </div>
 
-              <div>
-                <Label className="text-xs font-semibold">Kondektur / Asisten Bus</Label>
-                <Select value={conductorId || 'NONE'} onValueChange={(v) => setConductorId(v === 'NONE' ? '' : v)}>
-                  <SelectTrigger className="mt-1.5 h-10 text-xs">
-                    <SelectValue placeholder="Tidak ada kondektur" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="NONE">-- Tidak Ada Kondektur --</SelectItem>
-                    {availableUsers
-                      .filter((u) => u.id !== driver1Id && u.id !== driver2Id)
-                      .map((u) => (
-                        <SelectItem key={u.id} value={u.id}>
-                          {u.name} ({u.nip || u.email})
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
+                {/* Kondektur */}
+                <div className="p-2.5 rounded-lg border bg-muted/20 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        conductorUser ? 'bg-amber-500' : 'bg-slate-300 dark:bg-zinc-600'
+                      }`}
+                    />
+                    <div>
+                      <div className="font-bold text-foreground flex items-center gap-1.5">
+                        <span>{conductorUser ? conductorUser.name : 'Tidak Ada Kondektur'}</span>
+                        {conductorUser && (
+                          <Badge
+                            variant="outline"
+                            className="text-[9px] h-4 px-1.5 bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 font-semibold"
+                          >
+                            Kondektur / Helper
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-muted-foreground block">
+                        {conductorUser
+                          ? conductorUser.nip
+                            ? `NIP: ${conductorUser.nip}`
+                            : conductorUser.email
+                          : 'Dinas tanpa kru pendamping'}
+                      </span>
+                    </div>
+                  </div>
+                  {conductorUser ? (
+                    <CheckCircle2 className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  ) : (
+                    <span className="text-[10px] text-muted-foreground italic font-normal">Opsional</span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* SECTION BARU: Rincian Hak Kompensasi Kru (Addendum v1.19 - Editable In-SPJ Customizer) */}
+          {/* SECTION: Rincian Hak Kompensasi Kru (Addendum v1.19 - Editable In-SPJ Customizer) */}
           <div className="p-4 rounded-xl border bg-card space-y-3.5 shadow-2xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-2.5">
               <div className="flex items-center gap-1.5">
-                <Coins className="w-4 h-4 text-emerald-600" />
+                <Coins className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span className="text-xs font-bold text-foreground">
                   Rincian Kompensasi Kru (Uang Makan & Premi Dinas — Basis {unitLabel})
                 </span>
                 {isUserOverridden && (
-                  <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 text-[9px] font-bold">
+                  <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 text-[9px] font-bold">
                     Telah Disesuaikan Manual
                   </Badge>
                 )}
@@ -673,20 +783,22 @@ export default function ReviewPublishSpjModal({
                     <button
                       type="button"
                       onClick={() => setDriver1Timing('AT_SETTLEMENT')}
-                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${driver1Timing === 'AT_SETTLEMENT'
-                        ? 'bg-indigo-600 text-white font-bold'
-                        : 'bg-muted text-muted-foreground hover:text-foreground'
-                        }`}
+                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                        driver1Timing === 'AT_SETTLEMENT'
+                          ? 'bg-indigo-600 text-white font-bold'
+                          : 'bg-muted text-muted-foreground hover:text-foreground'
+                      }`}
                     >
                       Kasir Pool (Pulang)
                     </button>
                     <button
                       type="button"
                       onClick={() => setDriver1Timing('EARLY_DISBURSEMENT')}
-                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${driver1Timing === 'EARLY_DISBURSEMENT'
-                        ? 'bg-amber-600 text-white font-bold'
-                        : 'bg-muted text-muted-foreground hover:text-foreground'
-                        }`}
+                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                        driver1Timing === 'EARLY_DISBURSEMENT'
+                          ? 'bg-amber-600 text-white font-bold'
+                          : 'bg-muted text-muted-foreground hover:text-foreground'
+                      }`}
                     >
                       Bayar di Awal (Transfer)
                     </button>
@@ -699,13 +811,16 @@ export default function ReviewPublishSpjModal({
                     <div className="relative mt-1">
                       <span className="absolute left-2.5 top-2.5 text-xs text-muted-foreground font-semibold">Rp</span>
                       <Input
-                        type="number"
-                        value={driver1Meal}
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0"
+                        value={driver1Meal > 0 ? driver1Meal.toLocaleString('id-ID') : (driver1Meal === 0 ? '0' : '')}
                         onChange={(e) => {
-                          setDriver1Meal(Number(e.target.value));
+                          const raw = e.target.value.replace(/\D/g, '');
+                          setDriver1Meal(raw ? parseInt(raw, 10) : 0);
                           setIsUserOverridden(true);
                         }}
-                        className="pl-8 h-9 text-xs font-semibold"
+                        className="pl-8 h-9 text-xs font-semibold font-mono"
                       />
                     </div>
                   </div>
@@ -714,13 +829,16 @@ export default function ReviewPublishSpjModal({
                     <div className="relative mt-1">
                       <span className="absolute left-2.5 top-2.5 text-xs text-muted-foreground font-semibold">Rp</span>
                       <Input
-                        type="number"
-                        value={driver1Incentive}
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0"
+                        value={driver1Incentive > 0 ? driver1Incentive.toLocaleString('id-ID') : (driver1Incentive === 0 ? '0' : '')}
                         onChange={(e) => {
-                          setDriver1Incentive(Number(e.target.value));
+                          const raw = e.target.value.replace(/\D/g, '');
+                          setDriver1Incentive(raw ? parseInt(raw, 10) : 0);
                           setIsUserOverridden(true);
                         }}
-                        className="pl-8 h-9 text-xs font-semibold"
+                        className="pl-8 h-9 text-xs font-semibold font-mono"
                       />
                     </div>
                   </div>
@@ -741,20 +859,22 @@ export default function ReviewPublishSpjModal({
                     <button
                       type="button"
                       onClick={() => setDriver2Timing('AT_SETTLEMENT')}
-                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${driver2Timing === 'AT_SETTLEMENT'
-                        ? 'bg-indigo-600 text-white font-bold'
-                        : 'bg-muted text-muted-foreground hover:text-foreground'
-                        }`}
+                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                        driver2Timing === 'AT_SETTLEMENT'
+                          ? 'bg-indigo-600 text-white font-bold'
+                          : 'bg-muted text-muted-foreground hover:text-foreground'
+                      }`}
                     >
                       Kasir Pool (Pulang)
                     </button>
                     <button
                       type="button"
                       onClick={() => setDriver2Timing('EARLY_DISBURSEMENT')}
-                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${driver2Timing === 'EARLY_DISBURSEMENT'
-                        ? 'bg-amber-600 text-white font-bold'
-                        : 'bg-muted text-muted-foreground hover:text-foreground'
-                        }`}
+                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                        driver2Timing === 'EARLY_DISBURSEMENT'
+                          ? 'bg-amber-600 text-white font-bold'
+                          : 'bg-muted text-muted-foreground hover:text-foreground'
+                      }`}
                     >
                       Bayar di Awal (Transfer)
                     </button>
@@ -767,13 +887,16 @@ export default function ReviewPublishSpjModal({
                     <div className="relative mt-1">
                       <span className="absolute left-2.5 top-2.5 text-xs text-muted-foreground font-semibold">Rp</span>
                       <Input
-                        type="number"
-                        value={driver2Meal}
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0"
+                        value={driver2Meal > 0 ? driver2Meal.toLocaleString('id-ID') : (driver2Meal === 0 ? '0' : '')}
                         onChange={(e) => {
-                          setDriver2Meal(Number(e.target.value));
+                          const raw = e.target.value.replace(/\D/g, '');
+                          setDriver2Meal(raw ? parseInt(raw, 10) : 0);
                           setIsUserOverridden(true);
                         }}
-                        className="pl-8 h-9 text-xs font-semibold"
+                        className="pl-8 h-9 text-xs font-semibold font-mono"
                       />
                     </div>
                   </div>
@@ -782,13 +905,16 @@ export default function ReviewPublishSpjModal({
                     <div className="relative mt-1">
                       <span className="absolute left-2.5 top-2.5 text-xs text-muted-foreground font-semibold">Rp</span>
                       <Input
-                        type="number"
-                        value={driver2Incentive}
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0"
+                        value={driver2Incentive > 0 ? driver2Incentive.toLocaleString('id-ID') : (driver2Incentive === 0 ? '0' : '')}
                         onChange={(e) => {
-                          setDriver2Incentive(Number(e.target.value));
+                          const raw = e.target.value.replace(/\D/g, '');
+                          setDriver2Incentive(raw ? parseInt(raw, 10) : 0);
                           setIsUserOverridden(true);
                         }}
-                        className="pl-8 h-9 text-xs font-semibold"
+                        className="pl-8 h-9 text-xs font-semibold font-mono"
                       />
                     </div>
                   </div>
@@ -809,20 +935,22 @@ export default function ReviewPublishSpjModal({
                     <button
                       type="button"
                       onClick={() => setConductorTiming('AT_SETTLEMENT')}
-                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${conductorTiming === 'AT_SETTLEMENT'
-                        ? 'bg-indigo-600 text-white font-bold'
-                        : 'bg-muted text-muted-foreground hover:text-foreground'
-                        }`}
+                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                        conductorTiming === 'AT_SETTLEMENT'
+                          ? 'bg-indigo-600 text-white font-bold'
+                          : 'bg-muted text-muted-foreground hover:text-foreground'
+                      }`}
                     >
                       Kasir Pool (Pulang)
                     </button>
                     <button
                       type="button"
                       onClick={() => setConductorTiming('EARLY_DISBURSEMENT')}
-                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${conductorTiming === 'EARLY_DISBURSEMENT'
-                        ? 'bg-amber-600 text-white font-bold'
-                        : 'bg-muted text-muted-foreground hover:text-foreground'
-                        }`}
+                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                        conductorTiming === 'EARLY_DISBURSEMENT'
+                          ? 'bg-amber-600 text-white font-bold'
+                          : 'bg-muted text-muted-foreground hover:text-foreground'
+                      }`}
                     >
                       Bayar di Awal (Transfer)
                     </button>
@@ -835,13 +963,16 @@ export default function ReviewPublishSpjModal({
                     <div className="relative mt-1">
                       <span className="absolute left-2.5 top-2.5 text-xs text-muted-foreground font-semibold">Rp</span>
                       <Input
-                        type="number"
-                        value={conductorMeal}
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0"
+                        value={conductorMeal > 0 ? conductorMeal.toLocaleString('id-ID') : (conductorMeal === 0 ? '0' : '')}
                         onChange={(e) => {
-                          setConductorMeal(Number(e.target.value));
+                          const raw = e.target.value.replace(/\D/g, '');
+                          setConductorMeal(raw ? parseInt(raw, 10) : 0);
                           setIsUserOverridden(true);
                         }}
-                        className="pl-8 h-9 text-xs font-semibold"
+                        className="pl-8 h-9 text-xs font-semibold font-mono"
                       />
                     </div>
                   </div>
@@ -850,13 +981,16 @@ export default function ReviewPublishSpjModal({
                     <div className="relative mt-1">
                       <span className="absolute left-2.5 top-2.5 text-xs text-muted-foreground font-semibold">Rp</span>
                       <Input
-                        type="number"
-                        value={conductorIncentive}
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0"
+                        value={conductorIncentive > 0 ? conductorIncentive.toLocaleString('id-ID') : (conductorIncentive === 0 ? '0' : '')}
                         onChange={(e) => {
-                          setConductorIncentive(Number(e.target.value));
+                          const raw = e.target.value.replace(/\D/g, '');
+                          setConductorIncentive(raw ? parseInt(raw, 10) : 0);
                           setIsUserOverridden(true);
                         }}
-                        className="pl-8 h-9 text-xs font-semibold"
+                        className="pl-8 h-9 text-xs font-semibold font-mono"
                       />
                     </div>
                   </div>

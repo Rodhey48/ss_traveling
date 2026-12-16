@@ -154,11 +154,21 @@ export default function TimelineGantt({
       'Nov',
       'Des',
     ];
+    const dayOfWeek = d.getDay(); // 0: Minggu, 6: Sabtu
+    const isSunday = dayOfWeek === 0;
+    const isSaturday = dayOfWeek === 6;
+    const isWeekend = isSunday || isSaturday;
+    const isToday = new Date().toDateString() === d.toDateString();
+
     return {
-      dayName: dayNames[d.getDay()],
+      dayName: dayNames[dayOfWeek],
       dateNum: d.getDate(),
       month: monthNames[d.getMonth()],
-      isToday: new Date().toDateString() === d.toDateString(),
+      isToday,
+      isWeekend,
+      isSunday,
+      isSaturday,
+      dayOfWeek,
     };
   };
 
@@ -435,17 +445,75 @@ export default function TimelineGantt({
                 style={{ gridTemplateColumns: `repeat(${daysCount}, minmax(0, 1fr))` }}
               >
                 {days.map((d, i) => {
-                  const { dayName, dateNum, month, isToday } = formatDateLabel(d);
+                  const {
+                    dayName,
+                    dateNum,
+                    month,
+                    isToday,
+                    isWeekend,
+                    isSunday,
+                    isSaturday,
+                  } = formatDateLabel(d);
                   return (
                     <div
                       key={i}
-                      className={`p-1.5 text-center border-r last:border-r-0 ${
-                        isToday ? 'bg-primary/10 text-primary font-bold' : 'text-foreground/80'
+                      className={`p-1.5 text-center border-r last:border-r-0 transition-colors relative select-none ${
+                        isToday
+                          ? 'bg-primary/15 text-primary font-bold ring-1 ring-inset ring-primary/40'
+                          : isSunday
+                            ? 'bg-rose-50/85 dark:bg-rose-950/35 text-rose-700 dark:text-rose-400 font-bold border-rose-200/50 dark:border-rose-900/40'
+                            : isSaturday
+                              ? 'bg-amber-50/75 dark:bg-amber-950/30 text-amber-800 dark:text-amber-400 font-bold border-amber-200/50 dark:border-amber-900/40'
+                              : 'text-foreground/80'
                       }`}
                     >
-                      <div className="text-[10px] uppercase tracking-wider">{dayName}</div>
-                      <div className="text-sm font-extrabold">{dateNum}</div>
-                      <div className="text-[9px] text-muted-foreground">{month}</div>
+                      <div
+                        className={`text-[10px] uppercase tracking-wider flex items-center justify-center gap-1 font-bold ${
+                          isSunday
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : isSaturday
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : ''
+                        }`}
+                      >
+                        <span>{dayName}</span>
+                        {isWeekend && (
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              isSunday ? 'bg-rose-500' : 'bg-amber-500'
+                            }`}
+                            title={
+                              isSunday
+                                ? 'Hari Minggu (Weekend)'
+                                : 'Hari Sabtu (Weekend)'
+                            }
+                          />
+                        )}
+                      </div>
+                      <div
+                        className={`text-sm font-extrabold leading-tight my-0.5 ${
+                          isToday
+                            ? 'text-primary'
+                            : isSunday
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : isSaturday
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : ''
+                        }`}
+                      >
+                        {dateNum}
+                      </div>
+                      <div
+                        className={`text-[9px] ${
+                          isSunday
+                            ? 'text-rose-500/80 dark:text-rose-400/80 font-semibold'
+                            : isSaturday
+                              ? 'text-amber-600/80 dark:text-amber-400/80 font-semibold'
+                              : 'text-muted-foreground'
+                        }`}
+                      >
+                        {month}
+                      </div>
                     </div>
                   );
                 })}
@@ -500,12 +568,19 @@ export default function TimelineGantt({
                         style={{ gridTemplateColumns: `repeat(${daysCount}, minmax(0, 1fr))` }}
                       >
                         {days.map((dayDate, dayIdx) => {
-                          const { isToday } = formatDateLabel(dayDate);
+                          const { isToday, isSunday, isSaturday } =
+                            formatDateLabel(dayDate);
                           return (
                             <div
                               key={dayIdx}
-                              className={`border-r last:border-r-0 h-full ${
-                                isToday ? 'bg-primary/5' : ''
+                              className={`border-r last:border-r-0 h-full transition-colors ${
+                                isToday
+                                  ? 'bg-primary/10'
+                                  : isSunday
+                                    ? 'bg-rose-50/45 dark:bg-rose-950/20'
+                                    : isSaturday
+                                      ? 'bg-amber-50/35 dark:bg-amber-950/15'
+                                      : ''
                               }`}
                             />
                           );
