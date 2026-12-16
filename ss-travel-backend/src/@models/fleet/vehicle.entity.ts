@@ -74,6 +74,9 @@ export class VehicleEntity extends BaseEntity {
   @Column({ type: 'int', nullable: true })
   year?: number; // Tahun pembuatan / rakit
 
+  @Column({ type: 'varchar', length: 30, nullable: true, default: '#0284c7' })
+  color?: string; // Warna identitas armada bus (Hex, misal '#0284c7')
+
   @OneToMany(() => VehicleSeatClassEntity, (sc) => sc.vehicle, {
     cascade: true,
   })

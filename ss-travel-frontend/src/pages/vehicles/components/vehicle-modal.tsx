@@ -29,7 +29,9 @@ import {
   Layers,
   Loader2,
   Link as LinkIcon,
+  Palette,
 } from 'lucide-react';
+import { FLEET_PRESET_COLORS } from '@/lib/fleet-colors';
 import { VehicleService } from '@/services/vehicle.service';
 import type { UploadedFileResponse } from '@/services/storage.service';
 import { ImageUploadDropzone } from '@/components/shared/image-upload-dropzone';
@@ -70,6 +72,7 @@ export default function VehicleModal({
     ownershipStatus: 'OWNED_PAID_OFF',
     capacity: 24,
     year: new Date().getFullYear(),
+    color: '#0284c7',
     isActive: true,
     seatClasses: [
       {
@@ -106,6 +109,7 @@ export default function VehicleModal({
         ownershipStatus: vehicle.ownershipStatus,
         capacity: vehicle.capacity,
         year: vehicle.year || new Date().getFullYear(),
+        color: vehicle.color || '#0284c7',
         isActive: vehicle.isActive ?? true,
         seatClasses:
           vehicle.seatClasses && vehicle.seatClasses.length > 0
@@ -143,6 +147,7 @@ export default function VehicleModal({
         ownershipStatus: 'OWNED_PAID_OFF',
         capacity: 24,
         year: new Date().getFullYear(),
+        color: '#0284c7',
         isActive: true,
         seatClasses: [
           { className: 'SLEEPER', seatCapacity: 4, seatLayout: '1-1 Sleeper' },
@@ -323,6 +328,7 @@ export default function VehicleModal({
       chassisModel: formData.chassisModel?.trim(),
       bodyModel: formData.bodyModel?.trim(),
       capacity: calculateTotalCapacity(formData.seatClasses || []),
+      color: (formData.color || '#0284c7').trim(),
       images: validImages,
     };
 
@@ -539,6 +545,86 @@ export default function VehicleModal({
                     </SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+            </div>
+
+            {/* Baris 4: Warna Identitas Armada (Tema Visual & Kalender) */}
+            <div className="p-3.5 rounded-lg border border-slate-200/80 dark:border-white/10 bg-white/70 dark:bg-zinc-900/60 space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <Label className="text-xs font-semibold flex items-center gap-1.5">
+                    <Palette className="w-3.5 h-3.5 text-primary" />
+                    Warna Identitas Armada (Tersimpan di Database)
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Warna ini akan menjadi tanda pengenal visual armada pada Kalender Gantt, Timeline Jadwal, dan Dokumen SPJ.
+                  </p>
+                </div>
+
+                {/* Live Preview Badge */}
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] text-muted-foreground uppercase font-semibold">Preview:</span>
+                  <span
+                    style={{
+                      backgroundColor: `${formData.color || '#0284c7'}20`,
+                      borderColor: formData.color || '#0284c7',
+                      color: formData.color || '#0284c7',
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-bold border shadow-2xs"
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: formData.color || '#0284c7' }}
+                    />
+                    {formData.code || 'SS-XX'} ({formData.plateNumber || 'B 1234 SS'})
+                  </span>
+                </div>
+              </div>
+
+              {/* Preset Color Chips & Custom Color Input */}
+              <div className="flex items-center gap-2 flex-wrap pt-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {FLEET_PRESET_COLORS.map((preset) => {
+                    const isSelected =
+                      (formData.color || '').toLowerCase() === preset.hex.toLowerCase();
+                    return (
+                      <button
+                        key={preset.hex}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, color: preset.hex })}
+                        title={`${preset.name} (${preset.hex})`}
+                        style={{ backgroundColor: preset.hex }}
+                        className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform hover:scale-110 shadow-2xs cursor-pointer ${
+                          isSelected
+                            ? 'ring-2 ring-offset-2 ring-primary scale-110'
+                            : 'opacity-85 hover:opacity-100'
+                        }`}
+                      >
+                        {isSelected && <Check className="w-3.5 h-3.5 text-white drop-shadow-sm" />}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="h-5 w-px bg-border mx-1 hidden sm:block" />
+
+                {/* Custom Color Picker Input */}
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="color"
+                    id="colorPicker"
+                    value={formData.color || '#0284c7'}
+                    onChange={(e) => setFormData({ ...formData, color: e.target.value })}
+                    className="w-7 h-7 p-0.5 rounded-md border border-slate-300 dark:border-white/20 cursor-pointer bg-transparent"
+                    title="Pilih warna kustom lainnya"
+                  />
+                  <Input
+                    className="w-24 h-7 text-xs font-mono"
+                    placeholder="#0284c7"
+                    value={formData.color || '#0284c7'}
+                    onChange={(e) => setFormData({ ...formData, color: e.target.value })}
+                  />
+                </div>
               </div>
             </div>
           </div>

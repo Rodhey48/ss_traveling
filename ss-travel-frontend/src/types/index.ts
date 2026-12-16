@@ -263,6 +263,7 @@ export interface Vehicle {
   ownershipStatus: OwnershipStatus;
   capacity: number;
   year?: number;
+  color?: string;
   isActive: boolean;
   seatClasses?: VehicleSeatClass[];
   images?: VehicleImage[];
@@ -278,6 +279,7 @@ export interface VehicleFormData {
   ownershipStatus: OwnershipStatus;
   capacity?: number;
   year?: number;
+  color?: string;
   isActive?: boolean;
   seatClasses?: {
     seatClassId?: string;

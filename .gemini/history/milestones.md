@@ -2,6 +2,28 @@
 
 ## Phase 10: Production Cloud Infrastructure — GCP Cloud Run & Cloud SQL Deployment (Completed — 2026-12-14)
 
+### 2026-12-16: Pewarnaan Dinamis Armada Bus Database & Peningkatan Tajam Visual Jadwal/SPJ
+- **Database & Backend Skalabilitas Armada (`VehicleEntity`)**:
+  - Menambahkan kolom `color character varying(30) DEFAULT '#0284c7'` pada tabel `vehicles` via migrasi TypeORM `1794510000000-AddColorToVehicles.ts`.
+  - Menginisialisasi 10 palet warna khas untuk armada existing (`SS-01` Sky `#0284c7`, `SS-02` Violet `#7c3aed`, `SS-03` Emerald `#059669`, `SS-04` Amber `#d97706`, `SS-05` Rose `#e11d48`, `SS-06` Indigo `#4f46e5`, `SS-07` Teal `#0d9488`, `SS-08` Orange `#ea580c`, `SS-09` Fuchsia `#c026d3`, `SS-10` Blue `#2563eb`).
+  - Menambahkan field `color` di `VehicleEntity` dan `CreateVehicleDto`/`UpdateVehicleDto`.
+- **Master Data Armada & Interactive Color Picker Frontend**:
+  - Menambahkan Color Picker pada modal tambah/edit armada (`VehicleModal`) yang menyediakan 14 preset warna bus, native color picker `<input type="color">`, input Hex custom, dan live preview badge armada bus.
+  - Memperbarui `VehicleDetailModal` dan `VehicleCard` untuk menampilkan badge warna identitas bus dari database.
+- **Sistem Visual Utilitas Terpusat (`src/lib/fleet-colors.ts`)**:
+  - Fungsi `getVehicleColorStyles(color, code)` untuk menghitung kontras WCAG, background soft, border solid, dan badge style.
+  - Fungsi `getScheduleStatusVisual(status)`: `DRAFT` (border dashed, kuning lembut tentatif), `CONFIRMED` (border solid biru tegas terkunci), `IN_PROGRESS` (border hijau zamrud dengan animasi denyut pulse), `COMPLETED` (abu-abu tuntas), `CANCELLED` (merah pudar dicoret).
+  - Fungsi `getSpjStatusVisual(scheduleStatus, spj)`: `Menunggu Rilis SPJ` (amber pulse peringatan operasional), `SPJ Terbit` (indigo), `SPJ Berdinas` (emerald), `SPJ Pulang` (teal).
+- **Penyempurnaan Gantt Timeline & Tabel Jadwal (`/schedules`)**:
+  - Kolom kiri bus sticky di Gantt memiliki border kiri aksen warna bus dan badge nomor lambung bernuansa warna armada database.
+  - Bar jadwal di Gantt menampilkan aksen warna bus di sisi kiri (4px), tekstur/border sesuai status jadwal, badge nomor lambung armada, dan status ganda jadwal + SPJ.
+  - Tombol aksi cepat `+ Rilis SPJ` pada jadwal `CONFIRMED` yang belum menerbitkan SPJ.
+  - Komponen Legenda Interaktif (`ScheduleColorLegend`) di atas Gantt chart dan Tabel yang memetakan arti warna status jadwal, dokumen SPJ, dan palet seluruh armada.
+  - Tabel Jadwal menampilkan badge warna dinamis pada kolom Armada Bus serta kartu status ganda yang tajam pada kolom Status.
+  - Plotting bus di modal jadwal (`PlottingSection`) menampilkan dot warna armada pada dropdown pilihan bus.
+- **Verifikasi & Build**:
+  - Lulus uji kompilasi TypeScript penuh (`tsc -b`), bundle Vite produksi (`vite build`), unit test backend (`vehicles` & `trip-schedules`, 28/28 tests passed), dan E2E test suites (6/6 suites, 44/44 tests passed).
+
 ### 2026-12-15: Penguatan UX Form Modal & Pencegahan Submit Prematur Tombol Enter
 - **Helper `preventEnterSubmit`**:
   - Dibuat fungsi helper `preventEnterSubmit` di `ss-travel-frontend/src/lib/utils.ts` untuk mencegat submit otomatis yang tidak disengaja saat pengguna menekan tombol Enter pada input teks atau angka.

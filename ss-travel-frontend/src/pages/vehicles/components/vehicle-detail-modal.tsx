@@ -384,6 +384,22 @@ export default function VehicleDetailModal({
                     ? 'Aset Lunas'
                     : 'Cicilan Leasing'}
                 </Badge>
+                {vehicle.color && (
+                  <span
+                    style={{
+                      backgroundColor: `${vehicle.color}15`,
+                      borderColor: `${vehicle.color}40`,
+                      color: vehicle.color,
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-mono font-bold border shadow-2xs"
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: vehicle.color }}
+                    />
+                    Tema: {vehicle.color}
+                  </span>
+                )}
                 {images.length > 0 && (
                   <Badge
                     variant="outline"

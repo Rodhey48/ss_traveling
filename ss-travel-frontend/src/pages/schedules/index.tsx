@@ -62,6 +62,12 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import {
+  getScheduleStatusVisual,
+  getSpjStatusVisual,
+  getVehicleColorStyles,
+} from '@/lib/fleet-colors';
+import { ScheduleColorLegend } from './components/schedule-color-legend';
 import ReviewPublishSpjModal from './components/review-publish-spj-modal';
 import ScheduleModal from './components/schedule-modal';
 import TimelineGantt, { type GanttViewMode } from './components/timeline-gantt';
@@ -331,26 +337,26 @@ export default function SchedulesPage() {
     }
   };
 
-  const getStatusBadge = (status: string, spj?: TripSchedule['spj']) => {
-    switch (status) {
-      case 'CONFIRMED':
-        return <Badge className="bg-blue-600 text-white shadow-2xs text-[10px]">CONFIRMED (Terkunci)</Badge>;
-      case 'IN_PROGRESS':
-        if (spj?.operationalStatus === 'ISSUED') {
-          return (
-            <Badge className="bg-amber-500/90 hover:bg-amber-600 text-white shadow-2xs text-[10px] gap-1">
-              <Clock className="w-3 h-3" /> SPJ Terbit (Siap Berangkat)
-            </Badge>
-          );
-        }
-        return <Badge className="bg-emerald-600 text-white animate-pulse shadow-2xs text-[10px]">IN_PROGRESS (SPJ Jalan)</Badge>;
-      case 'COMPLETED':
-        return <Badge variant="secondary" className="text-[10px]">COMPLETED (Selesai)</Badge>;
-      case 'CANCELLED':
-        return <Badge variant="destructive" className="text-[10px]">CANCELLED (Batal)</Badge>;
-      default:
-        return <Badge variant="outline" className="text-[10px]">DRAFT (Rencana)</Badge>;
-    }
+  const getStatusBadge = (status: TripScheduleStatus, spj?: TripSchedule['spj']) => {
+    const schedVisual = getScheduleStatusVisual(status);
+    const spjVisual = getSpjStatusVisual(status, spj);
+
+    return (
+      <div className="space-y-1">
+        <div>
+          <Badge className={`text-[10px] font-bold ${schedVisual.badgeClass}`}>
+            {schedVisual.label}
+          </Badge>
+        </div>
+        <div>
+          <span
+            className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded font-semibold ${spjVisual.badgeClass}`}
+          >
+            {spjVisual.label}
+          </span>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -533,6 +539,9 @@ export default function SchedulesPage() {
 
         {/* Tab 2: Daftar Jadwal (Tabel View) */}
         <TabsContent value="table" className="space-y-4">
+          {/* Legenda Warna & Visual Status */}
+          <ScheduleColorLegend vehicles={vehicles} />
+
           <Card className="bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md border border-slate-200/80 dark:border-white/10 shadow-xs overflow-hidden">
             <CardHeader className="p-3.5 border-b border-slate-200/80 dark:border-white/10 space-y-3 bg-muted/20">
               <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -650,11 +659,11 @@ export default function SchedulesPage() {
                   <TableRow className="bg-slate-50/80 dark:bg-white/5 border-b border-slate-200/80 dark:border-white/10">
                     <TableHead className="w-36">No. Jadwal</TableHead>
                     <TableHead className="w-28">Layanan</TableHead>
-                    <TableHead className="w-32">Armada Bus</TableHead>
+                    <TableHead className="w-36">Armada Bus</TableHead>
                     <TableHead className="w-56">Rute &amp; Waktu Dinas</TableHead>
                     <TableHead className="w-44">Kru Bertugas</TableHead>
                     <TableHead className="w-36">Pemesan / Sewa</TableHead>
-                    <TableHead className="w-32">Status</TableHead>
+                    <TableHead className="w-40">Status</TableHead>
                     <TableHead className="text-right w-28">Aksi</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -736,12 +745,38 @@ export default function SchedulesPage() {
 
                         <TableCell>
                           {s.vehicle ? (
-                            <div>
-                              <div className="font-bold text-xs">{s.vehicle.code}</div>
-                              <div className="text-[11px] text-muted-foreground">{s.vehicle.plateNumber}</div>
-                            </div>
+                            (() => {
+                              const vVisual = getVehicleColorStyles(
+                                s.vehicle.color,
+                                s.vehicle.code,
+                              );
+                              return (
+                                <div className="space-y-1">
+                                  <span
+                                    style={vVisual.styleBadge}
+                                    className="font-mono text-xs px-2 py-0.5 rounded-md border font-bold inline-flex items-center gap-1.5 shadow-2xs"
+                                  >
+                                    <span
+                                      className="w-2 h-2 rounded-full shrink-0"
+                                      style={{ backgroundColor: vVisual.hex }}
+                                    />
+                                    {s.vehicle.code}
+                                  </span>
+                                  <div className="text-[11px] text-muted-foreground font-mono">
+                                    {s.vehicle.plateNumber}
+                                  </div>
+                                  {s.vehicle.nickname && (
+                                    <div className="text-[10px] text-muted-foreground truncate max-w-36">
+                                      {s.vehicle.nickname}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()
                           ) : (
-                            <span className="text-xs text-amber-600 font-medium italic">Belum di-assign</span>
+                            <span className="text-xs text-amber-600 font-medium italic">
+                              Belum di-assign
+                            </span>
                           )}
                         </TableCell>
 

@@ -8,7 +8,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import * as HoverCard from '@radix-ui/react-hover-card';
+import {
+  getScheduleStatusVisual,
+  getSpjStatusVisual,
+  getVehicleColorStyles,
+} from '@/lib/fleet-colors';
 import type { TripSchedule, Vehicle } from '@/types';
 import {
   ChevronLeft as ArrowLeft,
@@ -24,6 +29,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { ScheduleColorLegend } from './schedule-color-legend';
 
 export type GanttViewMode = '7days' | '14days' | 'month';
 
@@ -67,15 +73,9 @@ export default function TimelineGantt({
   onVehicleFilterChange,
 }: TimelineGanttProps) {
   const navigate = useNavigate();
-  // Hitung jumlah hari berdasarkan viewMode
-  let daysCount = 7;
-  if (viewMode === '14days') daysCount = 14;
-  else if (viewMode === 'month') {
-    // Jumlah hari penuh dalam bulan dari startDate
-    const y = startDate.getFullYear();
-    const m = startDate.getMonth();
-    daysCount = new Date(y, m + 1, 0).getDate();
-  }
+
+  // Hitung jumlah hari kalender berdasarkan viewMode
+  const daysCount = viewMode === '7days' ? 7 : viewMode === '14days' ? 14 : 30;
 
   // Buat array Date untuk seluruh hari dalam rentang tampilan
   const days: Date[] = [];
@@ -163,11 +163,12 @@ export default function TimelineGantt({
   };
 
   // Filter kendaraan jika ada filter spesifik
-  const filteredVehicles = vehicleFilter === 'ALL'
-    ? vehicles
-    : vehicles.filter((v) => v.id === vehicleFilter);
+  const filteredVehicles =
+    vehicleFilter === 'ALL'
+      ? vehicles
+      : vehicles.filter((v) => v.id === vehicleFilter);
 
-  // Algoritma Penataan Bar Timeline Presisi Jam (Sub-day Continuous Offset) & Packing Jalur
+  // Algoritma Penataan Bar Timeline Presisi Jam & Packing Jalur
   const packScheduleBars = (vehicleId: string): { bars: ScheduledBar[]; totalLanes: number } => {
     const busSchedules = schedules.filter((s) => {
       if (s.vehicleId !== vehicleId) return false;
@@ -182,7 +183,8 @@ export default function TimelineGantt({
 
     // Urutkan jadwal berdasarkan jam keberangkatan
     const sorted = [...busSchedules].sort(
-      (a, b) => new Date(a.plannedDepartureAt).getTime() - new Date(b.plannedDepartureAt).getTime(),
+      (a, b) =>
+        new Date(a.plannedDepartureAt).getTime() - new Date(b.plannedDepartureAt).getTime(),
     );
 
     const laneEnds: number[] = [];
@@ -199,26 +201,24 @@ export default function TimelineGantt({
 
       // Hitung persentase offset horizontal kontinu (presisi jam)
       const leftPercent = ((clampedStart - viewStart.getTime()) / totalViewMs) * 100;
-      const rawWidthPercent = ((clampedEnd - clampedStart) / totalViewMs) * 100;
-      // Beri batas minimal persentase agar bar tetap bisa di-klik dan terbaca
-      const widthPercent = Math.max(viewMode === 'month' ? 2.5 : 4, rawWidthPercent);
+      const durationMs = Math.max(1000 * 60 * 60 * 2, clampedEnd - clampedStart);
+      const widthPercent = Math.max(1.8, (durationMs / totalViewMs) * 100);
 
       const startsBeforeView = depTime < viewStart.getTime();
       const endsAfterView = retTime > viewEnd.getTime();
 
-      // Cari lane (jalur vertikal) yang tidak tumpang tindih
+      // Greedy Interval Partitioning (Alokasi Jalur Bar Tumpuk)
       let assignedLane = -1;
       for (let l = 0; l < laneEnds.length; l++) {
-        if (laneEnds[l] <= depTime) {
+        if (clampedStart >= laneEnds[l]) {
           assignedLane = l;
-          laneEnds[l] = retTime;
+          laneEnds[l] = clampedEnd;
           break;
         }
       }
-
       if (assignedLane === -1) {
         assignedLane = laneEnds.length;
-        laneEnds.push(retTime);
+        laneEnds.push(clampedEnd);
       }
 
       // Hitung durasi hari kalender
@@ -255,477 +255,608 @@ export default function TimelineGantt({
     };
   };
 
-  // Warna bar yang sangat lembut, elegan, dan tidak kontras tajam
-  const getServiceBadgeStyle = (type: string) => {
-    switch (type) {
-      case 'AKAP':
-        return 'bg-indigo-50/75 border-indigo-200/60 text-indigo-950 hover:bg-indigo-100/70 border-l-[3.5px] border-l-indigo-500/80 dark:bg-indigo-950/30 dark:border-indigo-800/40 dark:text-indigo-200 dark:border-l-indigo-400';
-      case 'WISATA':
-        return 'bg-amber-50/75 border-amber-200/60 text-amber-950 hover:bg-amber-100/70 border-l-[3.5px] border-l-amber-500/80 dark:bg-amber-950/30 dark:border-amber-800/40 dark:text-amber-200 dark:border-l-amber-400';
-      default:
-        return 'bg-emerald-50/75 border-emerald-200/60 text-emerald-950 hover:bg-emerald-100/70 border-l-[3.5px] border-l-emerald-500/80 dark:bg-emerald-950/30 dark:border-emerald-800/40 dark:text-emerald-200 dark:border-l-emerald-400';
-    }
-  };
-
-  const getStatusBadge = (status: string, spj?: any) => {
-    switch (status) {
-      case 'CONFIRMED':
-        return <span className="text-[9px] px-1 py-0.2 rounded bg-blue-100/80 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 font-semibold shrink-0">Siap Jalan</span>;
-      case 'IN_PROGRESS':
-        if (spj?.operationalStatus === 'ISSUED') {
-          return <span className="text-[9px] px-1 py-0.2 rounded bg-amber-100/80 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-semibold shrink-0">SPJ Terbit</span>;
-        }
-        return <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-100/80 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold animate-pulse shrink-0">Jalan</span>;
-      case 'COMPLETED':
-        return <span className="text-[9px] px-1 py-0.2 rounded bg-muted text-muted-foreground font-medium shrink-0">Selesai</span>;
-      case 'DRAFT':
-        return <span className="text-[9px] px-1 py-0.2 rounded bg-background/80 text-foreground/70 font-medium shrink-0 border border-border/40">Draft</span>;
-      default:
-        return <span className="text-[9px] px-1 py-0.2 rounded bg-red-100/80 text-red-800 dark:bg-red-950/60 dark:text-red-300 shrink-0">Batal</span>;
-    }
-  };
-
   const monthNamesFull = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
   ];
 
   const currentYear = startDate.getFullYear();
   const currentMonthIdx = startDate.getMonth();
 
   // Tentukan lebar minimum grid agar nyaman dilihat
-  const minGridWidthClass = viewMode === 'month'
-    ? 'min-w-[1750px]'
-    : viewMode === '14days'
+  const minGridWidthClass =
+    viewMode === 'month'
+      ? 'min-w-[1750px]'
+      : viewMode === '14days'
       ? 'min-w-[1250px]'
       : 'min-w-[950px]';
 
   return (
-    <Card className="border shadow-xs overflow-hidden">
-      {/* Header Toolbar Timeline */}
-      <CardHeader className="p-4 sm:p-5 border-b bg-muted/30">
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
-          <div>
-            <CardTitle className="text-lg font-bold flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-indigo-600" />
-              Gantt Chart Timeline Plotting Armada
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Visualisasi waktu operasional armada bus secara kontinu dengan presisi jam keberangkatan & kepulangan.
-            </CardDescription>
-          </div>
+    <div className="space-y-4">
+      {/* Legenda Warna & Visual Status Interaktif */}
+      <ScheduleColorLegend vehicles={vehicles} />
 
-          <div className="flex flex-wrap items-center gap-2 self-stretch lg:self-auto justify-between lg:justify-end">
-            {/* Filter Armada Bus Spesifik */}
-            {onVehicleFilterChange && (
-              <Select value={vehicleFilter} onValueChange={onVehicleFilterChange}>
-                <SelectTrigger className="h-8 text-xs w-33.75 bg-background">
-                  <SelectValue placeholder="Semua Bus" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">Semua Bus ({vehicles.length})</SelectItem>
-                  {vehicles.map((v) => (
-                    <SelectItem key={v.id} value={v.id}>
-                      {v.code} ({v.nickname || 'Bus'})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-
-            {/* Selector Mode Rentang Tampilan: 7 Hari, 14 Hari, 1 Bulan Penuh */}
-            <div className="tabs-container-pill">
-              <Button
-                variant={viewMode === '7days' ? 'default' : 'ghost'}
-                size="sm"
-                onClick={() => onViewModeChange('7days')}
-                className="h-7 text-xs px-2.5 font-semibold"
-              >
-                7 Hari
-              </Button>
-              <Button
-                variant={viewMode === '14days' ? 'default' : 'ghost'}
-                size="sm"
-                onClick={() => onViewModeChange('14days')}
-                className="h-7 text-xs px-2.5 font-semibold"
-              >
-                14 Hari
-              </Button>
-              <Button
-                variant={viewMode === 'month' ? 'default' : 'ghost'}
-                size="sm"
-                onClick={() => onViewModeChange('month')}
-                className="h-7 text-xs px-2.5 font-semibold"
-              >
-                1 Bulan Penuh
-              </Button>
+      <Card className="border shadow-xs overflow-hidden">
+        {/* Header Toolbar Timeline */}
+        <CardHeader className="p-4 sm:p-5 border-b bg-muted/30">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-lg font-bold flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-indigo-600" />
+                Gantt Chart Timeline Plotting Armada
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Visualisasi jadwal operasional dinas bus secara kontinu dengan warna armada dari database dan indikator dokumen SPJ.
+              </CardDescription>
             </div>
 
-            {/* Quick Month & Year Dropdown Picker saat mode 1 Bulan Penuh */}
-            {viewMode === 'month' && (
-              <div className="flex items-center gap-1">
-                <Select value={String(currentMonthIdx)} onValueChange={handleMonthSelect}>
-                  <SelectTrigger className="h-8 text-xs w-27.5 bg-background">
-                    <SelectValue />
+            <div className="flex flex-wrap items-center gap-2 self-stretch lg:self-auto justify-between lg:justify-end">
+              {/* Filter Armada Bus Spesifik */}
+              {onVehicleFilterChange && (
+                <Select value={vehicleFilter} onValueChange={onVehicleFilterChange}>
+                  <SelectTrigger className="h-8 text-xs w-33.75 bg-background">
+                    <SelectValue placeholder="Semua Bus" />
                   </SelectTrigger>
                   <SelectContent>
-                    {monthNamesFull.map((mName, idx) => (
-                      <SelectItem key={idx} value={String(idx)}>
-                        {mName}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="ALL">Semua Bus ({vehicles.length})</SelectItem>
+                    {vehicles.map((v) => {
+                      const vVisual = getVehicleColorStyles(v.color, v.code);
+                      return (
+                        <SelectItem key={v.id} value={v.id}>
+                          <span className="flex items-center gap-1.5">
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: vVisual.hex }}
+                            />
+                            {v.code} ({v.nickname || 'Bus'})
+                          </span>
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
+              )}
 
-                <Select value={String(currentYear)} onValueChange={handleYearSelect}>
-                  <SelectTrigger className="h-8 text-xs w-20 bg-background">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
-                      <SelectItem key={y} value={String(y)}>
-                        {y}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              {/* Quick Month & Year Dropdown Picker saat mode 1 Bulan Penuh */}
+              {viewMode === 'month' && (
+                <div className="flex items-center gap-1">
+                  <Select value={String(currentMonthIdx)} onValueChange={handleMonthSelect}>
+                    <SelectTrigger className="h-8 text-xs w-27.5 bg-background">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {monthNamesFull.map((mName, idx) => (
+                        <SelectItem key={idx} value={String(idx)}>
+                          {mName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Select value={String(currentYear)} onValueChange={handleYearSelect}>
+                    <SelectTrigger className="h-8 text-xs w-20 bg-background">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
+                        <SelectItem key={y} value={String(y)}>
+                          {y}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {/* Selector Mode Rentang Tampilan: 7 Hari, 14 Hari, 1 Bulan Penuh */}
+              <div className="tabs-container-pill">
+                <Button
+                  variant={viewMode === '7days' ? 'default' : 'ghost'}
+                  size="sm"
+                  onClick={() => onViewModeChange('7days')}
+                  className="h-7 text-xs px-2.5 font-semibold"
+                >
+                  7 Hari
+                </Button>
+                <Button
+                  variant={viewMode === '14days' ? 'default' : 'ghost'}
+                  size="sm"
+                  onClick={() => onViewModeChange('14days')}
+                  className="h-7 text-xs px-2.5 font-semibold"
+                >
+                  14 Hari
+                </Button>
+                <Button
+                  variant={viewMode === 'month' ? 'default' : 'ghost'}
+                  size="sm"
+                  onClick={() => onViewModeChange('month')}
+                  className="h-7 text-xs px-2.5 font-semibold"
+                >
+                  1 Bulan Penuh
+                </Button>
               </div>
-            )}
 
-            <Button variant="outline" size="sm" onClick={handleToday} className="text-xs h-8 font-medium">
-              Hari Ini
-            </Button>
+              {/* Tombol Hari Ini */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleToday}
+                className="h-8 text-xs font-semibold px-2.5"
+              >
+                Hari Ini
+              </Button>
 
-            {/* Tombol Panah Navigasi Periode */}
-            <div className="flex items-center gap-1 border rounded-lg bg-background p-0.5">
-              <Button variant="ghost" size="icon" onClick={handlePrev} className="h-7 w-7">
-                <ChevronLeft className="w-4 h-4" />
-              </Button>
-              <span className="text-xs font-semibold px-2 min-w-32.5 text-center">
-                {days[0].toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} –{' '}
-                {days[daysCount - 1].toLocaleDateString('id-ID', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </span>
-              <Button variant="ghost" size="icon" onClick={handleNext} className="h-7 w-7">
-                <ChevronRight className="w-4 h-4" />
-              </Button>
+              {/* Navigasi Prev/Next */}
+              <div className="flex items-center gap-1 border rounded-lg bg-background p-0.5">
+                <Button variant="ghost" size="icon" onClick={handlePrev} className="h-7 w-7">
+                  <ChevronLeft className="w-4 h-4" />
+                </Button>
+                <span className="text-xs font-semibold px-2 min-w-32.5 text-center">
+                  {days[0].toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} –{' '}
+                  {days[daysCount - 1].toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </span>
+                <Button variant="ghost" size="icon" onClick={handleNext} className="h-7 w-7">
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
-      </CardHeader>
+        </CardHeader>
 
-      <CardContent className="p-0 overflow-x-auto">
-        <div className={minGridWidthClass}>
-          {/* Header Baris Hari (Sticky Kolom Bus di Kiri) */}
-          <div className="flex border-b bg-muted/50 text-xs font-semibold">
-            {/* Kolom Info Armada Bus (Sticky di Kiri) */}
-            <div className="w-50 sm:w-55 p-3 border-r flex items-center justify-between text-foreground sticky left-0 z-30 bg-muted/95 backdrop-blur-sm shrink-0 shadow-2xs">
-              <span className="flex items-center gap-1.5 font-bold">
-                <Bus className="w-4 h-4 text-indigo-600" /> Armada ({filteredVehicles.length})
-              </span>
-              <span className="text-[10px] text-muted-foreground font-normal">Kapasitas</span>
+        <CardContent className="p-0 overflow-x-auto">
+          <div className={minGridWidthClass}>
+            {/* Header Baris Hari (Sticky Kolom Bus di Kiri) */}
+            <div className="flex border-b bg-muted/50 text-xs font-semibold">
+              {/* Kolom Info Armada Bus (Sticky di Kiri) */}
+              <div className="w-52 sm:w-60 p-3 border-r flex items-center justify-between text-foreground sticky left-0 z-30 bg-muted/95 backdrop-blur-sm shrink-0 shadow-2xs">
+                <span className="flex items-center gap-1.5 font-bold">
+                  <Bus className="w-4 h-4 text-primary" /> Armada ({filteredVehicles.length})
+                </span>
+                <span className="text-[10px] text-muted-foreground font-normal">Kapasitas</span>
+              </div>
+
+              {/* Kolom Tanggal Kalender */}
+              <div
+                className="flex-1 grid"
+                style={{ gridTemplateColumns: `repeat(${daysCount}, minmax(0, 1fr))` }}
+              >
+                {days.map((d, i) => {
+                  const { dayName, dateNum, month, isToday } = formatDateLabel(d);
+                  return (
+                    <div
+                      key={i}
+                      className={`p-1.5 text-center border-r last:border-r-0 ${
+                        isToday ? 'bg-primary/10 text-primary font-bold' : 'text-foreground/80'
+                      }`}
+                    >
+                      <div className="text-[10px] uppercase tracking-wider">{dayName}</div>
+                      <div className="text-sm font-extrabold">{dateNum}</div>
+                      <div className="text-[9px] text-muted-foreground">{month}</div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Kolom Tanggal Kalender */}
-            <div
-              className="flex-1 grid"
-              style={{ gridTemplateColumns: `repeat(${daysCount}, minmax(0, 1fr))` }}
-            >
-              {days.map((d, i) => {
-                const { dayName, dateNum, month, isToday } = formatDateLabel(d);
+            {/* Baris per Armada Bus */}
+            <div className="divide-y">
+              {filteredVehicles.map((v) => {
+                const busVisual = getVehicleColorStyles(v.color, v.code);
+                const { bars, totalLanes } = packScheduleBars(v.id);
+                // Tinggi baris dinamis menyesuaikan jumlah lane (minimal 72px)
+                const rowHeight = Math.max(74, totalLanes * 50 + 18);
+
                 return (
-                  <div
-                    key={i}
-                    className={`p-1.5 text-center border-r last:border-r-0 ${isToday
-                        ? 'bg-primary/10 text-primary font-bold'
-                        : 'text-foreground/80'
-                      }`}
-                  >
-                    <div className="text-[10px] uppercase tracking-wider">{dayName}</div>
-                    <div className="text-sm font-extrabold">{dateNum}</div>
-                    <div className="text-[9px] text-muted-foreground">{month}</div>
+                  <div key={v.id} className="flex hover:bg-muted/10 transition-colors">
+                    {/* Kolom Info Armada Bus (Sticky di Kiri dengan Border Warna Bus) */}
+                    <div
+                      style={busVisual.styleBorderLeft}
+                      className="w-52 sm:w-60 p-3 border-r flex items-center justify-between bg-card sticky left-0 z-20 shrink-0 shadow-2xs"
+                    >
+                      <div>
+                        <div className="font-bold text-sm text-foreground flex items-center gap-1.5">
+                          <span
+                            style={busVisual.styleBadge}
+                            className="font-mono text-xs px-2 py-0.5 rounded border font-bold flex items-center gap-1.5 shadow-2xs"
+                          >
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: busVisual.hex }}
+                            />
+                            {v.code}
+                          </span>
+                          <span className="text-xs font-normal text-muted-foreground">
+                            ({v.plateNumber})
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground truncate max-w-36 mt-1 flex items-center gap-1">
+                          <span className="truncate">{v.nickname || v.vehicleType}</span>
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="text-[10px] shrink-0 font-medium">
+                        {v.capacity} Seat
+                      </Badge>
+                    </div>
+
+                    {/* Kolom Grid Timeline Hari */}
+                    <div className="flex-1 relative" style={{ height: `${rowHeight}px` }}>
+                      {/* Layer 1: Background Columns Grid */}
+                      <div
+                        className="absolute inset-0 grid pointer-events-none"
+                        style={{ gridTemplateColumns: `repeat(${daysCount}, minmax(0, 1fr))` }}
+                      >
+                        {days.map((dayDate, dayIdx) => {
+                          const { isToday } = formatDateLabel(dayDate);
+                          return (
+                            <div
+                              key={dayIdx}
+                              className={`border-r last:border-r-0 h-full ${
+                                isToday ? 'bg-primary/5' : ''
+                              }`}
+                            />
+                          );
+                        })}
+                      </div>
+
+                      {/* Layer 2: Continuous Precise Floating Schedule Bars */}
+                      {bars.length === 0 ? (
+                        <div className="relative z-0 h-full flex items-center justify-center text-[11px] text-muted-foreground/35 font-medium italic select-none">
+                          Armada Standby
+                        </div>
+                      ) : (
+                        <div className="absolute inset-0 z-10 p-1 pointer-events-none">
+                          {bars.map((bar) => {
+                            const s = bar.schedule;
+                            const topOffset = bar.lane * 48 + 4;
+
+                            const scheduleBus =
+                              s.vehicle || vehicles.find((veh) => veh.id === s.vehicleId);
+                            const schedBusVisual = getVehicleColorStyles(
+                              scheduleBus?.color || v.color,
+                              scheduleBus?.code || v.code,
+                            );
+                            const statusVisual = getScheduleStatusVisual(s.status);
+                            const spjVisual = getSpjStatusVisual(s.status, s.spj);
+
+                            return (
+                              <div
+                                key={s.id}
+                                style={{
+                                  left: `${bar.leftPercent}%`,
+                                  width: `${bar.widthPercent}%`,
+                                  top: `${topOffset}px`,
+                                  height: '44px',
+                                }}
+                                className="absolute pointer-events-auto px-0.5"
+                              >
+                                  <HoverCard.Root openDelay={250} closeDelay={200}>
+                                    <HoverCard.Trigger asChild>
+                                      <div
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={() => onSelectSchedule(s)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            onSelectSchedule(s);
+                                          }
+                                        }}
+                                        style={{
+                                          borderLeftWidth: '4px',
+                                          borderLeftColor: schedBusVisual.hex,
+                                        }}
+                                        className={`h-full px-2 py-1 text-left cursor-pointer transition-all hover:brightness-105 hover:shadow-md shadow-2xs flex flex-col justify-between overflow-hidden ${
+                                          statusVisual.borderClass
+                                        } ${statusVisual.containerBgClass} ${
+                                          bar.startsBeforeView ? 'rounded-l-none' : 'rounded-l-md'
+                                        } ${bar.endsAfterView ? 'rounded-r-none' : 'rounded-r-md'}`}
+                                      >
+                                        {/* Baris Atas Bar: No Jadwal, Waktu Keberangkatan, Durasi & Dual Status */}
+                                        <div className="flex items-center justify-between gap-1 leading-tight">
+                                          <div className="flex items-center gap-1 truncate">
+                                            {bar.startsBeforeView && (
+                                              <ArrowLeft className="w-2.5 h-2.5 text-primary shrink-0" />
+                                            )}
+                                            <span
+                                              style={schedBusVisual.styleBadge}
+                                              className="font-mono text-[9px] px-1 py-0.2 rounded border font-bold shrink-0"
+                                            >
+                                              {scheduleBus?.code || v.code}
+                                            </span>
+                                            <span className="font-extrabold text-[11px] tracking-tight truncate text-foreground">
+                                              {s.scheduleNo}
+                                            </span>
+                                            <span className="text-[9px] font-semibold text-muted-foreground/90 shrink-0">
+                                              ({bar.depTimeStr} • {bar.durationLabel})
+                                            </span>
+                                          </div>
+
+                                          {/* Dual Status Chips */}
+                                          <div className="flex items-center gap-1 shrink-0">
+                                            <span
+                                              className={`text-[9px] px-1.5 py-0.2 rounded font-bold shrink-0 ${statusVisual.badgeClass}`}
+                                            >
+                                              {statusVisual.shortLabel}
+                                            </span>
+
+                                            {s.status === 'CONFIRMED' && !s.spjId ? (
+                                              <span
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  onGenerateSpj(s);
+                                                }}
+                                                className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500 hover:bg-amber-600 text-white font-bold animate-pulse cursor-pointer shadow-xs flex items-center gap-0.5"
+                                                title="Klik untuk menerbitkan SPJ"
+                                              >
+                                                <FileText className="w-2.5 h-2.5" /> + Rilis SPJ
+                                              </span>
+                                            ) : s.spj ? (
+                                              <span
+                                                className={`text-[9px] px-1.5 py-0.2 rounded font-semibold shrink-0 ${spjVisual.badgeClass}`}
+                                              >
+                                                SPJ: {s.spj.spjNo}
+                                              </span>
+                                            ) : null}
+
+                                            {bar.endsAfterView && (
+                                              <ArrowRight className="w-2.5 h-2.5 text-primary shrink-0" />
+                                            )}
+                                          </div>
+                                        </div>
+
+                                        {/* Baris Bawah Bar: Rute & Layanan & Kru Supir */}
+                                        <div className="flex items-center justify-between gap-2 text-[10px] leading-tight">
+                                          <div className="font-medium text-foreground truncate flex items-center gap-1">
+                                            <span className="px-1 py-0.2 text-[8px] font-extrabold rounded bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300">
+                                              {s.serviceType}
+                                            </span>
+                                            <span className="text-muted-foreground truncate">
+                                              {s.origin.split('/')[0].trim()}
+                                            </span>
+                                            <span className="text-muted-foreground text-[8px]">
+                                              ➔
+                                            </span>
+                                            <span className="font-semibold truncate">
+                                              {s.destination}
+                                            </span>
+                                          </div>
+
+                                          {s.plannedDriver1 && (
+                                            <div className="shrink-0 font-medium truncate text-foreground/80 flex items-center gap-1">
+                                              <span>👤 {s.plannedDriver1.name.split(' ')[0]}</span>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </HoverCard.Trigger>
+
+                                    <HoverCard.Portal>
+                                    <HoverCard.Content
+                                      side="top"
+                                      align="start"
+                                      sideOffset={8}
+                                      collisionPadding={12}
+                                      className="z-[100] w-85 max-w-[calc(100vw-24px)] max-h-[var(--radix-hover-card-content-available-height)] overflow-y-auto rounded-lg bg-popover text-popover-foreground border shadow-xl p-3.5 space-y-2"
+                                    >
+                                      <div className="flex items-center justify-between border-b pb-1.5">
+                                        <div>
+                                          <div className="flex items-center gap-1.5">
+                                            <span
+                                              style={schedBusVisual.styleBadge}
+                                              className="font-mono text-[10px] px-1.5 py-0.2 rounded border font-bold"
+                                            >
+                                              {scheduleBus?.code || v.code}
+                                            </span>
+                                            <span className="font-bold text-xs">
+                                              {s.scheduleNo}
+                                            </span>
+                                          </div>
+                                          <span className="text-[10px] text-muted-foreground block font-medium mt-0.5">
+                                            Durasi: {bar.durationLabel}
+                                          </span>
+                                        </div>
+                                        <div className="flex items-center gap-1">
+                                          <Badge
+                                            variant="outline"
+                                            className="text-[10px] font-semibold"
+                                          >
+                                            {s.serviceType}
+                                          </Badge>
+                                          <Badge
+                                            className={`text-[10px] ${statusVisual.badgeClass}`}
+                                          >
+                                            {statusVisual.shortLabel}
+                                          </Badge>
+                                        </div>
+                                      </div>
+
+                                      <div className="text-xs space-y-1.5 text-foreground">
+                                        <p className="flex items-center gap-1.5 flex-wrap">
+                                          <strong>Rute:</strong>
+                                          {s.route && (
+                                            <Badge
+                                              variant="outline"
+                                              className="text-[10px] font-mono px-1.5 py-0 h-4 bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300"
+                                            >
+                                              {s.route.code}
+                                            </Badge>
+                                          )}
+                                          <span>
+                                            {s.origin} ➔ {s.destination}
+                                          </span>
+                                        </p>
+                                        {s.route?.via && (
+                                          <p className="text-[11px] text-muted-foreground">
+                                            Via: {s.route.via}
+                                          </p>
+                                        )}
+                                        <div className="p-2 rounded-lg bg-muted/60 text-[11px] space-y-1">
+                                          <p className="flex items-center gap-1.5 text-muted-foreground">
+                                            <Clock className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                                            <strong>Keberangkatan:</strong>{' '}
+                                            {new Date(s.plannedDepartureAt).toLocaleString(
+                                              'id-ID',
+                                              {
+                                                day: 'numeric',
+                                                month: 'short',
+                                                year: 'numeric',
+                                                hour: '2-digit',
+                                                minute: '2-digit',
+                                              },
+                                            )}{' '}
+                                            WIB
+                                          </p>
+                                          <p className="flex items-center gap-1.5 text-muted-foreground">
+                                            <Clock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                            <strong>Kepulangan:</strong>{' '}
+                                            {new Date(s.plannedReturnAt).toLocaleString('id-ID', {
+                                              day: 'numeric',
+                                              month: 'short',
+                                              year: 'numeric',
+                                              hour: '2-digit',
+                                              minute: '2-digit',
+                                            })}{' '}
+                                            WIB
+                                          </p>
+                                        </div>
+
+                                        {s.plannedDriver1 && (
+                                          <p>
+                                            <strong>Supir:</strong> {s.plannedDriver1.name}
+                                            {s.plannedDriver2 ? ` & ${s.plannedDriver2.name}` : ''}
+                                            {s.plannedConductor
+                                              ? ` (Kondektur: ${s.plannedConductor.name})`
+                                              : ''}
+                                          </p>
+                                        )}
+
+                                        {s.customer && (
+                                          <p className="text-amber-700 dark:text-amber-400 font-semibold flex items-center gap-1">
+                                            <Sparkles className="w-3.5 h-3.5" />
+                                            Klien:{' '}
+                                            {s.customer.institutionName || s.customer.picName}
+                                            {Number(s.totalPackagePrice) > 0 && (
+                                              <span className="text-foreground ml-1">
+                                                (Rp{' '}
+                                                {Number(s.totalPackagePrice).toLocaleString(
+                                                  'id-ID',
+                                                )}
+                                                )
+                                              </span>
+                                            )}
+                                          </p>
+                                        )}
+
+                                        {/* Status SPJ Dokumen */}
+                                        <div className="pt-1 flex items-center justify-between border-t text-[11px]">
+                                          <span className="text-muted-foreground">
+                                            Dokumen SPJ:
+                                          </span>
+                                          {s.spj ? (
+                                            <span
+                                              className={`font-semibold px-2 py-0.5 rounded ${spjVisual.badgeClass}`}
+                                            >
+                                              {spjVisual.label}
+                                            </span>
+                                          ) : (
+                                            <span
+                                              className={`font-semibold px-2 py-0.5 rounded ${spjVisual.badgeClass}`}
+                                            >
+                                              {spjVisual.label}
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      <div className="pt-2 space-y-1.5 border-t">
+                                        {s.status === 'DRAFT' && onConfirmSchedule && (
+                                          <Button
+                                            size="sm"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              onConfirmSchedule(s.id, s.scheduleNo);
+                                            }}
+                                            className="w-full h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs font-semibold"
+                                          >
+                                            <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" /> Kunci
+                                            Jadwal (Konfirmasi)
+                                          </Button>
+                                        )}
+
+                                        {s.status === 'CONFIRMED' && !s.spjId && (
+                                          <Button
+                                            size="sm"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              onGenerateSpj(s);
+                                            }}
+                                            className="w-full h-8 text-xs bg-amber-500 hover:bg-amber-600 text-white shadow-xs font-semibold animate-pulse"
+                                          >
+                                            <FileCheck className="w-3.5 h-3.5 mr-1.5" /> Terbitkan
+                                            SPJ Resmi Sekarang
+                                          </Button>
+                                        )}
+
+                                        {s.spj && (
+                                          <Button
+                                            size="sm"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              navigate(
+                                                `/spjs/${s.spj?.id || s.spjId}/finance`,
+                                              );
+                                            }}
+                                            className="w-full h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-xs"
+                                          >
+                                            <FileText className="w-3.5 h-3.5 mr-1.5" /> Buka
+                                            Keuangan SPJ ({s.spj.spjNo})
+                                          </Button>
+                                        )}
+
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            onSelectSchedule(s);
+                                          }}
+                                          className="w-full h-7 text-xs font-medium"
+                                        >
+                                          {s.status === 'DRAFT'
+                                            ? 'Buka / Edit Jadwal'
+                                            : 'Lihat Detail Jadwal (Terkunci)'}
+                                        </Button>
+                                      </div>
+                                    </HoverCard.Content>
+                                    </HoverCard.Portal>
+                                  </HoverCard.Root>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 );
               })}
             </div>
           </div>
-
-          {/* Baris per Armada Bus */}
-          <div className="divide-y">
-            {filteredVehicles.map((v) => {
-              const { bars, totalLanes } = packScheduleBars(v.id);
-              // Tinggi baris dinamis menyesuaikan jumlah lane (minimal 70px)
-              const rowHeight = Math.max(72, totalLanes * 50 + 16);
-
-              return (
-                <div key={v.id} className="flex hover:bg-muted/10 transition-colors">
-                  {/* Kolom Info Armada Bus (Sticky di Kiri) */}
-                  <div className="w-50 sm:w-55 p-3 border-r flex items-center justify-between bg-card sticky left-0 z-20 shrink-0 shadow-2xs">
-                    <div>
-                      <div className="font-bold text-sm text-foreground flex items-center gap-1.5">
-                        <span>{v.code}</span>
-                        <span className="text-xs font-normal text-muted-foreground">({v.plateNumber})</span>
-                      </div>
-                      <div className="text-[11px] text-muted-foreground truncate max-w-32.5">
-                        {v.nickname || v.vehicleType}
-                      </div>
-                    </div>
-                    <Badge variant="outline" className="text-[10px] shrink-0 font-medium">
-                      {v.capacity} Seat
-                    </Badge>
-                  </div>
-
-                  {/* Kolom Grid Timeline Hari (Continuous Precise Time Positioning) */}
-                  <div
-                    className="flex-1 relative"
-                    style={{ height: `${rowHeight}px` }}
-                  >
-                    {/* Layer 1: Background Columns Grid */}
-                    <div
-                      className="absolute inset-0 grid pointer-events-none"
-                      style={{ gridTemplateColumns: `repeat(${daysCount}, minmax(0, 1fr))` }}
-                    >
-                      {days.map((dayDate, dayIdx) => {
-                        const { isToday } = formatDateLabel(dayDate);
-                        return (
-                          <div
-                            key={dayIdx}
-                            className={`border-r last:border-r-0 h-full ${isToday ? 'bg-primary/5' : ''
-                              }`}
-                          />
-                        );
-                      })}
-                    </div>
-
-                    {/* Layer 2: Continuous Precise Floating Schedule Bars */}
-                    {bars.length === 0 ? (
-                      <div className="relative z-0 h-full flex items-center justify-center text-[11px] text-muted-foreground/35 font-medium italic select-none">
-                        Armada Standby
-                      </div>
-                    ) : (
-                      <div className="absolute inset-0 z-10 p-1 pointer-events-none">
-                        {bars.map((bar) => {
-                          const s = bar.schedule;
-                          const topOffset = bar.lane * 48 + 4;
-
-                          const isAkap = s.serviceType === 'AKAP';
-                          const isWisata = s.serviceType === 'WISATA';
-                          const crewColorClass = isAkap
-                            ? 'text-indigo-800 dark:text-indigo-300'
-                            : isWisata
-                              ? 'text-amber-800 dark:text-amber-300'
-                              : 'text-emerald-800 dark:text-emerald-300';
-
-                          return (
-                            <div
-                              key={s.id}
-                              style={{
-                                left: `${bar.leftPercent}%`,
-                                width: `${bar.widthPercent}%`,
-                                top: `${topOffset}px`,
-                                height: '44px',
-                              }}
-                              className="absolute pointer-events-auto px-0.5"
-                            >
-                              <TooltipProvider>
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <div
-                                      onClick={() => onSelectSchedule(s)}
-                                      className={`h-full px-2 py-1 border text-left cursor-pointer transition-all hover:brightness-105 hover:shadow-sm shadow-2xs flex flex-col justify-between overflow-hidden ${getServiceBadgeStyle(
-                                        s.serviceType,
-                                      )} ${bar.startsBeforeView ? 'rounded-l-none' : 'rounded-l-md'
-                                        } ${bar.endsAfterView ? 'rounded-r-none' : 'rounded-r-md'
-                                        }`}
-                                    >
-                                      {/* Baris Atas Bar: No Jadwal, Waktu Keberangkatan, Durasi & Status */}
-                                      <div className="flex items-center justify-between gap-1 leading-tight">
-                                        <div className="flex items-center gap-1 truncate">
-                                          {bar.startsBeforeView && (
-                                            <ArrowLeft className="w-2.5 h-2.5 text-primary shrink-0" />
-                                          )}
-                                          <span className="font-extrabold text-[11px] tracking-tight truncate text-foreground">
-                                            {s.scheduleNo}
-                                          </span>
-                                          <span className="text-[9px] font-semibold text-muted-foreground/90 shrink-0">
-                                            ({bar.depTimeStr} WIB • {bar.durationLabel})
-                                          </span>
-                                        </div>
-
-                                        <div className="flex items-center gap-0.5 shrink-0">
-                                          {getStatusBadge(s.status, s.spj)}
-                                          {bar.endsAfterView && (
-                                            <ArrowRight className="w-2.5 h-2.5 text-primary shrink-0" />
-                                          )}
-                                        </div>
-                                      </div>
-
-                                      {/* Baris Bawah Bar: Rute & Kru Supir */}
-                                      <div className="flex items-center justify-between gap-2 text-[10px] leading-tight">
-                                        <div className="font-medium text-foreground truncate flex items-center gap-1">
-                                          <span className="text-muted-foreground truncate">{s.origin.split('/')[0].trim()}</span>
-                                          <span className="text-muted-foreground text-[8px]">➔</span>
-                                          <span className="font-semibold truncate">{s.destination}</span>
-                                        </div>
-
-                                        {s.plannedDriver1 && (
-                                          <div className={`shrink-0 font-medium truncate ${crewColorClass}`}>
-                                            👤 {s.plannedDriver1.name.split(' ')[0]}
-                                          </div>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </TooltipTrigger>
-
-                                  <TooltipContent
-                                    side="top"
-                                    className="bg-popover text-popover-foreground border shadow-xl max-w-85 p-3.5 space-y-2 z-50"
-                                  >
-                                    <div className="flex items-center justify-between border-b pb-1.5">
-                                      <div>
-                                        <span className="font-bold text-xs">{s.scheduleNo}</span>
-                                        <span className="text-[10px] text-muted-foreground block font-medium">
-                                          Durasi: {bar.durationLabel}
-                                        </span>
-                                      </div>
-                                      <Badge variant="outline" className="text-[10px] font-semibold">
-                                        {s.serviceType}
-                                      </Badge>
-                                    </div>
-
-                                    <div className="text-xs space-y-1.5 text-foreground">
-                                      <p className="flex items-center gap-1.5 flex-wrap">
-                                        <strong>Rute:</strong>
-                                        {s.route && (
-                                          <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0 h-4 bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300">
-                                            {s.route.code}
-                                          </Badge>
-                                        )}
-                                        <span>{s.origin} ➔ {s.destination}</span>
-                                      </p>
-                                      {s.route?.via && (
-                                        <p className="text-[11px] text-muted-foreground">
-                                          Via: {s.route.via}
-                                        </p>
-                                      )}
-                                      <div className="p-2 rounded-lg bg-muted/60 text-[11px] space-y-1">
-                                        <p className="flex items-center gap-1.5 text-muted-foreground">
-                                          <Clock className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                                          <strong>Keberangkatan:</strong>{' '}
-                                          {new Date(s.plannedDepartureAt).toLocaleString('id-ID', {
-                                            day: 'numeric',
-                                            month: 'short',
-                                            year: 'numeric',
-                                            hour: '2-digit',
-                                            minute: '2-digit',
-                                          })}{' '}
-                                          WIB
-                                        </p>
-                                        <p className="flex items-center gap-1.5 text-muted-foreground">
-                                          <Clock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                          <strong>Kepulangan:</strong>{' '}
-                                          {new Date(s.plannedReturnAt).toLocaleString('id-ID', {
-                                            day: 'numeric',
-                                            month: 'short',
-                                            year: 'numeric',
-                                            hour: '2-digit',
-                                            minute: '2-digit',
-                                          })}{' '}
-                                          WIB
-                                        </p>
-                                      </div>
-
-                                      {s.plannedDriver1 && (
-                                        <p>
-                                          <strong>Supir:</strong> {s.plannedDriver1.name}
-                                          {s.plannedDriver2 ? ` & ${s.plannedDriver2.name}` : ''}
-                                          {s.plannedConductor ? ` (Kondektur: ${s.plannedConductor.name})` : ''}
-                                        </p>
-                                      )}
-
-                                      {s.customer && (
-                                        <p className="text-amber-700 dark:text-amber-400 font-semibold flex items-center gap-1">
-                                          <Sparkles className="w-3.5 h-3.5" />
-                                          Klien: {s.customer.institutionName || s.customer.picName}
-                                          {Number(s.totalPackagePrice) > 0 && (
-                                            <span className="text-foreground ml-1">
-                                              (Rp {Number(s.totalPackagePrice).toLocaleString('id-ID')})
-                                            </span>
-                                          )}
-                                        </p>
-                                      )}
-                                    </div>
-
-                                    <div className="pt-2 space-y-1.5 border-t">
-                                      {s.status === 'DRAFT' && onConfirmSchedule && (
-                                        <Button
-                                          size="sm"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            onConfirmSchedule(s.id, s.scheduleNo);
-                                          }}
-                                          className="w-full h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs font-semibold"
-                                        >
-                                          <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" /> Kunci Jadwal (Konfirmasi)
-                                        </Button>
-                                      )}
-
-                                      {s.status === 'CONFIRMED' && !s.spjId && (
-                                        <Button
-                                          size="sm"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            onGenerateSpj(s);
-                                          }}
-                                          className="w-full h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs font-semibold"
-                                        >
-                                          <FileCheck className="w-3.5 h-3.5 mr-1.5" /> Terbitkan SPJ Resmi
-                                        </Button>
-                                      )}
-
-                                      {s.spj && (
-                                        <Button
-                                          size="sm"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            navigate(`/spjs/${s.spj?.id || s.spjId}/finance`);
-                                          }}
-                                          className="w-full h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-xs"
-                                        >
-                                          <FileText className="w-3.5 h-3.5 mr-1.5" /> Buka Keuangan SPJ ({s.spj.spjNo})
-                                        </Button>
-                                      )}
-
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          onSelectSchedule(s);
-                                        }}
-                                        className="w-full h-7 text-xs font-medium"
-                                      >
-                                        {s.status === 'DRAFT' ? 'Buka / Edit Jadwal' : 'Lihat Detail Jadwal (Terkunci)'}
-                                      </Button>
-                                    </div>
-                                  </TooltipContent>
-                                </Tooltip>
-                              </TooltipProvider>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

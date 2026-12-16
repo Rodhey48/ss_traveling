@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { getVehicleColorStyles } from '@/lib/fleet-colors';
 import type { ConflictCheckResult, User, Vehicle } from '@/types';
 import { AlertCircle, CheckCircle2, ShieldAlert, X } from 'lucide-react';
 import React from 'react';
@@ -108,19 +109,51 @@ export const PlottingSection: React.FC<PlottingSectionProps> = ({
               >
                 -- Belum Dipilih / Kosongkan --
               </SelectItem>
-              {vehicles.map((v) => (
-                <SelectItem key={v.id} value={v.id}>
-                  {v.code} - {v.plateNumber} ({v.capacity} Seat)
-                </SelectItem>
-              ))}
+              {vehicles.map((v) => {
+                const vVisual = getVehicleColorStyles(v.color, v.code);
+                return (
+                  <SelectItem key={v.id} value={v.id}>
+                    <span className="flex items-center gap-2">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: vVisual.hex }}
+                      />
+                      <span className="font-mono font-bold">{v.code}</span>
+                      <span>({v.plateNumber})</span>
+                      <span className="text-muted-foreground text-[10px]">
+                        • {v.capacity} Seat
+                      </span>
+                    </span>
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
-          <p className="text-[11px] text-muted-foreground truncate">
-            {vehicleId
-              ? `${vehicles.find((v) => v.id === vehicleId)?.nickname || 'Siap Operasi'} (${vehicles.find((v) => v.id === vehicleId)?.capacity} Kursi)`
-              : 'Wajib dipilih sebelum dikonfirmasi'}
-          </p>
+          <div className="text-[11px] text-muted-foreground truncate flex items-center gap-1.5">
+            {vehicleId && vehicleId !== 'NONE' ? (
+              (() => {
+                const matchedBus = vehicles.find((v) => v.id === vehicleId);
+                if (!matchedBus) return 'Bus terpilih';
+                const vVisual = getVehicleColorStyles(matchedBus.color, matchedBus.code);
+                return (
+                  <span className="flex items-center gap-1.5 font-medium text-foreground">
+                    <span
+                      style={vVisual.styleBadge}
+                      className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold border"
+                    >
+                      {matchedBus.code}
+                    </span>
+                    <span>{matchedBus.nickname || matchedBus.plateNumber}</span>
+                    <span className="text-muted-foreground">({matchedBus.capacity} Kursi)</span>
+                  </span>
+                );
+              })()
+            ) : (
+              'Wajib dipilih sebelum dikonfirmasi'
+            )}
+          </div>
         </div>
+
 
         {/* 2. Tim Kru Lapangan (col-span-8) */}
         <div className="lg:col-span-8 p-3 rounded-lg border bg-background/60 space-y-2">

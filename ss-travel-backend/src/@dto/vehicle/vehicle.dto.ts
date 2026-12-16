@@ -176,6 +176,15 @@ export class CreateVehicleDto {
   @IsInt()
   year?: number;
 
+  @ApiProperty({
+    example: '#0284c7',
+    required: false,
+    description: 'Warna identitas armada bus (Hex)',
+  })
+  @IsOptional()
+  @IsString()
+  color?: string;
+
   @ApiProperty({ required: false, default: true })
   @IsOptional()
   @IsBoolean()

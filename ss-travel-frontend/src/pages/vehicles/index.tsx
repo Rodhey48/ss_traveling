@@ -591,9 +591,16 @@ export default function VehiclesPage() {
 
                     {/* Badge Nomor Lambung, Nopol, & Kesiapan */}
                     <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                      <Badge className="bg-primary text-primary-foreground font-mono font-bold text-xs backdrop-blur-sm shadow-xs">
+                      <span
+                        style={{
+                          backgroundColor: v.color || '#0284c7',
+                          color: '#ffffff',
+                        }}
+                        className="font-mono font-bold text-xs px-2.5 py-0.5 rounded-md shadow-xs flex items-center gap-1 backdrop-blur-sm"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-white/90" />
                         {v.code}
-                      </Badge>
+                      </span>
                       <Badge
                         variant="outline"
                         className="bg-black/60 text-white font-mono text-[11px] border-white/20 backdrop-blur-sm"
@@ -776,7 +783,20 @@ export default function VehiclesPage() {
                     className="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-white/5 transition-colors"
                   >
                     <TableCell className="font-bold flex items-center gap-2">
-                      <span className="font-mono">{v.code}</span>
+                      <span
+                        style={{
+                          backgroundColor: `${v.color || '#0284c7'}15`,
+                          borderColor: `${v.color || '#0284c7'}40`,
+                          color: v.color || '#0284c7',
+                        }}
+                        className="font-mono text-xs px-2 py-0.5 rounded-md border font-bold flex items-center gap-1.5 shadow-2xs"
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: v.color || '#0284c7' }}
+                        />
+                        {v.code}
+                      </span>
                       {v.images && v.images.length > 0 && (
                         <Badge
                           variant="outline"
