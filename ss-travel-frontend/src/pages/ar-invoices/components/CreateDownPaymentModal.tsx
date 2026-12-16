@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { DollarSign, Building2, Wallet, CheckCircle2, Lock } from 'lucide-react';
@@ -15,7 +16,6 @@ import { ArService } from '@/services/ar.service';
 import { CustomerService } from '@/services/customer.service';
 import { CashBankService } from '@/services/cash-bank.service';
 import { SpjService } from '@/services/spj.service';
-import { formatIndonesianDate } from '@/pages/spjs/finance/utils';
 import type {
   Customer,
   BankAccount,
@@ -341,16 +341,12 @@ export function CreateDownPaymentModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs font-semibold text-slate-700">Tanggal Penerimaan</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={receiptDate}
-                onChange={(e) => setReceiptDate(e.target.value)}
-                className="mt-1 bg-white"
+                onChange={setReceiptDate}
+                className="mt-1"
                 required
               />
-              <span className="text-[10px] text-muted-foreground mt-1 block font-medium">
-                📅 {formatIndonesianDate(receiptDate)}
-              </span>
             </div>
 
             <div>

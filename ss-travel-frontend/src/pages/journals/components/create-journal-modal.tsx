@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -562,11 +563,10 @@ export default function CreateJournalModal({
                 <Label className="text-xs font-semibold text-slate-700">
                   Tanggal Jurnal <span className="text-rose-500">*</span>
                 </Label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={journalDate}
-                  onChange={(e) => setJournalDate(e.target.value)}
-                  className="mt-1 bg-white h-9 text-xs font-medium"
+                  onChange={setJournalDate}
+                  className="mt-1 h-9"
                   required
                 />
               </div>

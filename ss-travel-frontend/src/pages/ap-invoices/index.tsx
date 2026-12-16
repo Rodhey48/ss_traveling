@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Select,
   SelectContent,
@@ -557,13 +558,13 @@ export default function ApInvoicesPage() {
               <span className="text-[11px] font-semibold text-muted-foreground">
                 {activeTab === 'invoices' ? 'Tanggal Faktur · Dari' : 'Tanggal Bayar · Dari'}
               </span>
-              <Input type="date" value={startDate} max={endDate || undefined} onChange={(e) => { setStartDate(e.target.value); setInvoicePage(1); setPaymentPage(1); }} className="h-8 w-40 text-xs" />
+              <DatePicker value={startDate} max={endDate || undefined} onChange={(val) => { setStartDate(val); setInvoicePage(1); setPaymentPage(1); }} className="h-8 w-40" />
             </label>
             <label className="grid gap-1">
               <span className="text-[11px] font-semibold text-muted-foreground">
                 {activeTab === 'invoices' ? 'Tanggal Faktur · Sampai' : 'Tanggal Bayar · Sampai'}
               </span>
-              <Input type="date" value={endDate} min={startDate || undefined} onChange={(e) => { setEndDate(e.target.value); setInvoicePage(1); setPaymentPage(1); }} className="h-8 w-40 text-xs" />
+              <DatePicker value={endDate} min={startDate || undefined} onChange={(val) => { setEndDate(val); setInvoicePage(1); setPaymentPage(1); }} className="h-8 w-40" />
             </label>
             <label className="grid gap-1">
               <span className="text-[11px] font-semibold text-muted-foreground">Urutan Tanggal</span>

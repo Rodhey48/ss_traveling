@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -305,11 +306,10 @@ export const BulkTransferModal: React.FC<BulkTransferModalProps> = ({
               <Label className="text-xs font-semibold text-foreground">
                 Tanggal Transfer Bank <span className="text-destructive">*</span>
               </Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={batchPaymentDate}
-                onChange={(e) => setBatchPaymentDate(e.target.value)}
-                className="h-9 text-xs font-mono font-semibold"
+                onChange={setBatchPaymentDate}
+                className="h-9"
                 required
               />
             </div>

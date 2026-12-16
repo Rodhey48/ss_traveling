@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Select,
   SelectContent,
@@ -521,27 +522,24 @@ export default function SpjsPage() {
                 <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Rentang Tanggal Terbit:
               </span>
               <div className="flex items-center gap-1.5">
-                <Input
-                  type="date"
+                <DatePicker
                   value={startDateFilter}
-                  onChange={(e) => {
-                    setStartDateFilter(e.target.value);
+                  max={endDateFilter || undefined}
+                  onChange={(val) => {
+                    setStartDateFilter(val);
                     setPage(1);
                   }}
-                  className="h-8 text-xs w-33.75 px-2.5 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
-                  placeholder="Dari Tanggal"
+                  className="h-8 w-36"
                 />
                 <span className="text-xs text-muted-foreground">s/d</span>
-                <Input
-                  type="date"
-                  min={startDateFilter}
+                <DatePicker
+                  min={startDateFilter || undefined}
                   value={endDateFilter}
-                  onChange={(e) => {
-                    setEndDateFilter(e.target.value);
+                  onChange={(val) => {
+                    setEndDateFilter(val);
                     setPage(1);
                   }}
-                  className="h-8 text-xs w-33.75 px-2.5 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
-                  placeholder="Sampai Tanggal"
+                  className="h-8 w-36"
                 />
               </div>
             </div>

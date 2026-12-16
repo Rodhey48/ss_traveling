@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Select,
   SelectContent,
@@ -161,10 +162,9 @@ export const PricingSimulator: React.FC<PricingSimulatorProps> = ({
             <label className="text-[11px] font-semibold text-muted-foreground">
               Tanggal Perjalanan
             </label>
-            <Input
-              type="date"
+            <DatePicker
               value={simTravelDate}
-              onChange={(e) => setSimTravelDate(e.target.value)}
+              onChange={setSimTravelDate}
               className="h-8.5 text-xs font-mono"
             />
           </div>

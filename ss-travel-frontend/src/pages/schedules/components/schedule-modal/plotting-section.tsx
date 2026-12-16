@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
@@ -8,11 +9,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { getVehicleColorStyles } from '@/lib/fleet-colors';
-import type { ConflictCheckResult, User, Vehicle } from '@/types';
-import { AlertCircle, CheckCircle2, ShieldAlert, X } from 'lucide-react';
+import type { ConflictCheckResult, TripServiceType, User, Vehicle } from '@/types';
+import { AlertCircle, Bus, CheckCircle2, ShieldAlert, X } from 'lucide-react';
 import React from 'react';
 
 interface PlottingSectionProps {
+  serviceType?: TripServiceType;
   isLocked: boolean;
   loading: boolean;
   checkingConflict: boolean;
@@ -33,6 +35,7 @@ interface PlottingSectionProps {
 }
 
 export const PlottingSection: React.FC<PlottingSectionProps> = ({
+  serviceType,
   isLocked,
   loading,
   checkingConflict,
@@ -53,23 +56,37 @@ export const PlottingSection: React.FC<PlottingSectionProps> = ({
 }) => {
   return (
     <div className="space-y-4 p-4 rounded-xl border bg-muted/30">
+      {/* Header Blok: Plotting Armada & Kru */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b pb-3">
-        <div>
-          <span className="font-bold text-sm text-foreground">
-            Plotting Armada Bus & Tim Kru Terjadwal
-          </span>
-          <p className="text-[11px] text-muted-foreground">
-            Tugaskan unit bus yang tersedia beserta kru pengemudi dan kondektur
-            dinas.
-          </p>
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 shrink-0">
+            <Bus className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h4 className="text-xs font-bold text-foreground uppercase tracking-wide">
+                {serviceType === 'WISATA' ? '4.' : '3.'} Alokasi Armada Bus &amp; Personel Kru
+              </h4>
+              <Badge
+                variant="outline"
+                className="text-[10px] h-4.5 px-1.5 font-medium bg-purple-50/50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"
+              >
+                Armada &amp; Kru
+              </Badge>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Tugaskan unit bus operasional aktif beserta kru supir (Driver 1 &amp; 2) dan kondektur dinas.
+            </p>
+          </div>
         </div>
+
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={onCheckConflict}
           disabled={isLocked || checkingConflict || isTimeInvalid}
-          className="text-xs h-8 text-indigo-700 border-indigo-200 hover:bg-indigo-50 dark:text-indigo-300 dark:border-indigo-800 shrink-0"
+          className="text-xs h-8 text-indigo-700 border-indigo-200 hover:bg-indigo-50 dark:text-indigo-300 dark:border-indigo-800 shrink-0 self-start sm:self-auto"
         >
           {checkingConflict ? 'Memeriksa...' : '⚡ Cek Bentrok & Buffer Rest'}
         </Button>
@@ -83,7 +100,11 @@ export const PlottingSection: React.FC<PlottingSectionProps> = ({
             <Label className="text-xs font-semibold">
               Armada Bus Ditugaskan *
             </Label>
-            {vehicleId && !isLocked && (
+            {!vehicleId || vehicleId === 'NONE' ? (
+              <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 animate-pulse">
+                * Wajib ditentukan
+              </span>
+            ) : !isLocked ? (
               <button
                 type="button"
                 onClick={() => onVehicleChange('NONE')}
@@ -92,14 +113,20 @@ export const PlottingSection: React.FC<PlottingSectionProps> = ({
               >
                 <X className="w-3 h-3" /> Reset
               </button>
-            )}
+            ) : null}
           </div>
           <Select
             value={vehicleId || 'NONE'}
             onValueChange={onVehicleChange}
             disabled={isLocked || loading}
           >
-            <SelectTrigger className="h-10 text-xs">
+            <SelectTrigger
+              className={`h-10 text-xs ${
+                !vehicleId || vehicleId === 'NONE'
+                  ? 'border-rose-400 text-rose-800 dark:text-rose-300 focus-visible:ring-rose-400'
+                  : ''
+              }`}
+            >
               <SelectValue placeholder="Pilih Armada Bus..." />
             </SelectTrigger>
             <SelectContent>
@@ -107,7 +134,7 @@ export const PlottingSection: React.FC<PlottingSectionProps> = ({
                 value="NONE"
                 className="text-muted-foreground italic font-normal"
               >
-                -- Belum Dipilih / Kosongkan --
+                -- Belum Dipilih (Wajib Dipilih) --
               </SelectItem>
               {vehicles.map((v) => {
                 const vVisual = getVehicleColorStyles(v.color, v.code);
@@ -149,7 +176,9 @@ export const PlottingSection: React.FC<PlottingSectionProps> = ({
                 );
               })()
             ) : (
-              'Wajib dipilih sebelum dikonfirmasi'
+              <span className="text-rose-600 dark:text-rose-400 font-medium">
+                ⚠️ Armada bus wajib ditentukan untuk rencana jadwal dinas
+              </span>
             )}
           </div>
         </div>
@@ -157,10 +186,13 @@ export const PlottingSection: React.FC<PlottingSectionProps> = ({
 
         {/* 2. Tim Kru Lapangan (col-span-8) */}
         <div className="lg:col-span-8 p-3 rounded-lg border bg-background/60 space-y-2">
-          <div className="h-5 flex items-center">
+          <div className="h-5 flex items-center justify-between">
             <Label className="text-xs font-semibold">
-              Personel Kru Bertugas *
+              Personel Kru Bertugas
             </Label>
+            <span className="text-[10px] text-muted-foreground">
+              (Driver 1 wajib saat kunci jadwal)
+            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -194,7 +226,7 @@ export const PlottingSection: React.FC<PlottingSectionProps> = ({
                     value="NONE"
                     className="text-muted-foreground italic font-normal"
                   >
-                    -- Belum Ditugaskan --
+                    -- Belum Ditugaskan (Opsional Draf) --
                   </SelectItem>
                   {drivers.map((d) => (
                     <SelectItem key={d.id} value={d.id}>

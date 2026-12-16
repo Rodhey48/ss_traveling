@@ -100,6 +100,7 @@ export class TripSchedulesService {
         .where('s.vehicleId = :vehicleId', { vehicleId: dto.vehicleId })
         .andWhere('s.status IN (:...activeStatuses)', {
           activeStatuses: [
+            TripScheduleStatus.DRAFT,
             TripScheduleStatus.CONFIRMED,
             TripScheduleStatus.IN_PROGRESS,
           ],
@@ -119,7 +120,7 @@ export class TripSchedulesService {
       const overlapBus = await qbVehicle.getMany();
       if (overlapBus.length > 0) {
         conflicts.push(
-          `Armada ${vehicleName} sedang bertabrakan dengan jadwal aktif: ${overlapBus.map((o) => o.scheduleNo).join(', ')}.`,
+          `Armada ${vehicleName} sedang bertabrakan dengan jadwal: ${overlapBus.map((o) => `${o.scheduleNo} [${o.status}]`).join(', ')}.`,
         );
       }
 
@@ -129,6 +130,7 @@ export class TripSchedulesService {
         .where('s.vehicleId = :vehicleId', { vehicleId: dto.vehicleId })
         .andWhere('s.status IN (:...activeStatuses)', {
           activeStatuses: [
+            TripScheduleStatus.DRAFT,
             TripScheduleStatus.CONFIRMED,
             TripScheduleStatus.IN_PROGRESS,
             TripScheduleStatus.COMPLETED,
@@ -166,6 +168,7 @@ export class TripSchedulesService {
           .createQueryBuilder('s')
           .where('s.status IN (:...activeStatuses)', {
             activeStatuses: [
+              TripScheduleStatus.DRAFT,
               TripScheduleStatus.CONFIRMED,
               TripScheduleStatus.IN_PROGRESS,
             ],
@@ -188,7 +191,7 @@ export class TripSchedulesService {
         const overlapCrew = await qbCrew.getMany();
         if (overlapCrew.length > 0) {
           conflicts.push(
-            `Kru ${crewName} sedang bertabrakan dengan jadwal aktif: ${overlapCrew.map((o) => o.scheduleNo).join(', ')}.`,
+            `Kru ${crewName} sedang bertabrakan dengan jadwal: ${overlapCrew.map((o) => `${o.scheduleNo} [${o.status}]`).join(', ')}.`,
           );
         }
 
@@ -197,6 +200,7 @@ export class TripSchedulesService {
           .createQueryBuilder('s')
           .where('s.status IN (:...activeStatuses)', {
             activeStatuses: [
+              TripScheduleStatus.DRAFT,
               TripScheduleStatus.CONFIRMED,
               TripScheduleStatus.IN_PROGRESS,
               TripScheduleStatus.COMPLETED,
@@ -383,6 +387,19 @@ export class TripSchedulesService {
       );
     }
 
+    // Aturan bisnis: Armada Bus wajib ditentukan sejak awal (baik AKAP maupun Wisata)
+    if (!dto.vehicleId) {
+      throw new BadRequestException(
+        'Setiap rencana jadwal dinas (AKAP maupun Wisata) wajib menugaskan unit armada bus operasional.',
+      );
+    }
+
+    if (dto.serviceType === TripServiceType.AKAP && !dto.routeId) {
+      throw new BadRequestException(
+        'Jadwal dinas AKAP wajib memilih master trayek resmi terdaftar.',
+      );
+    }
+
     // Jalankan conflict check jika sudah ada armada atau kru
     const crewIds: string[] = [];
     if (dto.plannedDriver1Id) crewIds.push(dto.plannedDriver1Id);
@@ -543,6 +560,23 @@ export class TripSchedulesService {
         ? dto.plannedConductorId
         : schedule.plannedConductorId;
 
+    const effectiveServiceType = dto.serviceType || schedule.serviceType;
+    const effectiveRouteId =
+      dto.routeId !== undefined ? dto.routeId : schedule.routeId;
+
+    if (effectiveServiceType === TripServiceType.AKAP) {
+      if (!effectiveRouteId) {
+        throw new BadRequestException(
+          'Jadwal dinas AKAP wajib memilih master trayek resmi terdaftar.',
+        );
+      }
+      if (!vehicleId) {
+        throw new BadRequestException(
+          'Jadwal dinas AKAP wajib menugaskan unit armada bus operasional.',
+        );
+      }
+    }
+
     const crewIds: string[] = [];
     if (driver1) crewIds.push(driver1);
     if (driver2) crewIds.push(driver2);
@@ -572,6 +606,32 @@ export class TripSchedulesService {
           : schedule.totalPackagePrice,
     });
 
+    // PENTING: Bersihkan objek relasi lama agar TypeORM mengupdate nilai foreign key column yang baru
+    if (dto.vehicleId !== undefined) {
+      schedule.vehicleId = dto.vehicleId || undefined;
+      delete (schedule as any).vehicle;
+    }
+    if (dto.routeId !== undefined) {
+      schedule.routeId = dto.routeId || undefined;
+      delete (schedule as any).route;
+    }
+    if (dto.customerId !== undefined) {
+      schedule.customerId = dto.customerId || undefined;
+      delete (schedule as any).customer;
+    }
+    if (dto.plannedDriver1Id !== undefined) {
+      schedule.plannedDriver1Id = dto.plannedDriver1Id || undefined;
+      delete (schedule as any).plannedDriver1;
+    }
+    if (dto.plannedDriver2Id !== undefined) {
+      schedule.plannedDriver2Id = dto.plannedDriver2Id || undefined;
+      delete (schedule as any).plannedDriver2;
+    }
+    if (dto.plannedConductorId !== undefined) {
+      schedule.plannedConductorId = dto.plannedConductorId || undefined;
+      delete (schedule as any).plannedConductor;
+    }
+
     await this.scheduleRepo.save(schedule);
     const updated = await this.findOne(id);
 
@@ -593,6 +653,28 @@ export class TripSchedulesService {
     if (!schedule.vehicleId) {
       throw new BadRequestException(
         `Jadwal harus memiliki armada bus yang ditugaskan sebelum dikonfirmasi.`,
+      );
+    }
+
+    if (!schedule.plannedDriver1Id) {
+      throw new BadRequestException(
+        `Jadwal wajib menugaskan minimal 1 orang pengemudi utama (Driver 1) sebelum dikonfirmasi dan dikunci.`,
+      );
+    }
+
+    if (schedule.serviceType === TripServiceType.AKAP && !schedule.routeId) {
+      throw new BadRequestException(
+        `Jadwal dinas AKAP wajib memiliki master trayek resmi sebelum dikonfirmasi.`,
+      );
+    }
+
+    if (
+      schedule.serviceType === TripServiceType.WISATA &&
+      (!Number(schedule.totalPackagePrice) ||
+        Number(schedule.totalPackagePrice) <= 0)
+    ) {
+      throw new BadRequestException(
+        `Jadwal sewa pariwisata wajib memiliki total nilai kontrak sewa lebih dari Rp 0 sebelum dikonfirmasi.`,
       );
     }
 

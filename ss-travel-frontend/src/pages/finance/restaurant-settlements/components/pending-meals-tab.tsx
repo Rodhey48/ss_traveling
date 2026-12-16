@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -129,23 +130,19 @@ export const PendingMealsTab: React.FC<PendingMealsTabProps> = ({
             <div className="flex items-center gap-2">
               <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span className="whitespace-nowrap">Terbit SPJ dari</span>
-                <Input
-                  type="date"
-                  aria-label="Tanggal terbit SPJ mulai"
+                <DatePicker
                   value={dateFrom}
                   max={dateTo || undefined}
-                  onChange={(e) => setDateFrom(e.target.value)}
+                  onChange={(val) => setDateFrom(val)}
                   className="h-8.5 w-36 text-xs"
                 />
               </label>
               <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span className="whitespace-nowrap">sampai</span>
-                <Input
-                  type="date"
-                  aria-label="Tanggal terbit SPJ sampai"
+                <DatePicker
                   value={dateTo}
                   min={dateFrom || undefined}
-                  onChange={(e) => setDateTo(e.target.value)}
+                  onChange={(val) => setDateTo(val)}
                   className="h-8.5 w-36 text-xs"
                 />
               </label>

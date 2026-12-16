@@ -13,7 +13,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Badge } from '@/components/ui/badge';
 import {
   Select,
@@ -291,20 +291,20 @@ export default function GeneralLedgerPage() {
 
             <div>
               <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">Dari Tanggal</label>
-              <Input
-                type="date"
+              <DatePicker
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                max={endDate || undefined}
+                onChange={setStartDate}
                 className="h-8.5 text-xs w-36"
               />
             </div>
 
             <div>
               <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">Sampai Tanggal</label>
-              <Input
-                type="date"
+              <DatePicker
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                min={startDate || undefined}
+                onChange={setEndDate}
                 className="h-8.5 text-xs w-36"
               />
             </div>
@@ -362,19 +362,19 @@ export default function GeneralLedgerPage() {
             <div className="flex flex-wrap items-center gap-3">
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">Dari Tanggal</label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  max={endDate || undefined}
+                  onChange={setStartDate}
                   className="h-8.5 text-xs w-40"
                 />
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">Sampai Tanggal</label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  min={startDate || undefined}
+                  onChange={setEndDate}
                   className="h-8.5 text-xs w-40"
                 />
               </div>
@@ -598,19 +598,19 @@ export default function GeneralLedgerPage() {
 
             <div>
               <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">Dari Tanggal</label>
-              <Input
-                type="date"
+              <DatePicker
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                max={endDate || undefined}
+                onChange={setStartDate}
                 className="h-8.5 text-xs w-36"
               />
             </div>
             <div>
               <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">Sampai Tanggal</label>
-              <Input
-                type="date"
+              <DatePicker
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                min={startDate || undefined}
+                onChange={setEndDate}
                 className="h-8.5 text-xs w-36"
               />
             </div>
@@ -840,10 +840,9 @@ export default function GeneralLedgerPage() {
             <div className="flex items-center gap-3">
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">Posisi Per Tanggal</label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={asOfDate}
-                  onChange={(e) => setAsOfDate(e.target.value)}
+                  onChange={setAsOfDate}
                   className="h-8.5 text-xs w-44"
                 />
               </div>

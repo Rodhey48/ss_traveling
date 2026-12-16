@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { CreditCard, Building2, Wallet } from 'lucide-react';
@@ -221,11 +222,10 @@ export function PayApInvoiceModal({ open, onOpenChange, invoice, onSuccess }: Pr
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs font-semibold text-slate-700">Tanggal Pembayaran</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={paymentDate}
-                onChange={(e) => setPaymentDate(e.target.value)}
-                className="mt-1 bg-white"
+                onChange={setPaymentDate}
+                className="mt-1"
                 required
               />
             </div>

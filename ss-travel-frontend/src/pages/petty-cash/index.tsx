@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Select,
   SelectContent,
@@ -678,11 +679,11 @@ export default function PettyCashPage() {
 
           <div>
             <label className="text-[11px] font-semibold text-muted-foreground">Tanggal Dari</label>
-            <Input type="date" value={startDate} max={endDate || undefined} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full h-8.5 text-xs mt-1" />
+            <DatePicker value={startDate} max={endDate || undefined} onChange={(val) => { setStartDate(val); setPage(1); }} className="w-full h-8.5 mt-1" />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-muted-foreground">Tanggal Sampai</label>
-            <Input type="date" value={endDate} min={startDate || undefined} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className="w-full h-8.5 text-xs mt-1" />
+            <DatePicker value={endDate} min={startDate || undefined} onChange={(val) => { setEndDate(val); setPage(1); }} className="w-full h-8.5 mt-1" />
           </div>
           <div>
             <label className="text-[11px] font-semibold text-muted-foreground">Urutan Tanggal</label>

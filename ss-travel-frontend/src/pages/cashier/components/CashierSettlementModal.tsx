@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { CashBankService } from '@/services/cash-bank.service';
 import { CashierService } from '@/services/cashier.service';
@@ -329,11 +330,11 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
                 <Calendar className="w-4 h-4 text-blue-600" />
                 Tanggal Pembukuan Akuntansi (Matching Date) <span className="text-red-500">*</span>
               </Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={journalDate}
-                onChange={(e) => setJournalDate(e.target.value)}
-                className="h-8 text-xs bg-white font-medium border-slate-300"
+                onChange={setJournalDate}
+                className="h-8"
+                required
               />
               <p className="text-[10px] text-slate-500 leading-tight">
                 Default: Tanggal operasional SPJ. Seluruh omzet &amp; beban diakui pada tanggal ini untuk penandingan Laba Rugi yang presisi.

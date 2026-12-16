@@ -6,7 +6,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { CustomerService } from '@/services/customer.service';
 import { RouteService } from '@/services/route.service';
@@ -23,7 +22,7 @@ import type {
   User,
   Vehicle,
 } from '@/types';
-import { Clock, Lock } from 'lucide-react';
+import { Clock, FileText, Lock } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { preventEnterSubmit } from '@/lib/utils';
@@ -277,38 +276,54 @@ export default function ScheduleModal({
     } else if (st === 'WISATA') {
       setRouteId('');
       setOrigin('Pool Ciputat / Tangerang');
-      setDestination('Yogyakarta & Jawa Tengah');
-      setTotalPackagePrice(17500000);
+      setDestination('');
+      setTotalPackagePrice(0);
       setDepartureTime('06:00');
       setReturnTime('21:00');
     } else {
       setRouteId('');
-      setOrigin('Bandara Soekarno-Hatta (CGK)');
-      setDestination('Hotel / Stasiun Gambir');
-      setTotalPackagePrice(3000000);
+      setOrigin('');
+      setDestination('');
+      setTotalPackagePrice(0);
       setDepartureTime('08:00');
       setReturnTime('17:00');
     }
   };
 
   const handleVehicleChange = (val: string) => {
-    setVehicleId(val === 'NONE' ? '' : val);
+    const selectedBus = val === 'NONE' ? '' : val;
+    setVehicleId(selectedBus);
     setConflictResult(null);
+    if (selectedBus && !isTimeInvalid && departureDate && returnDate) {
+      handleCheckConflict({ vehicleId: selectedBus });
+    }
   };
 
   const handleDriver1Change = (val: string) => {
-    setPlannedDriver1Id(val === 'NONE' ? '' : val);
+    const selectedDriver = val === 'NONE' ? '' : val;
+    setPlannedDriver1Id(selectedDriver);
     setConflictResult(null);
+    if (selectedDriver && !isTimeInvalid && departureDate && returnDate) {
+      handleCheckConflict({ plannedDriver1Id: selectedDriver });
+    }
   };
 
   const handleDriver2Change = (val: string) => {
-    setPlannedDriver2Id(val === 'NONE' ? '' : val);
+    const selectedDriver2 = val === 'NONE' ? '' : val;
+    setPlannedDriver2Id(selectedDriver2);
     setConflictResult(null);
+    if (selectedDriver2 && !isTimeInvalid && departureDate && returnDate) {
+      handleCheckConflict({ plannedDriver2Id: selectedDriver2 });
+    }
   };
 
   const handleConductorChange = (val: string) => {
-    setPlannedConductorId(val === 'NONE' ? '' : val);
+    const selectedCond = val === 'NONE' ? '' : val;
+    setPlannedConductorId(selectedCond);
     setConflictResult(null);
+    if (selectedCond && !isTimeInvalid && departureDate && returnDate) {
+      handleCheckConflict({ plannedConductorId: selectedCond });
+    }
   };
 
   const handleDurationPreset = (daysAdd: number) => {
@@ -351,7 +366,12 @@ export default function ScheduleModal({
       ) / 10
     : 0;
 
-  const handleCheckConflict = async () => {
+  const handleCheckConflict = async (override?: {
+    vehicleId?: string;
+    plannedDriver1Id?: string;
+    plannedDriver2Id?: string;
+    plannedConductorId?: string;
+  }) => {
     if (isTimeInvalid) {
       toast.warning(
         'Pastikan waktu kepulangan lebih lama daripada waktu keberangkatan.',
@@ -359,15 +379,35 @@ export default function ScheduleModal({
       return;
     }
 
+    const currentVId =
+      override?.vehicleId !== undefined ? override.vehicleId : vehicleId;
+    const currentD1Id =
+      override?.plannedDriver1Id !== undefined
+        ? override.plannedDriver1Id
+        : plannedDriver1Id;
+    const currentD2Id =
+      override?.plannedDriver2Id !== undefined
+        ? override.plannedDriver2Id
+        : plannedDriver2Id;
+    const currentCId =
+      override?.plannedConductorId !== undefined
+        ? override.plannedConductorId
+        : plannedConductorId;
+
+    if (!currentVId && !currentD1Id && !currentD2Id && !currentCId) {
+      setConflictResult(null);
+      return;
+    }
+
     setCheckingConflict(true);
     try {
       const crewIds: string[] = [];
-      if (plannedDriver1Id) crewIds.push(plannedDriver1Id);
-      if (plannedDriver2Id) crewIds.push(plannedDriver2Id);
-      if (plannedConductorId) crewIds.push(plannedConductorId);
+      if (currentD1Id) crewIds.push(currentD1Id);
+      if (currentD2Id) crewIds.push(currentD2Id);
+      if (currentCId) crewIds.push(currentCId);
 
       const res = await TripScheduleService.checkConflict({
-        vehicleId: vehicleId || undefined,
+        vehicleId: currentVId || undefined,
         crewIds,
         departureAt: departureDateTime.toISOString(),
         returnAt: returnDateTime.toISOString(),
@@ -412,8 +452,33 @@ export default function ScheduleModal({
       return;
     }
 
-    if (!vehicleId) {
-      toast.error('Armada bus wajib ditugaskan sebelum mengonfirmasi jadwal.');
+    if (!vehicleId || vehicleId === 'NONE') {
+      toast.error('Armada Bus Wajib Ditugaskan!', {
+        description: 'Armada bus wajib ditugaskan sebelum mengonfirmasi dan mengunci jadwal.',
+      });
+      return;
+    }
+
+    if (!plannedDriver1Id || plannedDriver1Id === 'NONE') {
+      toast.error('Driver 1 (Utama) Wajib Ditugaskan!', {
+        description:
+          'Jadwal dinas wajib menugaskan minimal 1 orang pengemudi utama (Driver 1) sebelum dapat dikonfirmasi dan dikunci.',
+      });
+      return;
+    }
+
+    if (serviceType === 'AKAP' && (!routeId || routeId === 'CUSTOM' || routeId === 'NONE')) {
+      toast.error('Master Trayek Wajib Dipilih!', {
+        description: 'Jadwal dinas AKAP wajib memiliki master trayek resmi sebelum dikonfirmasi.',
+      });
+      return;
+    }
+
+    if (serviceType === 'WISATA' && (!totalPackagePrice || totalPackagePrice <= 0)) {
+      toast.error('Nilai Kontrak Sewa Wajib Diisi!', {
+        description:
+          'Total nilai kontrak sewa wisata harus lebih dari Rp 0 sebelum jadwal dapat dikonfirmasi.',
+      });
       return;
     }
 
@@ -471,6 +536,32 @@ export default function ScheduleModal({
       toast.error(
         'Waktu kepulangan harus lebih lama daripada waktu keberangkatan.',
       );
+      return;
+    }
+
+    if (!vehicleId || vehicleId === 'NONE') {
+      toast.error('Armada Bus Wajib Ditugaskan!', {
+        description:
+          'Setiap rencana jadwal dinas (baik AKAP maupun Wisata) wajib menentukan unit armada bus operasional.',
+      });
+      return;
+    }
+
+    if (serviceType === 'AKAP') {
+      if (!routeId || routeId === 'CUSTOM' || routeId === 'NONE') {
+        toast.error('Master Trayek Wajib Dipilih!', {
+          description:
+            'Jadwal dinas AKAP reguler wajib memilih salah satu master trayek resmi terdaftar.',
+        });
+        return;
+      }
+    }
+
+    if (serviceType === 'WISATA' && (!totalPackagePrice || totalPackagePrice <= 0)) {
+      toast.error('Nilai Kontrak Sewa Wajib Diisi!', {
+        description:
+          'Untuk layanan pariwisata/charter wisata, total nilai kontrak sewa wajib lebih dari Rp 0.',
+      });
       return;
     }
 
@@ -676,6 +767,7 @@ export default function ScheduleModal({
 
             {/* Plotting Armada & Personel Kru */}
             <PlottingSection
+              serviceType={serviceType}
               isLocked={isLocked}
               loading={loading}
               checkingConflict={checkingConflict}
@@ -695,22 +787,42 @@ export default function ScheduleModal({
               conflictResult={conflictResult}
             />
 
-            <div>
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold">
-                  Catatan Operasional / Itinerary &amp; Kebutuhan Khusus
-                </Label>
-                <span className="text-[11px] text-muted-foreground">
+            {/* Header Blok Catatan Operasional & Itinerary */}
+            <div className="p-4 rounded-xl border bg-muted/30 space-y-3">
+              <div className="flex items-center justify-between border-b pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-xs font-bold text-foreground uppercase tracking-wide">
+                        {serviceType === 'WISATA' ? '5.' : '4.'} Catatan Operasional &amp; Itinerary Dinas
+                      </h4>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] h-4.5 px-1.5 font-medium bg-emerald-50/50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                      >
+                        Instruksi Khusus
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      Tuliskan rincian susunan jadwal singgah, fasilitas kabin (bantal/selimut/mic), atau catatan teknis kru.
+                    </p>
+                  </div>
+                </div>
+                <Badge variant="outline" className="text-[10px] font-mono font-medium">
                   {notes.length} Karakter
-                </span>
+                </Badge>
               </div>
+
               <Textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Tuliskan rincian itinerary wisata (hari ke-1 s/d selesai), titik henti/transit, permintaan fasilitas armada (bantal, selimut, wireless mic, dispenser), permintaan khusus rombongan, atau catatan rute..."
-                rows={4}
+                rows={3}
                 disabled={isLocked || loading}
-                className="mt-1.5 text-xs resize-y min-h-22.5 leading-relaxed"
+                className="text-xs resize-y min-h-20 leading-relaxed bg-background"
               />
             </div>
 

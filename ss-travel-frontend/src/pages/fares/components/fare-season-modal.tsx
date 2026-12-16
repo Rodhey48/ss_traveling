@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -158,12 +159,12 @@ export default function FareSeasonModal({
               <Label htmlFor="startDate" className="text-xs font-semibold">
                 Tanggal Mulai Berlaku <span className="text-destructive">*</span>
               </Label>
-              <Input
+              <DatePicker
                 id="startDate"
-                type="date"
                 value={formData.startDate}
-                onChange={(e) =>
-                  setFormData({ ...formData, startDate: e.target.value })
+                max={formData.endDate || undefined}
+                onChange={(val) =>
+                  setFormData({ ...formData, startDate: val })
                 }
                 className="text-xs h-8.5 font-mono"
                 required
@@ -174,12 +175,12 @@ export default function FareSeasonModal({
               <Label htmlFor="endDate" className="text-xs font-semibold">
                 Tanggal Selesai Berlaku <span className="text-destructive">*</span>
               </Label>
-              <Input
+              <DatePicker
                 id="endDate"
-                type="date"
                 value={formData.endDate}
-                onChange={(e) =>
-                  setFormData({ ...formData, endDate: e.target.value })
+                min={formData.startDate || undefined}
+                onChange={(val) =>
+                  setFormData({ ...formData, endDate: val })
                 }
                 className="text-xs h-8.5 font-mono"
                 required

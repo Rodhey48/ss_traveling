@@ -7,7 +7,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { AlertTriangle, RotateCcw, Loader2 } from 'lucide-react';
 import { JournalService } from '@/services/journal.service';
@@ -132,11 +132,10 @@ export default function ReverseJournalModal({
             <Label className="text-xs font-semibold text-slate-700">
               Tanggal Jurnal Pembalik <span className="text-rose-500">*</span>
             </Label>
-            <Input
-              type="date"
+            <DatePicker
               value={reversalDate}
-              onChange={(e) => setReversalDate(e.target.value)}
-              className="mt-1 h-9 text-sm bg-white"
+              onChange={setReversalDate}
+              className="mt-1 h-9"
               required
             />
           </div>

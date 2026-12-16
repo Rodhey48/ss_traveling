@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Select,
   SelectContent,
@@ -233,17 +234,15 @@ export const JournalFilterBar: React.FC<JournalFilterBarProps> = ({
           <span className="text-[11px] font-medium text-muted-foreground">
             Tanggal jurnal mulai
           </span>
-          <Input
-            type="date"
-            aria-label="Tanggal jurnal mulai"
+          <DatePicker
             value={startDate}
             max={endDate || undefined}
-            onChange={(e) => {
-              setStartDate(e.target.value);
+            onChange={(val) => {
+              setStartDate(val);
               setPage(1);
             }}
-            className="h-8.5 text-xs"
-            placeholder="Dari Tanggal"
+            className="h-8.5"
+            placeholder="DD/MM/YYYY"
           />
         </label>
 
@@ -252,17 +251,15 @@ export const JournalFilterBar: React.FC<JournalFilterBarProps> = ({
           <span className="text-[11px] font-medium text-muted-foreground">
             Tanggal jurnal sampai
           </span>
-          <Input
-            type="date"
-            aria-label="Tanggal jurnal sampai"
+          <DatePicker
             value={endDate}
             min={startDate || undefined}
-            onChange={(e) => {
-              setEndDate(e.target.value);
+            onChange={(val) => {
+              setEndDate(val);
               setPage(1);
             }}
-            className="h-8.5 text-xs"
-            placeholder="Sampai Tanggal"
+            className="h-8.5"
+            placeholder="DD/MM/YYYY"
           />
         </label>
 

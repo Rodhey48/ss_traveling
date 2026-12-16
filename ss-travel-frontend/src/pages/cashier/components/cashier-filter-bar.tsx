@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Select,
   SelectContent,
@@ -79,12 +80,11 @@ export const CashierFilterBar: React.FC<CashierFilterBarProps> = ({
                   ? 'Tanggal Settlement · Dari'
                   : 'Tanggal Temuan · Dari'}
             </span>
-            <Input
-              type="date"
+            <DatePicker
               value={startDate}
               max={endDate || undefined}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="h-8.5 w-40 text-xs"
+              onChange={setStartDate}
+              className="h-8.5 w-40"
             />
           </label>
           <label className="grid gap-1">
@@ -95,12 +95,11 @@ export const CashierFilterBar: React.FC<CashierFilterBarProps> = ({
                   ? 'Tanggal Settlement · Sampai'
                   : 'Tanggal Temuan · Sampai'}
             </span>
-            <Input
-              type="date"
+            <DatePicker
               value={endDate}
               min={startDate || undefined}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="h-8.5 w-40 text-xs"
+              onChange={setEndDate}
+              className="h-8.5 w-40"
             />
           </label>
           <label className="grid gap-1">

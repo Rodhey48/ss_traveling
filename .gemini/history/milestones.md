@@ -2,6 +2,28 @@
 
 ## Phase 10: Production Cloud Infrastructure — GCP Cloud Run & Cloud SQL Deployment (Completed — 2026-12-14)
 
+### 2026-12-16: Standardisasi Penuh Komponen DatePicker Seluruh Frontend & Pengetatan Validasi Jadwal
+- **Standardisasi Input Tanggal Frontend (`@/components/ui/date-picker`)**:
+  - Mengembangkan komponen terpadu `DatePicker` (`src/components/ui/date-picker.tsx`) dengan antarmuka lokal Indonesia (`DD/MM/YYYY`), kalender pop-up interaktif Radix Popover, auto-slashing saat pengetikan manual, tombol pintas "Hari Ini" dan "Kosongkan" (jika opsional), serta dukungan styling kustom tinggi `h-*`.
+  - Memigrasikan 100% input tanggal native (`type="date"`) di seluruh modul frontend (40+ file komponen & halaman modal):
+    * Modul Keuangan AP & AR (`ap-invoices/`, `ar-invoices/`): pembuatan tagihan, penerimaan uang muka DP 24101, pelunasan sisa sewa piutang 12101, cashback biro mitra 54103, dan pembayaran vendor AP 21101.
+    * Modul Kasir Garasi (`cashier/`): filter kasir & settlement penutupan kasir meja.
+    * Modul Petty Cash & Rekening Koran (`petty-cash/`, `treasury/`): pengajuan & pengisian kas kecil, filter mutasi rekening koran bank/kas.
+    * Modul Jurnal Akuntansi (`journals/`): pembuatan jurnal memorial, pembalikan jurnal (reversal entry), filter tanggal jurnal umum.
+    * Modul Settlement Biaya Lapangan (`finance/`): pending kupon makan resto, batch transfer gelondongan restoran 21101, batch transfer fee korlap 22102, serta pencairan hak kompensasi kru.
+    * Modul Tarif & Periode Fiskal (`fares/`, `fiscal-periods/`): matriks tarif dinamis, kalender musim tarif, simulator dynamic pricing, pembukaan tahun buku fiskal.
+    * Modul Pelaporan & Penjadwalan (`reports/`, `schedules/`, `spjs/`): profitabilitas perjalanan trip SPJ, Buku Besar (GL), Neraca Saldo (TB), Laba Rugi Komprehensif (P&L), Neraca (BS), filter SPJ, dan timing perencanaan jadwal keberangkatan bus.
+  - State internal dan komunikasi HTTP API tetap terjaga konsisten pada format standar ISO `YYYY-MM-DD`.
+  - Membersihkan seluruh unused imports pasca-migrasi.
+- **Backend Pengetatan Validasi & Integritas Relasi Jadwal (`TripSchedulesService`)**:
+  - Memperketat validasi konfirmasi jadwal: wajib menugaskan minimal Driver 1 utama, wajib memilih master trayek resmi untuk AKAP, dan nilai kontrak sewa > Rp 0 untuk pariwisata.
+  - Memperluas deteksi bentrok armada & kru agar memeriksa status `DRAFT` selain `CONFIRMED` dan `IN_PROGRESS`.
+  - Memperbaiki penanganan pembaruan relasi foreign key TypeORM saat update jadwal agar relasi lama dibersihkan secara eksplisit.
+- **Verifikasi & Build**:
+  - Pencarian sisa `type="date"` di seluruh frontend: 0 match.
+  - Kompilasi TypeScript dan build produksi Vite (`yarn build`) sukses 100% tanpa error dalam 1.31 detik.
+  - Seluruh unit test backend `TripSchedulesService` lulus 100% (23/23 tests passed).
+
 ### 2026-12-16: Penghapusan Jadwal Berproteksi Ketat & Penambahan Sorting Dinamis Tabel Jadwal
 - **Business Rules & Proteksi Penghapusan Jadwal (`TripSchedulesService.delete`)**:
   - Penghapusan jadwal dibatasi ketat: hanya diperbolehkan untuk status `DRAFT` atau `CANCELLED`.

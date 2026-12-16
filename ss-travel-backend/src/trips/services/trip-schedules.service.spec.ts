@@ -166,6 +166,7 @@ describe('TripSchedulesService', () => {
 
       const res = await service.create({
         serviceType: TripServiceType.AKAP,
+        routeId: 'route-1',
         vehicleId: 'bus-1',
         plannedDepartureAt: '2026-10-20T08:00:00Z',
         plannedReturnAt: '2026-10-21T18:00:00Z',
@@ -177,6 +178,44 @@ describe('TripSchedulesService', () => {
       expect(res.schedule).toBeDefined();
       expect(sequenceService.getNextDocumentNumber).toHaveBeenCalled();
       expect(scheduleRepo.save).toHaveBeenCalled();
+    });
+
+    it('harus menolak pembuatan jadwal AKAP jika tidak memilih master trayek', async () => {
+      await expect(
+        service.create({
+          serviceType: TripServiceType.AKAP,
+          vehicleId: 'bus-1',
+          plannedDepartureAt: '2026-10-20T08:00:00Z',
+          plannedReturnAt: '2026-10-21T18:00:00Z',
+          origin: 'Pool Ciputat',
+          destination: 'Yogyakarta',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('harus menolak pembuatan jadwal AKAP jika tidak menugaskan armada bus', async () => {
+      await expect(
+        service.create({
+          serviceType: TripServiceType.AKAP,
+          routeId: 'route-1',
+          plannedDepartureAt: '2026-10-20T08:00:00Z',
+          plannedReturnAt: '2026-10-21T18:00:00Z',
+          origin: 'Pool Ciputat',
+          destination: 'Yogyakarta',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('harus menolak pembuatan jadwal Wisata jika tidak menugaskan armada bus', async () => {
+      await expect(
+        service.create({
+          serviceType: TripServiceType.WISATA,
+          plannedDepartureAt: '2026-10-20T08:00:00Z',
+          plannedReturnAt: '2026-10-21T18:00:00Z',
+          origin: 'Pool Ciputat',
+          destination: 'Yogyakarta',
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('harus menolak pembuatan jadwal jika terjadi bentrok operasional', async () => {
@@ -194,6 +233,7 @@ describe('TripSchedulesService', () => {
       await expect(
         service.create({
           serviceType: TripServiceType.AKAP,
+          routeId: 'route-1',
           vehicleId: 'bus-1',
           plannedDepartureAt: '2026-10-20T08:00:00Z',
           plannedReturnAt: '2026-10-21T18:00:00Z',
@@ -209,7 +249,10 @@ describe('TripSchedulesService', () => {
       scheduleRepo.findOne.mockResolvedValue({
         id: 'sched-1',
         status: TripScheduleStatus.DRAFT,
+        serviceType: TripServiceType.WISATA,
+        totalPackagePrice: '15000000',
         vehicleId: 'bus-1',
+        plannedDriver1Id: 'driver-1',
         customerId: 'cust-1',
         plannedDepartureAt: new Date('2026-10-20T08:00:00Z'),
       });
@@ -225,9 +268,47 @@ describe('TripSchedulesService', () => {
         id: 'sched-no-bus',
         status: TripScheduleStatus.DRAFT,
         vehicleId: null,
+        plannedDriver1Id: 'driver-1',
       });
 
       await expect(service.confirm('sched-no-bus')).rejects.toThrow(BadRequestException);
+    });
+
+    it('harus menolak konfirmasi jika jadwal belum menugaskan Driver 1', async () => {
+      scheduleRepo.findOne.mockResolvedValue({
+        id: 'sched-no-driver',
+        status: TripScheduleStatus.DRAFT,
+        vehicleId: 'bus-1',
+        plannedDriver1Id: null,
+      });
+
+      await expect(service.confirm('sched-no-driver')).rejects.toThrow(BadRequestException);
+    });
+
+    it('harus menolak konfirmasi jika jadwal AKAP belum memiliki master trayek', async () => {
+      scheduleRepo.findOne.mockResolvedValue({
+        id: 'sched-akap-no-route',
+        status: TripScheduleStatus.DRAFT,
+        serviceType: TripServiceType.AKAP,
+        vehicleId: 'bus-1',
+        plannedDriver1Id: 'driver-1',
+        routeId: null,
+      });
+
+      await expect(service.confirm('sched-akap-no-route')).rejects.toThrow(BadRequestException);
+    });
+
+    it('harus menolak konfirmasi jika jadwal wisata belum memiliki nilai kontrak sewa > 0', async () => {
+      scheduleRepo.findOne.mockResolvedValue({
+        id: 'sched-wisata-0',
+        status: TripScheduleStatus.DRAFT,
+        serviceType: TripServiceType.WISATA,
+        totalPackagePrice: '0',
+        vehicleId: 'bus-1',
+        plannedDriver1Id: 'driver-1',
+      });
+
+      await expect(service.confirm('sched-wisata-0')).rejects.toThrow(BadRequestException);
     });
   });
 

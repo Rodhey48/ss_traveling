@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -228,13 +229,12 @@ export const CrewSettlementFilterBar: React.FC<
                 >
                   Tanggal SPJ dari
                 </Label>
-                <Input
+                <DatePicker
                   id="crew-date-from"
-                  type="date"
                   value={dateFrom}
                   max={dateTo || undefined}
-                  onChange={(e) => {
-                    setDateFrom(e.target.value);
+                  onChange={(val) => {
+                    setDateFrom(val);
                     setPendingPage(1);
                     setBatchPage(1);
                   }}
@@ -248,13 +248,12 @@ export const CrewSettlementFilterBar: React.FC<
                 >
                   sampai
                 </Label>
-                <Input
+                <DatePicker
                   id="crew-date-to"
-                  type="date"
                   value={dateTo}
                   min={dateFrom || undefined}
-                  onChange={(e) => {
-                    setDateTo(e.target.value);
+                  onChange={(val) => {
+                    setDateTo(val);
                     setPendingPage(1);
                     setBatchPage(1);
                   }}

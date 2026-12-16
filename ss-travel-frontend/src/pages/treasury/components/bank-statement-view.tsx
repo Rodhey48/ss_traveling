@@ -2,6 +2,7 @@ import { StatementTableSkeletonRows } from '@/components/shared/skeleton-loaders
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -394,26 +395,26 @@ export default function BankStatementView({
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1.5">
                 <Label className="text-xs text-muted-foreground">Dari:</Label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={startDate}
-                  onChange={(e) => {
-                    setStartDate(e.target.value);
+                  max={endDate || undefined}
+                  onChange={(val) => {
+                    setStartDate(val);
                     setActiveDatePreset('CUSTOM');
                   }}
-                  className="w-34 text-xs h-9"
+                  className="w-36 h-9"
                 />
               </div>
               <div className="flex items-center gap-1.5">
                 <Label className="text-xs text-muted-foreground">S.d:</Label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={endDate}
-                  onChange={(e) => {
-                    setEndDate(e.target.value);
+                  min={startDate || undefined}
+                  onChange={(val) => {
+                    setEndDate(val);
                     setActiveDatePreset('CUSTOM');
                   }}
-                  className="w-34 text-xs h-9"
+                  className="w-36 h-9"
                 />
               </div>
 

@@ -7,7 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -63,13 +63,12 @@ export const BatchesTab: React.FC<BatchesTabProps> = ({
             >
               Tanggal transfer dari
             </Label>
-            <Input
+            <DatePicker
               id="restaurant-batch-date-from"
-              type="date"
               value={dateFrom}
               max={dateTo || undefined}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="h-8.5 w-44 text-xs"
+              onChange={setDateFrom}
+              className="h-8.5 w-44"
             />
           </div>
           <div className="space-y-1">
@@ -79,13 +78,12 @@ export const BatchesTab: React.FC<BatchesTabProps> = ({
             >
               sampai
             </Label>
-            <Input
+            <DatePicker
               id="restaurant-batch-date-to"
-              type="date"
               value={dateTo}
               min={dateFrom || undefined}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="h-8.5 w-44 text-xs"
+              onChange={setDateTo}
+              className="h-8.5 w-44"
             />
           </div>
           <div className="space-y-1">

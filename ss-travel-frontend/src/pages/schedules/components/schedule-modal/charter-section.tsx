@@ -9,8 +9,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import type { Customer, TripServiceType } from '@/types';
-import { Sparkles, UserPlus } from 'lucide-react';
+import { AlertCircle, Sparkles, UserPlus } from 'lucide-react';
 import React from 'react';
 
 interface CharterSectionProps {
@@ -52,26 +53,35 @@ export const CharterSection: React.FC<CharterSectionProps> = ({
 
   return (
     <div className="p-4 rounded-xl border bg-muted/30 space-y-4">
-      <div className="flex items-center justify-between border-b pb-3">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
+      {/* Header Blok 3: Kontrak Carter & Pemesan Wisata */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
-            <span className="text-sm font-bold text-foreground">
-              Integrasi CRM Pelanggan Penyewa Wisata (B2B)
-            </span>
-            <p className="text-[11px] text-muted-foreground">
-              Pilih pelanggan terdaftar untuk melengkapi profil penyewa dan nilai
-              sewa secara otomatis.
+            <div className="flex items-center gap-2">
+              <h4 className="text-xs font-bold text-foreground uppercase tracking-wide">
+                3. Kontrak Carter &amp; Data Pemesan Wisata
+              </h4>
+              <Badge
+                variant="outline"
+                className="text-[10px] h-4.5 px-1.5 font-medium bg-amber-50/50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+              >
+                B2B CRM &amp; Sewa
+              </Badge>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Pilih data penyewa terdaftar di CRM, tentukan nilai kontrak sewa, kontak PIC rombongan, dan titik penjemputan.
             </p>
           </div>
         </div>
+
         <Badge
           variant="outline"
-          className="bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800"
+          className="bg-amber-50/80 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800 self-start sm:self-auto shrink-0 font-medium text-[11px]"
         >
-          Paket Wisata
+          Khusus Wisata / Charter
         </Badge>
       </div>
 
@@ -115,12 +125,17 @@ export const CharterSection: React.FC<CharterSectionProps> = ({
           </p>
         </div>
 
-        <div>
-          <div className="h-5 flex items-center">
-            <Label className="text-xs font-semibold">
-              Total Nilai Kontrak Sewa (Rp) *
-            </Label>
-          </div>
+            <div>
+              <div className="h-5 flex items-center justify-between">
+                <Label className="text-xs font-semibold">
+                  Total Nilai Kontrak Sewa (Rp) *
+                </Label>
+                {(!totalPackagePrice || totalPackagePrice <= 0) && (
+                  <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1 animate-pulse">
+                    <AlertCircle className="w-3 h-3" /> Wajib diisi (&gt; Rp 0)
+                  </span>
+                )}
+              </div>
           <div className="relative mt-1.5">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground pointer-events-none">
               Rp
@@ -136,19 +151,26 @@ export const CharterSection: React.FC<CharterSectionProps> = ({
               onChange={onPriceChange}
               placeholder="0"
               disabled={isLocked || loading}
-              className="pl-9 h-10 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+              className={cn(
+                'pl-9 h-10 text-xs font-semibold transition-colors',
+                !totalPackagePrice || totalPackagePrice <= 0
+                  ? 'border-rose-400 focus-visible:ring-rose-400 text-rose-700 bg-rose-50/20 dark:bg-rose-950/20 dark:text-rose-300'
+                  : 'text-emerald-700 dark:text-emerald-400',
+              )}
             />
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1 truncate">
+          <p className="text-[11px] mt-1 truncate">
             {totalPackagePrice > 0 ? (
-              <>
+              <span className="text-muted-foreground">
                 Terformat:{' '}
                 <strong className="text-emerald-700 dark:text-emerald-400">
                   Rp {totalPackagePrice.toLocaleString('id-ID')},00
                 </strong>
-              </>
+              </span>
             ) : (
-              'Masukkan nominal angka tanpa titik'
+              <span className="text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1">
+                ⚠️ Nilai kontrak sewa wajib ditentukan (&gt; Rp 0) sebelum simpan/konfirmasi.
+              </span>
             )}
           </p>
         </div>

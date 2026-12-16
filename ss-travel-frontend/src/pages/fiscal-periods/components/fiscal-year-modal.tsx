@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { CalendarRange, Sparkles, Loader2 } from 'lucide-react';
 import type { CreateFiscalYearFormData } from '@/types';
@@ -120,12 +121,12 @@ export default function FiscalYearModal({
               <Label htmlFor="startDate" className="text-xs font-semibold">
                 Tanggal Mulai Fiskal
               </Label>
-              <Input
+              <DatePicker
                 id="startDate"
-                type="date"
                 value={formData.startDate}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, startDate: e.target.value }))
+                max={formData.endDate || undefined}
+                onChange={(val) =>
+                  setFormData((prev) => ({ ...prev, startDate: val }))
                 }
                 className="font-mono text-xs h-8.5"
                 required
@@ -137,12 +138,12 @@ export default function FiscalYearModal({
               <Label htmlFor="endDate" className="text-xs font-semibold">
                 Tanggal Akhir Fiskal
               </Label>
-              <Input
+              <DatePicker
                 id="endDate"
-                type="date"
                 value={formData.endDate}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, endDate: e.target.value }))
+                min={formData.startDate || undefined}
+                onChange={(val) =>
+                  setFormData((prev) => ({ ...prev, endDate: val }))
                 }
                 className="font-mono text-xs h-8.5"
                 required

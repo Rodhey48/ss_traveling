@@ -8,12 +8,12 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Gift, Building2, Landmark, CheckCircle2, AlertCircle } from 'lucide-react';
 import { ArService } from '@/services/ar.service';
 import { CashBankService } from '@/services/cash-bank.service';
-import { formatIndonesianDate } from '@/pages/spjs/finance/utils';
 import type { BankAccount, Spj } from '@/types';
 import { toast } from 'sonner';
 import { preventEnterSubmit } from '@/lib/utils';
@@ -304,16 +304,12 @@ export function PayCharterCashbackModal({
               <Label className="text-xs font-semibold text-foreground">
                 Tanggal Transfer Bank <span className="text-rose-500">*</span>
               </Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={paymentDate}
-                onChange={(e) => setPaymentDate(e.target.value)}
-                className="text-xs h-10 border-slate-300 dark:border-zinc-700"
+                onChange={setPaymentDate}
+                className="h-10"
                 required
               />
-              <span className="text-[10px] text-muted-foreground mt-1 block font-medium">
-                📅 {formatIndonesianDate(paymentDate)}
-              </span>
             </div>
           </div>
 

@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -397,17 +398,17 @@ export default function FareMatrixModal({
                 <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
                 Mulai Berlaku
               </Label>
-              <Input
+              <DatePicker
                 id="effectiveFrom"
-                type="date"
                 value={formData.effectiveFrom || ''}
-                onChange={(e) =>
+                onChange={(val) =>
                   setFormData((prev) => ({
                     ...prev,
-                    effectiveFrom: e.target.value,
+                    effectiveFrom: val,
                   }))
                 }
-                className="text-xs h-9 font-mono"
+                className="h-9"
+                inputClassName="text-xs h-9 font-mono"
                 disabled={loading}
               />
             </div>

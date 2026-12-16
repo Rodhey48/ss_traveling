@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import {
   Plus,
@@ -496,22 +497,20 @@ export function CreateGeneralArInvoiceModal({ open, onOpenChange, onSuccess }: P
 
             <div>
               <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Tanggal Invoice</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={invoiceDate}
-                onChange={(e) => setInvoiceDate(e.target.value)}
-                className="mt-1 h-10 bg-white dark:bg-slate-950 text-xs"
+                onChange={setInvoiceDate}
+                className="mt-1 h-10"
                 required
               />
             </div>
 
             <div>
               <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Jatuh Tempo Pembayaran</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="mt-1 h-10 bg-white dark:bg-slate-950 text-xs"
+                onChange={setDueDate}
+                className="mt-1 h-10"
                 required
               />
             </div>

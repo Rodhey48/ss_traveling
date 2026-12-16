@@ -24,6 +24,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { DatePicker } from '@/components/ui/date-picker';
 import type {
   CashAccount,
   BankAccount,
@@ -592,12 +593,11 @@ export default function CreatePettyCashModal({
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Tanggal Pengeluaran <span className="text-rose-500">*</span>
               </label>
-              <input
-                type="date"
+              <DatePicker
                 value={transactionDate}
-                onChange={(e) => setTransactionDate(e.target.value)}
+                onChange={setTransactionDate}
+                className="mt-1"
                 required
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               />
             </div>
           </div>

@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -600,27 +601,27 @@ export default function SchedulesPage() {
                       <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Rentang Tanggal:
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <Input
-                        type="date"
+                      <DatePicker
                         value={startDateFilter}
-                        onChange={(e) => {
-                          setStartDateFilter(e.target.value);
+                        onChange={(val) => {
+                          setStartDateFilter(val);
                           setPage(1);
                         }}
-                        className="h-8 text-xs w-33.75 px-2.5 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
-                        placeholder="Dari Tanggal"
+                        className="w-34"
+                        inputClassName="h-8 text-xs"
+                        placeholder="DD/MM/YYYY"
                       />
                       <span className="text-xs text-muted-foreground">s/d</span>
-                      <Input
-                        type="date"
+                      <DatePicker
                         min={startDateFilter}
                         value={endDateFilter}
-                        onChange={(e) => {
-                          setEndDateFilter(e.target.value);
+                        onChange={(val) => {
+                          setEndDateFilter(val);
                           setPage(1);
                         }}
-                        className="h-8 text-xs w-33.75 px-2.5 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
-                        placeholder="Sampai Tanggal"
+                        className="w-34"
+                        inputClassName="h-8 text-xs"
+                        placeholder="DD/MM/YYYY"
                       />
                     </div>
                   </div>

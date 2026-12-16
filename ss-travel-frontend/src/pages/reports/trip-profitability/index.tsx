@@ -2,6 +2,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Select,
   SelectContent,
@@ -318,23 +319,23 @@ export default function TripProfitabilityPage() {
           <div className="flex items-end gap-1.5">
             <label className="space-y-1 block">
               <span className="text-[11px] font-medium text-muted-foreground">Tanggal dari</span>
-              <Input
-                type="date"
+              <DatePicker
                 aria-label="Tanggal mulai profitabilitas"
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="h-8.5 text-xs w-36"
+                max={endDate || undefined}
+                onChange={setStartDate}
+                className="h-8.5 w-36 text-xs"
               />
             </label>
             <span className="text-muted-foreground text-xs pb-2">s/d</span>
             <label className="space-y-1 block">
               <span className="text-[11px] font-medium text-muted-foreground">Tanggal sampai</span>
-              <Input
-                type="date"
+              <DatePicker
                 aria-label="Tanggal akhir profitabilitas"
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="h-8.5 text-xs w-36"
+                min={startDate || undefined}
+                onChange={setEndDate}
+                className="h-8.5 w-36 text-xs"
               />
             </label>
           </div>

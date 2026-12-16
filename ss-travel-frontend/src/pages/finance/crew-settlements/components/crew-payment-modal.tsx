@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Select,
   SelectContent,
@@ -200,11 +201,11 @@ export const CrewPaymentModal: React.FC<CrewPaymentModalProps> = ({
                   Tanggal Pembayaran / Transfer{' '}
                   <span className="text-red-500">*</span>
                 </label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={paymentDate}
-                  onChange={(e) => setPaymentDate(e.target.value)}
+                  onChange={setPaymentDate}
                   className="h-9 text-xs font-mono"
+                  required
                 />
               </div>
               <div>
