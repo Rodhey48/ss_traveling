@@ -19,6 +19,19 @@ export const SpjService = {
     return response.data.data;
   },
 
+  previewNextNumber: async (params?: {
+    serviceType?: string;
+    departureDate?: string;
+  }): Promise<{
+    estimatedSpjNo: string;
+    documentType: string;
+    periodKey: string;
+    prefix: string;
+  }> => {
+    const response = await api.get('api/v1/spjs/preview-number', { params });
+    return response.data.data;
+  },
+
   createSpj: async (data: CreateSpjFormData): Promise<Spj> => {
     const response = await api.post('api/v1/spjs', data);
     return response.data.data;

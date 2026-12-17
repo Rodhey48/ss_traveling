@@ -252,6 +252,57 @@ export class SpjService {
     return spj;
   }
 
+  /**
+   * Mengambil estimasi nomor urut SPJ berikutnya tanpa mengubah counter sequence
+   */
+  async previewNextSpjNumber(
+    serviceType: TripServiceType = TripServiceType.AKAP,
+    departureDate?: string | Date,
+  ): Promise<{
+    estimatedSpjNo: string;
+    documentType: string;
+    periodKey: string;
+    prefix: string;
+  }> {
+    const targetDate = departureDate ? new Date(departureDate) : new Date();
+    const periodKey = this.getPeriodKey(targetDate);
+    let typePrefix = 'AKP';
+    if (serviceType === TripServiceType.WISATA) typePrefix = 'WIS';
+    else if (serviceType === TripServiceType.SHUTTLE) typePrefix = 'SHT';
+
+    const documentType = `SPJ_${serviceType}`;
+    const prefix = `SPJ/${typePrefix}/${periodKey}`;
+
+    const preview = await this.sequenceService.previewNextNumber(
+      documentType,
+      periodKey,
+      prefix,
+      4,
+    );
+
+    let estimatedSpjNo = preview.nextNumber;
+    let nextVal = preview.currentLastNumber + 1;
+
+    // Self-healing preview: jika nomor sudah pernah ada di DB, cari urutan berikutnya yang unik
+    let attempts = 0;
+    while (attempts < 20) {
+      const existing = await this.spjRepo.findOne({
+        where: { spjNo: estimatedSpjNo },
+      });
+      if (!existing) break;
+      nextVal++;
+      estimatedSpjNo = `${prefix}/${String(nextVal).padStart(4, '0')}`;
+      attempts++;
+    }
+
+    return {
+      estimatedSpjNo,
+      documentType,
+      periodKey,
+      prefix,
+    };
+  }
+
   async create(dto: CreateSpjDto): Promise<SpjEntity> {
     const vehicle = await this.vehicleRepo.findOne({
       where: { id: dto.vehicleId },

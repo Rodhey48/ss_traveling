@@ -12,8 +12,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { getVehicleColorStyles } from '@/lib/fleet-colors';
-import { preventEnterSubmit } from '@/lib/utils';
+import { cn, preventEnterSubmit } from '@/lib/utils';
 import { CrewRateService } from '@/services/crew-rate.service';
+import { SpjService } from '@/services/spj.service';
 import { TripScheduleService, type CustomCrewRatePayload } from '@/services/trip-schedule.service';
 import { UserService } from '@/services/user.service';
 import type { CrewRateRule, TripSchedule, User, Vehicle } from '@/types';
@@ -29,8 +30,10 @@ import {
   Lock,
   MapPin,
   RotateCcw,
+  RotateCw,
   Route,
   ShieldCheck,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -56,6 +59,8 @@ export default function ReviewPublishSpjModal({
   const [loading, setLoading] = useState(false);
   const [availableUsers, setAvailableUsers] = useState<User[]>([]);
   const [crewRules, setCrewRules] = useState<CrewRateRule[]>([]);
+  const [estimatedSpjNo, setEstimatedSpjNo] = useState<string | null>(null);
+  const [isFetchingPreview, setIsFetchingPreview] = useState(false);
 
   // State operasional (Armada & Kru dikunci murni dari jadwal dinas terkonfirmasi)
   const [notes, setNotes] = useState('');
@@ -215,14 +220,34 @@ export default function ReviewPublishSpjModal({
     }
   }, [systemRecommendedRates, isUserOverridden]);
 
+  const fetchSpjNumberPreview = React.useCallback(async () => {
+    if (!schedule) return;
+    setIsFetchingPreview(true);
+    try {
+      const res = await SpjService.previewNextNumber({
+        serviceType: schedule.serviceType,
+        departureDate: schedule.plannedDepartureAt || undefined,
+      });
+      if (res?.estimatedSpjNo) {
+        setEstimatedSpjNo(res.estimatedSpjNo);
+      }
+    } catch (err) {
+      console.warn('Gagal memuat estimasi nomor SPJ:', err);
+    } finally {
+      setIsFetchingPreview(false);
+    }
+  }, [schedule]);
+
   useEffect(() => {
     if (open && schedule) {
       setNotes(schedule.notes || '');
       setIsRoundTrip(schedule.serviceType === 'AKAP');
       setIsUserOverridden(false);
+      setEstimatedSpjNo(null);
+      fetchSpjNumberPreview();
       loadMasterData();
     }
-  }, [open, schedule]);
+  }, [open, schedule, fetchSpjNumberPreview]);
 
   const loadMasterData = async () => {
     try {
@@ -344,7 +369,7 @@ export default function ReviewPublishSpjModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-220 max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
+          <div className="border-b pb-3 pr-7 space-y-3">
             <div className="flex items-center gap-2.5">
               <span className="p-2 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                 <FileText className="w-5 h-5" />
@@ -359,51 +384,78 @@ export default function ReviewPublishSpjModal({
               </div>
             </div>
 
-            <Badge
-              variant="outline"
-              className="bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800 font-semibold text-[10px] self-start sm:self-auto"
-            >
-              Target Status: ISSUED (Siap Jalan)
-            </Badge>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge
+                variant="outline"
+                className="gap-1.5 bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+                Status setelah terbit: ISSUED
+              </Badge>
+              <Badge
+                variant="outline"
+                className={schedule.serviceType === 'AKAP'
+                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800'
+                  : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'}
+              >
+                {schedule.serviceType === 'AKAP' ? 'AKAP Reguler' : 'Sewa Wisata'}
+              </Badge>
+              <Badge variant="secondary" className="gap-1.5">
+                <Route className="h-3 w-3" /> {unitLabel}
+              </Badge>
+            </div>
           </div>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4 pt-1">
           {/* Header Preview Dokumen Fisik */}
-          <div className="p-3.5 rounded-xl border bg-muted/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-            <div>
-              <span className="text-[10px] text-muted-foreground block font-medium">
-                Nomor Urut Dokumen SPJ:
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 dark:border-emerald-900 dark:bg-emerald-950/20">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                Nomor dokumen SPJ
               </span>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="text-sm font-extrabold text-foreground tracking-wide font-mono text-emerald-700 dark:text-emerald-400">
-                  {spjPrefixPreview}
-                </span>
+              <div className="flex items-center gap-1.5">
                 <Badge
                   variant="outline"
-                  className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 font-semibold"
+                  className="gap-1 bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
                 >
-                  Sekuensial Otomatis Server
+                  {estimatedSpjNo ? (
+                    <>
+                      <Sparkles className="h-3 w-3 text-amber-500" />
+                      Estimasi server
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="h-3 w-3" />
+                      Otomatis server
+                    </>
+                  )}
                 </Badge>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={fetchSpjNumberPreview}
+                  disabled={isFetchingPreview}
+                  title="Perbarui estimasi nomor SPJ dari server"
+                  className="h-6 w-6 rounded-md hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300"
+                >
+                  <RotateCw className={cn('h-3.5 w-3.5', isFetchingPreview && 'animate-spin')} />
+                </Button>
               </div>
-              <span className="text-[10px] text-muted-foreground block mt-1">
-                Bersumber dari Jadwal: <strong>{schedule.scheduleNo}</strong> • Nomor resmi dialokasikan berurutan secara atomik oleh server database.
-              </span>
             </div>
-
-            <div className="flex items-center gap-2">
-              <Badge
-                className={
-                  schedule.serviceType === 'AKAP'
-                    ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                    : 'bg-amber-50 text-amber-700 border border-amber-200'
-                }
-              >
-                {schedule.serviceType === 'AKAP' ? 'Layanan AKAP Reguler' : 'Layanan Sewa Wisata'}
-              </Badge>
-              <Badge variant="secondary" className="font-semibold text-[10px]">
-                Basis Dinas: {unitLabel}
-              </Badge>
+            <div className="mt-1.5 break-all font-mono text-lg font-bold text-emerald-800 dark:text-emerald-300">
+              {estimatedSpjNo || spjPrefixPreview}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {estimatedSpjNo
+                ? 'Estimasi nomor urut riil terkini. Nomor resmi dipatenkan saat SPJ diterbitkan.'
+                : 'Format pratinjau. Nomor resmi diberikan saat SPJ diterbitkan.'}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-emerald-200/70 pt-2 text-xs dark:border-emerald-900">
+              <span className="text-muted-foreground">Jadwal asal</span>
+              <span className="font-mono font-semibold text-foreground">{schedule.scheduleNo}</span>
             </div>
           </div>
 

@@ -59,22 +59,30 @@ export class DocumentSequenceService {
   async previewNextNumber(
     documentType: string,
     periodKey: string,
+    prefix?: string,
+    padding = 4,
   ): Promise<{ nextNumber: string; currentLastNumber: number }> {
     const sequence = await this.sequenceRepo.findOne({
       where: { documentType, periodKey },
     });
 
     if (!sequence) {
+      const activePrefix = prefix || `${documentType}/${periodKey}`;
       return {
-        nextNumber: `${documentType}/${periodKey}/0001`,
+        nextNumber: `${activePrefix}/${'1'.padStart(padding, '0')}`,
         currentLastNumber: 0,
       };
     }
 
     const nextVal = sequence.lastNumber + 1;
-    const formatted = String(nextVal).padStart(sequence.padding || 4, '0');
+    const activePrefix =
+      sequence.prefix && sequence.prefix.trim() !== ''
+        ? sequence.prefix
+        : prefix || `${documentType}/${periodKey}`;
+    const activePadding = sequence.padding || padding;
+    const formatted = String(nextVal).padStart(activePadding, '0');
     return {
-      nextNumber: `${sequence.prefix}/${formatted}`,
+      nextNumber: `${activePrefix}/${formatted}`,
       currentLastNumber: sequence.lastNumber,
     };
   }

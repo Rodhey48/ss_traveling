@@ -2,6 +2,29 @@
 
 ## Phase 10: Production Cloud Infrastructure — GCP Cloud Run & Cloud SQL Deployment (Completed — 2026-12-14)
 
+### 2026-12-17: API Estimasi Nomor Urut SPJ Riil (Preview Sequence) & Integrasi Refresh Pratinjau di Modal Review SPJ
+- **Backend API & Service Penomoran Dokumen (`DocumentSequenceService` & `SpjService`)**:
+  - **Dukungan Prefix Dinamis pada `DocumentSequenceService.previewNextNumber`**:
+    * Menambahkan parameter opsional `prefix?: string` dan `padding = 4` agar kalkulasi estimasi sekuensial menghasilkan format dokumen yang tepat (misal `SPJ/AKP/2612/0006`) sekalipun baris counter periode tersebut belum pernah di-insert di tabel database.
+  - **Service Method `SpjService.previewNextSpjNumber`**:
+    * Mengkalkulasi `periodKey` (`YYMM`), prefix layanan (`AKP`, `WIS`, atau `SHT`), mengecek sekuensial terakhir dari database `document_sequences` tanpa meng-increment counter (*read-only*).
+    * Dilengkapi algoritma *self-healing* yang memverifikasi nomor ke tabel `spjs` sehingga jika nomor pernah terpakai dari seeder/migrasi lama, nomor estimasi otomatis melompat ke nomor urut berikutnya yang unik.
+  - **Endpoint Controller `GET /api/v1/spjs/preview-number`**:
+    * Ditempatkan sebelum `@Get(':id')` untuk mencegah routing collision di NestJS.
+    * Diproteksi hak akses `@RequireAnyPermissions('SPJ:read', 'SPJ:create', 'TripSchedules:read')` agar dispatcher dan staf operasional dapat melihat pratinjau nomor resmi tanpa memerlukan hak akses keuangan akuntansi (`Accounts:read`).
+  - **Pengujian Unit Backend (`spj.service.spec.ts`)**:
+    * Menambahkan test cases baru untuk memverifikasi estimasi sekuensial dan mekanisme self-healing duplikasi (21 tests passed, seluruh 42 suites / 369 tests backend lulus 100%).
+- **Frontend Service & Dialog Konfirmasi SPJ (`ReviewPublishSpjModal.tsx`)**:
+  - Menambahkan method `SpjService.previewNextNumber` di frontend service layer.
+  - Mengintegrasikan state `estimatedSpjNo` dan `isFetchingPreview` di modal konfirmasi penerbitan SPJ.
+  - Saat modal dibuka atau tanggal/layanan berubah, modal secara otomatis mengambil estimasi nomor urut riil dari server.
+  - Ditambahkan tombol **Refresh** (`RotateCw` icon dengan animasi spin) dan badge **"Estimasi server"** berikon `Sparkles` agar dispatcher dapat memperbarui estimasi nomor SPJ secara interaktif sewaktu-waktu.
+  - Memberikan fallback anggun (*graceful fallback*) ke format pola statis (`SPJ/AKP/YYMM/XXXX`) jika jaringan offline atau data belum termuat.
+- **Verifikasi Kualitas Penuh**:
+  - Backend unit tests: 42 test suites, 369 tests passed 100%.
+  - Backend NestJS build (`yarn build`): sukses 100% tanpa error.
+  - Frontend TypeScript & Vite build (`yarn build`): sukses 100% tanpa error maupun warning tipe.
+
 ### 2026-12-16: Master Data Tanggal Merah, Sinkronisasi API Libur Nasional (Timeout 5 Detik & Opsional) serta Integrasi Visual Kalender Dinas
 - **Master Data Tanggal Merah & Libur Nasional (`public_holidays`)**:
   - **Tabel & Migrasi PostgreSQL (`CreatePublicHolidays1794520000000`)**:

@@ -114,6 +114,10 @@ describe('SpjService', () => {
 
     sequenceService = {
       getNextDocumentNumber: jest.fn().mockResolvedValue('SPJ/AKP/2610/0001'),
+      previewNextNumber: jest.fn().mockResolvedValue({
+        nextNumber: 'SPJ/AKP/2610/0001',
+        currentLastNumber: 0,
+      }),
     };
 
     crewRatesService = {
@@ -390,6 +394,39 @@ describe('SpjService', () => {
       });
 
       expect(legRepo.save).toHaveBeenCalled();
+    });
+  });
+
+  describe('previewNextSpjNumber', () => {
+    it('harus mengembalikan estimasi nomor urut SPJ berikutnya', async () => {
+      sequenceService.previewNextNumber.mockResolvedValue({
+        nextNumber: 'SPJ/AKP/2612/0007',
+        currentLastNumber: 6,
+      });
+      spjRepo.findOne.mockResolvedValue(null);
+
+      const res = await service.previewNextSpjNumber(TripServiceType.AKAP);
+
+      expect(res.estimatedSpjNo).toBe('SPJ/AKP/2612/0007');
+      expect(res.documentType).toBe('SPJ_AKAP');
+      expect(sequenceService.previewNextNumber).toHaveBeenCalled();
+    });
+
+    it('harus melakukan self-healing jika nomor pratinjau sudah pernah terpakai di DB', async () => {
+      sequenceService.previewNextNumber.mockResolvedValue({
+        nextNumber: 'SPJ/AKP/2612/0001',
+        currentLastNumber: 0,
+      });
+      spjRepo.findOne
+        .mockResolvedValueOnce({ id: 'existing-1', spjNo: 'SPJ/AKP/2612/0001' })
+        .mockResolvedValueOnce(null);
+
+      const res = await service.previewNextSpjNumber(
+        TripServiceType.AKAP,
+        '2026-12-16T00:00:00.000Z',
+      );
+
+      expect(res.estimatedSpjNo).toBe('SPJ/AKP/2612/0002');
     });
   });
 });

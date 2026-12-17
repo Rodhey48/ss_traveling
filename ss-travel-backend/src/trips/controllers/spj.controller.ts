@@ -13,7 +13,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../@guards/roles/roles.guard';
 import { PermissionsGuard } from '../../@guards/permissions/permissions.guard';
-import { RequirePermissions } from '../../@guards/permissions/permissions.decorator';
+import {
+  RequirePermissions,
+  RequireAnyPermissions,
+} from '../../@guards/permissions/permissions.decorator';
 import { SpjService } from '../services/spj.service';
 import {
   CreateSpjDto,
@@ -23,6 +26,7 @@ import {
   UpdateSpjLegDto,
   ReopenSpjDto,
 } from '../../@dto/trips/spj.dto';
+import { TripServiceType } from '../../@models/trips/trip.enums';
 import { ResponseInterface } from '@interfaces';
 
 @ApiTags('SPJs')
@@ -43,6 +47,26 @@ export class SpjController {
       status: true,
       message: 'Daftar SPJ berhasil diambil',
       data: result,
+    };
+  }
+
+  @Get('preview-number')
+  @RequireAnyPermissions('SPJ:read', 'SPJ:create', 'TripSchedules:read')
+  @ApiOperation({
+    summary: 'Estimasi nomor urut SPJ berikutnya sebelum diterbitkan',
+  })
+  async previewNumber(
+    @Query('serviceType') serviceType?: TripServiceType,
+    @Query('departureDate') departureDate?: string,
+  ): Promise<ResponseInterface> {
+    const data = await this.spjService.previewNextSpjNumber(
+      serviceType || TripServiceType.AKAP,
+      departureDate,
+    );
+    return {
+      status: true,
+      message: 'Estimasi nomor dokumen SPJ berhasil didapatkan',
+      data,
     };
   }
 
