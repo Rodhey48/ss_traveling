@@ -387,26 +387,19 @@ describe('SPJ Financial Lifecycle & Income Statement (Laba Rugi) E2E Verificatio
         })
         .expect(201);
       agentTicketRevId = rev4.body.data.id;
-      expect(rev4.body.data.journalId).toBeDefined(); // Jurnal penjualan agen otomatis terposting
+      expect(rev4.body.data.status).toBe('DECLARED');
+      expect(rev4.body.data.journalId).toBeNull(); // Jurnal belum diposting saat draf di jalan
 
-      // Verifikasi integrasi Sub-Ledger AR dan AP otomatis terbentuk
-      const listRevs = await request(app.getHttpServer())
-        .get(`/api/v1/spjs/${spjId}/revenues`)
+      // Uji coba fitur EDIT draf tiket agen sebelum settlement (misal revisi catatan atau penyesuaian)
+      await request(app.getHttpServer())
+        .put(`/api/v1/spjs/revenues/${agentTicketRevId}`)
         .set('x-device-id', deviceId)
         .set('User-Agent', userAgent)
         .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          notes: '8 tiket loket agen terminal (Revisi catatan manifes kru)',
+        })
         .expect(200);
-
-      const agentTicketItem = listRevs.body.data.find(
-        (r: any) => r.id === agentTicketRevId,
-      );
-      expect(agentTicketItem).toBeDefined();
-      expect(agentTicketItem.arInvoice).toBeDefined();
-      expect(Number(agentTicketItem.arInvoice.totalAmount)).toBe(2000000);
-      expect(agentTicketItem.arInvoice.status).toBe('APPROVED');
-      expect(agentTicketItem.apInvoice).toBeDefined();
-      expect(Number(agentTicketItem.apInvoice.totalAmount)).toBe(160000);
-      expect(agentTicketItem.apInvoice.status).toBe('APPROVED');
     });
 
     it('Step 8: Harus mencatat hak kompensasi kru (Uang Makan Rp 400rb & Klaim Full Seat Bonus Rp 150rb)', async () => {

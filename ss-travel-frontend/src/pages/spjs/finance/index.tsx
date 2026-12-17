@@ -120,6 +120,7 @@ export default function SpjFinancePage() {
   const [selectedLegForMeal, setSelectedLegForMeal] = useState<any>(null);
   const [perpalModalOpen, setPerpalModalOpen] = useState(false);
   const [fullSeatModalOpen, setFullSeatModalOpen] = useState(false);
+  const [editingRevenue, setEditingRevenue] = useState<SpjRevenueDeclaration | null>(null);
 
   // Konfirmasi Pembatalan/Hapus Deklarasi Penerimaan
   const [revenueToDelete, setRevenueToDelete] = useState<SpjRevenueDeclaration | null>(null);
@@ -390,6 +391,23 @@ export default function SpjFinancePage() {
     const rev = revenues.find((r) => r.id === revenueId);
     if (!rev) return;
     setRevenueToDelete(rev);
+  };
+
+  const handleEditRevenue = (rev: SpjRevenueDeclaration) => {
+    if (spj?.financialStatus === 'SETTLED') {
+      toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penerimaan dikunci.');
+      return;
+    }
+    if (rev.status === 'VERIFIED') {
+      toast.error('Penerimaan telah diverifikasi kasir dan tidak dapat diubah.');
+      return;
+    }
+    setEditingRevenue(rev);
+    if (rev.declarationType === 'TICKET_AGENT' || rev.agentId) {
+      setAgentTicketModalOpen(true);
+    } else {
+      setRevenueFormOpen(true);
+    }
   };
 
   const executeDeleteRevenue = async () => {
@@ -683,6 +701,7 @@ export default function SpjFinancePage() {
                   toast.info('Tiket agen dicatat saat bus jalan (IN_PROGRESS) atau tiba di tujuan.');
                   return;
                 }
+                setEditingRevenue(null);
                 setAgentTicketModalOpen(true);
               }}
               onOpenRevenueForm={() => {
@@ -690,8 +709,10 @@ export default function SpjFinancePage() {
                   toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penambahan penerimaan dikunci.');
                   return;
                 }
+                setEditingRevenue(null);
                 setRevenueFormOpen(true);
               }}
+              onEditRevenue={handleEditRevenue}
               onDeleteRevenue={requestDeleteRevenue}
             />
           )}
@@ -809,11 +830,15 @@ export default function SpjFinancePage() {
       {/* ========================================================= */}
       <AgentTicketModal
         open={agentTicketModalOpen}
-        onOpenChange={setAgentTicketModalOpen}
+        onOpenChange={(open) => {
+          setAgentTicketModalOpen(open);
+          if (!open) setEditingRevenue(null);
+        }}
         spj={spj}
         allAgents={allAgents}
         seatClasses={seatClasses}
         bankAccounts={bankAccounts}
+        editingDeclaration={editingRevenue}
         onSuccess={() => {
           if (id) loadFinanceData(id);
         }}
@@ -887,11 +912,15 @@ export default function SpjFinancePage() {
 
       <RevenueFormModal
         open={revenueFormOpen}
-        onOpenChange={setRevenueFormOpen}
+        onOpenChange={(open) => {
+          setRevenueFormOpen(open);
+          if (!open) setEditingRevenue(null);
+        }}
         spjId={id}
         isWisata={isWisata}
         crewAssignments={spj.crewAssignments}
         legs={legsWithDynamicPax}
+        editingDeclaration={editingRevenue}
         onSuccess={() => {
           if (id) loadFinanceData(id);
         }}

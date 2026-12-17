@@ -38,10 +38,13 @@ import {
   SpjUjStatus,
   CrewAssignmentRole,
   SpjPaymentMethod,
+  SpjRevenueDeclarationType,
 } from '../../@models';
 import { AccountingPostingService } from '../../finance/services/accounting-posting.service';
 import { DocumentSequenceService } from '../../finance/services/document-sequence.service';
 import { CoordinationFeesService } from '../../finance/services/coordination-fees.service';
+import { SpjRevenueService } from '../../trips/services/spj-revenue.service';
+import { RestaurantSettlementsService } from '../../finance/services/restaurant-settlements.service';
 import { MoneyHelper } from '../../@common/helpers/money.helper';
 import { CreateSettlementDto, CashierFilterQueryDto } from '../../@dto/cashier';
 
@@ -122,6 +125,10 @@ export class CashierSettlementService {
     private readonly dataSource: DataSource,
     @Optional()
     private readonly coordinationFeesService?: CoordinationFeesService,
+    @Optional()
+    private readonly revenueService?: SpjRevenueService,
+    @Optional()
+    private readonly restaurantSettlementsService?: RestaurantSettlementsService,
   ) {}
 
   /**
@@ -790,19 +797,67 @@ export class CashierSettlementService {
 
         await manager.save(savedSettlement);
 
-        // 5. Update status deklarasi penerimaan SPJ menjadi VERIFIED
+        const effectiveJournalDate =
+          dto.journalDate ||
+          (spj.operationallyCompletedAt
+            ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
+            : spj.issuedAt
+              ? new Date(spj.issuedAt).toISOString().split('T')[0]
+              : new Date().toISOString().split('T')[0]);
+
+        // 5. Finalisasi pembukuan tiket agen ke GL & Update status deklarasi penerimaan menjadi VERIFIED
         const declarations =
           manager && typeof manager.find === 'function'
             ? await manager.find(SpjRevenueDeclarationEntity, {
                 where: { spjId: spj.id },
+                relations: ['agent', 'seatClass', 'spjLeg'],
               })
             : [];
         for (const decl of declarations) {
+          const isAgentTicket =
+            decl.declarationType === SpjRevenueDeclarationType.TICKET_AGENT ||
+            decl.declarationType === SpjRevenueDeclarationType.AGENT_DEPOSIT ||
+            !!decl.agentId;
+
+          if (isAgentTicket && !decl.journalId && this.revenueService) {
+            try {
+              decl.spj = spj;
+              await this.revenueService.finalizeAgentTicket(
+                decl,
+                cashierId,
+                manager,
+                effectiveJournalDate,
+              );
+            } catch (agentErr) {
+              console.error(
+                'Error finalizing agent ticket during settlement:',
+                agentErr,
+              );
+            }
+          }
+
           if (decl.status !== SpjRevenueDeclarationStatus.VERIFIED) {
             decl.status = SpjRevenueDeclarationStatus.VERIFIED;
             decl.verifiedBy = cashierId;
             decl.verifiedAt = new Date();
             await manager.save(decl);
+          }
+        }
+
+        // 5b. Finalisasi servis makan restoran mitra (akrual GL)
+        if (this.restaurantSettlementsService) {
+          try {
+            await this.restaurantSettlementsService.syncSpjMealAccruals(
+              spj.id,
+              cashierId,
+              effectiveJournalDate,
+              manager,
+            );
+          } catch (mealErr) {
+            console.error(
+              'Error syncing meal accruals during settlement:',
+              mealErr,
+            );
           }
         }
 
@@ -826,14 +881,6 @@ export class CashierSettlementService {
         }
 
         // 7. Posting Jurnal Rekonsiliasi SPJ Otomatis via AccountingPostingService
-        const effectiveJournalDate =
-          dto.journalDate ||
-          (spj.operationallyCompletedAt
-            ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
-            : spj.issuedAt
-              ? new Date(spj.issuedAt).toISOString().split('T')[0]
-              : new Date().toISOString().split('T')[0]);
-
         const journal = await this.postSettlementReconciliationJournal(
           savedSettlement,
           spj,
@@ -1175,7 +1222,11 @@ export class CashierSettlementService {
         totalKargoRev = Number(MoneyHelper.add(totalKargoRev, decl.amount));
       } else if (decl.type === 'CHARTER_CASH') {
         totalCharterRev = Number(MoneyHelper.add(totalCharterRev, decl.amount));
-      } else if ((decl as any).hasJournal) {
+      } else if (
+        (decl as any).hasJournal ||
+        decl.type === 'TICKET_AGENT' ||
+        decl.type === 'AGENT_DEPOSIT'
+      ) {
         // Tiket agen yang sudah terbentuk jurnal piutangnya: Kasir mengkredit Piutang Agen (12103)
         totalAgentTiketPiutangSettled = Number(
           MoneyHelper.add(totalAgentTiketPiutangSettled, decl.amount),

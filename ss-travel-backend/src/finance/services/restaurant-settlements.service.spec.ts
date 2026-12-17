@@ -141,42 +141,39 @@ describe('RestaurantSettlementsService', () => {
       );
 
       expect(mealRepo.create).toHaveBeenCalled();
-      expect(accountingPostingService.postJournal).toHaveBeenCalled();
+      // Jurnal tidak diposting prematur di jalan saat kupon dicatat
+      expect(accountingPostingService.postJournal).not.toHaveBeenCalled();
       expect(result).toBeDefined();
     });
 
-    it('harus memposting jurnal akrual dengan journalDate dari DTO atau tanggal operasional SPJ', async () => {
+    it('harus memposting jurnal akrual dengan journalDate dari DTO atau tanggal operasional SPJ saat syncSpjMealAccruals', async () => {
       spjRepo.findOne.mockResolvedValue({
         id: 'spj-date-01',
         spjNo: 'SPJ-202611-001',
         companyId: 'comp-1',
         operationallyCompletedAt: new Date('2026-11-28T22:00:00Z'),
-        legs: [{ id: 'leg-1', passengerCount: 20 }],
       });
 
-      restRepo.findOne.mockResolvedValue({
-        id: 'rm-1',
-        name: 'RM Taman Selera Subang',
-        ratePerPax: 25000,
-      });
-
-      legRepo.findOne.mockResolvedValue({ id: 'leg-1', passengerCount: 20 });
-      mealRepo.findOne.mockResolvedValue(null);
+      mealRepo.find.mockResolvedValue([
+        {
+          id: 'meal-rec-1',
+          totalAmount: 500000,
+          actualPax: 20,
+          ratePerPax: 25000,
+          restaurant: { id: 'rm-1', name: 'RM Taman Selera Subang' },
+          journalId: null,
+        },
+      ]);
 
       accountRepo.find.mockResolvedValue([
         { id: 'acc-51102', code: '51102', name: 'Beban Servis Makan' },
         { id: 'acc-21101', code: '21101', name: 'Utang Restoran Mitra' },
       ]);
 
-      await service.recordSpjMeal(
+      await service.syncSpjMealAccruals(
         'spj-date-01',
-        {
-          restaurantId: 'rm-1',
-          spjLegId: 'leg-1',
-          actualPax: 20,
-          journalDate: '2026-11-30',
-        },
-        'user-1',
+        'cashier-1',
+        '2026-11-30',
       );
 
       expect(accountingPostingService.postJournal).toHaveBeenCalled();

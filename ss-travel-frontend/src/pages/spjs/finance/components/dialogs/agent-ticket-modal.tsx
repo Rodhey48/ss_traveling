@@ -54,6 +54,7 @@ interface AgentTicketModalProps {
   allAgents: Agent[];
   seatClasses: SeatClass[];
   bankAccounts: BankAccount[];
+  editingDeclaration?: any | null;
   onSuccess: () => void;
 }
 
@@ -64,6 +65,7 @@ export default function AgentTicketModal({
   allAgents,
   seatClasses,
   bankAccounts,
+  editingDeclaration,
   onSuccess,
 }: AgentTicketModalProps) {
   // Navigation between Dialog A (Form) and Dialog B (Journal Preview)
@@ -230,42 +232,57 @@ export default function AgentTicketModal({
     if (open && spj) {
       setIsPreviewOpen(false);
       setFilterByLeg(true);
-      setAgentManifestRef('');
-      setAgentNotes('');
       setSubmitting(false);
       setFareMatrixInfo(null);
 
-      const defaultLeg = spj.legs?.[0];
-      const defaultLegId = defaultLeg?.id || '';
-      setAgentSpjLegId(defaultLegId);
-
-      const filtered = filterAgentsByRoute(defaultLeg, allAgents, true);
-      setFilteredAgents(filtered);
-
-      const initialAgent = filtered.length > 0 ? filtered[0] : (allAgents.length > 0 ? allAgents[0] : null);
-      const initialAgentId = initialAgent?.id || '';
-      setAgentId(initialAgentId);
-
-      const initialSettlement = initialAgent?.settlementType || 'CASH_TO_CREW';
-      setAgentSettlementType(initialSettlement);
-
-      const defaultBankId = bankAccounts.length > 0 ? bankAccounts[0].id : '';
-      setAgentBankAccId(defaultBankId);
-
-      const initialSeatClassId = seatClasses.length > 0 ? seatClasses[0].id : '';
-      setAgentSeatClassId(initialSeatClassId);
-
-      const initialTicketCount = 1;
-      setAgentTicketCount(initialTicketCount);
-
-      if (initialSeatClassId) {
-        fetchFareRate(defaultLegId, initialSeatClassId, initialAgentId, initialTicketCount);
+      if (editingDeclaration) {
+        setAgentSpjLegId(editingDeclaration.spjLegId || spj.legs?.[0]?.id || '');
+        setFilteredAgents(allAgents);
+        setAgentId(editingDeclaration.agentId || '');
+        setAgentSettlementType(editingDeclaration.settlementType || 'CASH_TO_CREW');
+        setAgentBankAccId(editingDeclaration.bankAccountId || (bankAccounts.length > 0 ? bankAccounts[0].id : ''));
+        setAgentSeatClassId(editingDeclaration.seatClassId || (seatClasses.length > 0 ? seatClasses[0].id : ''));
+        setAgentTicketCount(editingDeclaration.ticketCount || 1);
+        setAgentTicketPrice(String(editingDeclaration.ticketPrice || '250000'));
+        setAgentCommissionAmount(String(editingDeclaration.agentCommissionAmount || '0'));
+        setAgentManifestRef(editingDeclaration.sourceReference || '');
+        setAgentNotes(editingDeclaration.notes || '');
       } else {
-        setAgentTicketPrice('250000');
-        setAgentCommissionAmount('20000');
+        setAgentManifestRef('');
+        setAgentNotes('');
+
+        const defaultLeg = spj.legs?.[0];
+        const defaultLegId = defaultLeg?.id || '';
+        setAgentSpjLegId(defaultLegId);
+
+        const filtered = filterAgentsByRoute(defaultLeg, allAgents, true);
+        setFilteredAgents(filtered);
+
+        const initialAgent = filtered.length > 0 ? filtered[0] : (allAgents.length > 0 ? allAgents[0] : null);
+        const initialAgentId = initialAgent?.id || '';
+        setAgentId(initialAgentId);
+
+        const initialSettlement = initialAgent?.settlementType || 'CASH_TO_CREW';
+        setAgentSettlementType(initialSettlement);
+
+        const defaultBankId = bankAccounts.length > 0 ? bankAccounts[0].id : '';
+        setAgentBankAccId(defaultBankId);
+
+        const initialSeatClassId = seatClasses.length > 0 ? seatClasses[0].id : '';
+        setAgentSeatClassId(initialSeatClassId);
+
+        const initialTicketCount = 1;
+        setAgentTicketCount(initialTicketCount);
+
+        if (initialSeatClassId) {
+          fetchFareRate(defaultLegId, initialSeatClassId, initialAgentId, initialTicketCount);
+        } else {
+          setAgentTicketPrice('250000');
+          setAgentCommissionAmount('20000');
+        }
       }
     }
-  }, [open, spj]);
+  }, [open, spj, editingDeclaration]);
 
   const handleLegChange = (legId: string) => {
     setAgentSpjLegId(legId);
@@ -335,22 +352,39 @@ export default function AgentTicketModal({
 
     setSubmitting(true);
     try {
-      await SpjFinanceService.createRevenue(spj.id, {
-        declarationType: 'TICKET_AGENT' as SpjRevenueDeclarationType,
-        amount: grossTotal,
-        spjLegId: agentSpjLegId || undefined,
-        agentId,
-        seatClassId: agentSeatClassId || undefined,
-        ticketCount: count,
-        ticketPrice: cleanPrice,
-        agentCommissionAmount: cleanDots(agentCommissionAmount),
-        settlementType: agentSettlementType,
-        bankAccountId: agentSettlementType === 'BANK_TRANSFER' ? agentBankAccId : undefined,
-        sourceReference: agentManifestRef || `MNF-AGT-${count}PAX`,
-        notes: agentNotes || `Penjualan ${count} tiket oleh agen`,
-      });
+      if (editingDeclaration) {
+        await SpjFinanceService.updateRevenue(editingDeclaration.id, {
+          amount: grossTotal,
+          spjLegId: agentSpjLegId || undefined,
+          agentId,
+          seatClassId: agentSeatClassId || undefined,
+          ticketCount: count,
+          ticketPrice: cleanPrice,
+          agentCommissionAmount: cleanDots(agentCommissionAmount),
+          settlementType: agentSettlementType,
+          bankAccountId: agentSettlementType === 'BANK_TRANSFER' ? agentBankAccId : undefined,
+          sourceReference: agentManifestRef || `MNF-AGT-${count}PAX`,
+          notes: agentNotes || `Penjualan ${count} tiket oleh agen`,
+        });
+        toast.success(`Draf tiket agen '${selectedAgentObj?.name || 'Mitra'}' berhasil diperbarui!`);
+      } else {
+        await SpjFinanceService.createRevenue(spj.id, {
+          declarationType: 'TICKET_AGENT' as SpjRevenueDeclarationType,
+          amount: grossTotal,
+          spjLegId: agentSpjLegId || undefined,
+          agentId,
+          seatClassId: agentSeatClassId || undefined,
+          ticketCount: count,
+          ticketPrice: cleanPrice,
+          agentCommissionAmount: cleanDots(agentCommissionAmount),
+          settlementType: agentSettlementType,
+          bankAccountId: agentSettlementType === 'BANK_TRANSFER' ? agentBankAccId : undefined,
+          sourceReference: agentManifestRef || `MNF-AGT-${count}PAX`,
+          notes: agentNotes || `Penjualan ${count} tiket oleh agen`,
+        });
+        toast.success(`Draf tiket agen '${selectedAgentObj?.name || 'Mitra'}' (${count} Pax) berhasil dicatat!`);
+      }
 
-      toast.success('Penjualan tiket agen berhasil disimpan & jurnal otomatis terbentuk!');
       setIsPreviewOpen(false);
       onOpenChange(false);
       onSuccess();
@@ -382,10 +416,12 @@ export default function AgentTicketModal({
           <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20 shrink-0">
             <DialogTitle className="text-xl font-bold flex items-center gap-2.5 text-foreground">
               <Building2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-              Input Penjualan Tiket Mitra Agen
+              {editingDeclaration ? 'Edit Draf Penjualan Tiket Mitra Agen' : 'Input Penjualan Tiket Mitra Agen'}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground mt-1">
-              Pencatatan manifes tiket agen terminal/loket fisik atau Online OTA dengan perhitungan komisi otomatis &amp; kepatuhan pencatatan bruto.
+              {editingDeclaration
+                ? 'Perbarui data draf penjualan tiket agen. Perubahan ini akan otomatis memperbarui kuota manifes penumpang pada Leg SPJ.'
+                : 'Pencatatan manifes tiket agen terminal/loket fisik atau Online OTA dengan perhitungan komisi otomatis & kepatuhan pencatatan bruto.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -853,7 +889,10 @@ export default function AgentTicketModal({
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="w-4 h-4" /> Konfirmasi &amp; Simpan Transaksi
+                    <CheckCircle2 className="w-4 h-4" />{' '}
+                    {editingDeclaration
+                      ? 'Simpan Perubahan Draf'
+                      : 'Konfirmasi & Simpan Draf Transaksi'}
                   </>
                 )}
               </Button>

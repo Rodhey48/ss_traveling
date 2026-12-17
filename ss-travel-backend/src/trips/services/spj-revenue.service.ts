@@ -5,7 +5,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Repository, EntityManager } from 'typeorm';
 import {
   SpjEntity,
   SpjLegEntity,
@@ -22,6 +22,7 @@ import {
 } from '../../@models/trips';
 import {
   CreateSpjRevenueDeclarationDto,
+  UpdateSpjRevenueDeclarationDto,
   VerifySpjRevenueDeclarationDto,
 } from '../../@dto/trips/spj-revenue.dto';
 import { MoneyHelper } from '../../@common/helpers/money.helper';
@@ -284,234 +285,6 @@ export class SpjRevenueService {
       }
     }
 
-    // --- OTOMASI JURNAL PENJUALAN TIKET AGENT (Blueprint Skenario 1 & Addendum v1.7) ---
-    if (isAgentTicket && dto.agentId) {
-      try {
-        const isOnlineOta = agentEntity?.agentType === AgentType.ONLINE_OTA;
-        const piutangCode = isOnlineOta ? '12102' : '12103';
-
-        const accounts = await this.accountRepo.find({
-          where: {
-            code: In([piutangCode, '41101', '54101', '22101', '11121']),
-          },
-        });
-
-        const accMap = new Map<string, AccountEntity>();
-        for (const a of accounts) {
-          accMap.set(a.code, a);
-        }
-
-        const piutangAcc = accMap.get(piutangCode);
-        const revenueAcc = accMap.get('41101');
-        const commExpenseAcc = accMap.get('54101');
-        const commPayableAcc = accMap.get('22101');
-
-        if (piutangAcc && revenueAcc) {
-          const lines: any[] = [
-            {
-              accountId: piutangAcc.id,
-              debit: Number(amount),
-              credit: 0,
-              description: `Piutang Penjualan Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} (${dto.ticketCount || 1} Pax) SPJ ${spj.spjNo}`,
-              tripId: spj.id,
-              vehicleId: spj.vehicleId,
-              costCenterId: spj.costCenterId,
-              businessUnitId: spj.businessUnitId,
-              profitCenterId: spj.profitCenterId,
-            },
-            {
-              accountId: revenueAcc.id,
-              debit: 0,
-              credit: Number(amount),
-              description: `Pendapatan Tiket AKAP Bruto: ${agentEntity?.name || 'Mitra Agen'} (${dto.ticketCount || 1} Pax) SPJ ${spj.spjNo}`,
-              tripId: spj.id,
-              vehicleId: spj.vehicleId,
-              costCenterId: spj.costCenterId,
-              businessUnitId: spj.businessUnitId,
-              profitCenterId: spj.profitCenterId,
-            },
-          ];
-
-          // Jika ada komisi agen, tambahkan baris Beban Komisi (D) vs Utang Komisi (K)
-          if (
-            commExpenseAcc &&
-            commPayableAcc &&
-            MoneyHelper.toDecimal(agentCommission).gt(0)
-          ) {
-            lines.push(
-              {
-                accountId: commExpenseAcc.id,
-                debit: Number(agentCommission),
-                credit: 0,
-                description: `Beban Komisi Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} SPJ ${spj.spjNo}`,
-                tripId: spj.id,
-                vehicleId: spj.vehicleId,
-                costCenterId: spj.costCenterId,
-                businessUnitId: spj.businessUnitId,
-                profitCenterId: spj.profitCenterId,
-              },
-              {
-                accountId: commPayableAcc.id,
-                debit: 0,
-                credit: Number(agentCommission),
-                description: `Utang Komisi Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} SPJ ${spj.spjNo}`,
-                tripId: spj.id,
-                vehicleId: spj.vehicleId,
-                costCenterId: spj.costCenterId,
-                businessUnitId: spj.businessUnitId,
-                profitCenterId: spj.profitCenterId,
-              },
-            );
-          }
-
-          const effectiveJournalDate = spj.operationallyCompletedAt
-            ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
-            : spj.issuedAt
-              ? new Date(spj.issuedAt).toISOString().split('T')[0]
-              : new Date().toISOString().split('T')[0];
-
-          const jv = await this.accountingPostingService.postJournal(
-            {
-              journalDate: effectiveJournalDate,
-              sourceType: JournalSourceType.SPJ,
-              sourceId: savedDeclaration.id,
-              description: `Penjualan Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} SPJ ${spj.spjNo}`,
-              lines,
-              idempotencyKey: `SPJ-AGENT-REV-${savedDeclaration.id}`,
-            },
-            userId,
-          );
-
-          savedDeclaration.journalId = jv.id;
-          await this.revRepo.save(savedDeclaration);
-
-          // === OTOMASI PEMBUATAN SUB-LEDGER FINANCE (AR INVOICE & AP INVOICE) ===
-          const yearMonth = `${String(new Date().getFullYear()).slice(-2)}${String(
-            new Date().getMonth() + 1,
-          ).padStart(2, '0')}`;
-
-          // 1. Dokumen AR Invoice (Tagihan Penjualan Tiket ke Agen - Omzet Bruto)
-          try {
-            const invoiceNo =
-              await this.documentSequenceService.getNextDocumentNumber(
-                'AR_INVOICE',
-                yearMonth,
-                `INV/AR/${yearMonth}`,
-                4,
-                spj.companyId,
-              );
-
-            const arInvoice = this.arInvoiceRepo.create({
-              companyId: spj.companyId,
-              invoiceNo,
-              customerName: agentEntity?.name || 'Mitra Agen',
-              invoiceDate: new Date(),
-              dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // Tempo 7 hari
-              status: ArInvoiceStatus.APPROVED,
-              currency: 'IDR',
-              subtotal: Number(amount),
-              taxAmount: 0,
-              totalAmount: Number(amount),
-              paidAmount: 0,
-              sourceType: isOnlineOta
-                ? ArSourceType.OTA_SETTLEMENT
-                : ArSourceType.OTHER,
-              sourceId: savedDeclaration.id,
-              settlementType: settlementType,
-              tripId: spj.id,
-              arAccountId: piutangAcc.id,
-              isDownPayment: false,
-              notes: `Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} (${dto.ticketCount || 1} Pax) SPJ ${spj.spjNo} [${settlementType}]`,
-              journalEntryId: jv.id,
-            });
-            const savedAr = await this.arInvoiceRepo.save(arInvoice);
-
-            const arLine = this.arLineRepo.create({
-              invoiceId: savedAr.id,
-              lineNo: 1,
-              description: `Penjualan ${dto.ticketCount || 1} Tiket AKAP - ${agentEntity?.name || 'Mitra Agen'} (${spj.spjNo})`,
-              accountId: revenueAcc.id,
-              qty: dto.ticketCount || 1,
-              unitPrice:
-                Number(dto.ticketPrice || 0) ||
-                Number(amount) / (dto.ticketCount || 1),
-              amount: Number(amount),
-              tripId: spj.id,
-              vehicleId: spj.vehicleId,
-            });
-            await this.arLineRepo.save(arLine);
-          } catch (arErr) {
-            console.error(
-              'Error generating AR Invoice for agent ticket:',
-              arErr,
-            );
-          }
-
-          // 2. Dokumen AP Invoice (Tagihan Utang Komisi Agen) jika ada komisi
-          if (
-            MoneyHelper.toDecimal(agentCommission).gt(0) &&
-            commPayableAcc &&
-            commExpenseAcc
-          ) {
-            try {
-              const billNo =
-                await this.documentSequenceService.getNextDocumentNumber(
-                  'AP_INVOICE',
-                  yearMonth,
-                  `BILL/${yearMonth}`,
-                  4,
-                  spj.companyId,
-                );
-
-              const apInvoice = this.apInvoiceRepo.create({
-                companyId: spj.companyId,
-                billNo,
-                vendorInvoiceNo: dto.sourceReference || undefined,
-                vendorType: ApVendorType.AGENT,
-                vendorId: agentEntity?.id,
-                vendorName: agentEntity?.name || 'Mitra Agen',
-                invoiceDate: new Date(),
-                dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // Tempo 30 hari
-                status: ApInvoiceStatus.APPROVED,
-                currency: 'IDR',
-                subtotal: Number(agentCommission),
-                taxAmount: 0,
-                totalAmount: Number(agentCommission),
-                paidAmount: 0,
-                sourceType: ApSourceType.AGENT_COMMISSION,
-                sourceId: savedDeclaration.id,
-                apAccountId: commPayableAcc.id,
-                notes: `Hak Komisi Agen: ${agentEntity?.name || 'Mitra Agen'} (${dto.ticketCount || 1} Pax) SPJ ${spj.spjNo}`,
-                journalEntryId: jv.id,
-              });
-              const savedAp = await this.apInvoiceRepo.save(apInvoice);
-
-              const apLine = this.apLineRepo.create({
-                invoiceId: savedAp.id,
-                lineNo: 1,
-                description: `Hak Komisi ${dto.ticketCount || 1} Tiket AKAP - ${agentEntity?.name || 'Mitra Agen'} (${spj.spjNo})`,
-                accountId: commExpenseAcc.id,
-                qty: dto.ticketCount || 1,
-                unitPrice: Number(agentCommission) / (dto.ticketCount || 1),
-                amount: Number(agentCommission),
-                tripId: spj.id,
-                vehicleId: spj.vehicleId,
-              });
-              await this.apLineRepo.save(apLine);
-            } catch (apErr) {
-              console.error(
-                'Error generating AP Invoice for agent commission:',
-                apErr,
-              );
-            }
-          }
-        }
-      } catch (err) {
-        // Log jurnal error tanpa membatalkan simpan data deklarasi agar operasional tidak crash
-        console.error('Error posting automatic agent ticket journal:', err);
-      }
-    }
-
     if (savedDeclaration.spjLegId) {
       await this.updateLegPassengerCount(savedDeclaration.spjLegId);
     }
@@ -531,6 +304,438 @@ export class SpjRevenueService {
     }
 
     return savedDeclaration;
+  }
+
+  /**
+   * Perbarui / koreksi draf deklarasi penerimaan tiket / kargo
+   */
+  async update(
+    declarationId: string,
+    dto: UpdateSpjRevenueDeclarationDto,
+    userId: string,
+  ): Promise<SpjRevenueDeclarationEntity> {
+    const declaration = await this.revRepo.findOne({
+      where: { id: declarationId },
+      relations: ['spj', 'spj.crewAssignments'],
+    });
+
+    if (!declaration) {
+      throw new NotFoundException(
+        `Deklarasi penerimaan ID '${declarationId}' tidak ditemukan.`,
+      );
+    }
+
+    if (declaration.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException(
+        'Tidak dapat mengubah penerimaan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
+    }
+
+    if (declaration.status === SpjRevenueDeclarationStatus.VERIFIED) {
+      throw new BadRequestException(
+        'Tidak dapat mengubah penerimaan yang sudah diverifikasi oleh Kasir Pool.',
+      );
+    }
+
+    // 1. Sinkronisasi kuota penumpang pada Leg jika spjLegId atau ticketCount berubah
+    const oldLegId = declaration.spjLegId;
+    const oldTicketCount = Number(declaration.ticketCount || 0);
+    const newLegId = dto.spjLegId !== undefined ? dto.spjLegId : oldLegId;
+    const newTicketCount =
+      dto.ticketCount !== undefined ? Number(dto.ticketCount) : oldTicketCount;
+
+    // 2. Jika deklarasi kargo, update hak komisi kru terkait jika ada
+    const newAmount = dto.amount !== undefined ? dto.amount : declaration.amount;
+    const isCargo =
+      declaration.declarationType ===
+        SpjRevenueDeclarationType.CARGO_MOTORCYCLE ||
+      declaration.declarationType === SpjRevenueDeclarationType.CARGO_BOX;
+
+    if (isCargo) {
+      const newPct =
+        dto.crewCommissionPercentage !== undefined
+          ? dto.crewCommissionPercentage
+          : declaration.crewCommissionPercentage;
+      let newCommAmount =
+        dto.crewCommissionAmount !== undefined
+          ? dto.crewCommissionAmount
+          : declaration.crewCommissionAmount;
+
+      if (!newCommAmount && newPct && MoneyHelper.isGreaterThan(newAmount, 0)) {
+        newCommAmount = MoneyHelper.mul(
+          newAmount,
+          MoneyHelper.div(newPct, 100),
+        );
+      }
+
+      declaration.crewCommissionPercentage = newPct;
+      declaration.crewCommissionAmount = newCommAmount;
+
+      try {
+        const linkedMeal = await this.mealPaymentRepo.findOne({
+          where: {
+            spjId: declaration.spjId,
+            paymentCategory: CrewMealPaymentCategory.CARGO_COMMISSION,
+            status: CrewMealPaymentStatus.PENDING,
+          },
+        });
+        if (linkedMeal && newCommAmount) {
+          linkedMeal.amount = MoneyHelper.toAmount(newCommAmount);
+          if (dto.recipientCrewAssignmentId) {
+            linkedMeal.crewAssignmentId = dto.recipientCrewAssignmentId;
+            const crewAssign = declaration.spj?.crewAssignments?.find(
+              (c) => c.id === dto.recipientCrewAssignmentId,
+            );
+            if (crewAssign?.crewId) linkedMeal.crewId = crewAssign.crewId;
+          }
+          await this.mealPaymentRepo.save(linkedMeal);
+        }
+      } catch (cargoErr) {
+        console.error('Error updating linked cargo commission:', cargoErr);
+      }
+    }
+
+    // 3. Update field-field pada declaration
+    if (dto.spjLegId !== undefined) declaration.spjLegId = dto.spjLegId;
+    if (dto.amount !== undefined) declaration.amount = dto.amount;
+    if (dto.sourceReference !== undefined)
+      declaration.sourceReference = dto.sourceReference;
+    if (dto.cargoSenderName !== undefined)
+      declaration.cargoSenderName = dto.cargoSenderName;
+    if (dto.cargoSenderPhone !== undefined)
+      declaration.cargoSenderPhone = dto.cargoSenderPhone;
+    if (dto.cargoReceiverName !== undefined)
+      declaration.cargoReceiverName = dto.cargoReceiverName;
+    if (dto.cargoReceiverPhone !== undefined)
+      declaration.cargoReceiverPhone = dto.cargoReceiverPhone;
+    if (dto.cargoItemDescription !== undefined)
+      declaration.cargoItemDescription = dto.cargoItemDescription;
+    if (dto.agentId !== undefined) declaration.agentId = dto.agentId;
+    if (dto.seatClassId !== undefined)
+      declaration.seatClassId = dto.seatClassId;
+    if (dto.ticketCount !== undefined)
+      declaration.ticketCount = dto.ticketCount;
+    if (dto.ticketPrice !== undefined)
+      declaration.ticketPrice = dto.ticketPrice;
+    if (dto.agentCommissionAmount !== undefined)
+      declaration.agentCommissionAmount = dto.agentCommissionAmount;
+    if (dto.settlementType !== undefined)
+      declaration.settlementType = dto.settlementType;
+    if (dto.bankAccountId !== undefined)
+      declaration.bankAccountId = dto.bankAccountId;
+    if (dto.notes !== undefined) declaration.notes = dto.notes;
+
+    const saved = await this.revRepo.save(declaration);
+
+    if (oldLegId) {
+      await this.updateLegPassengerCount(oldLegId);
+    }
+    if (newLegId && newLegId !== oldLegId) {
+      await this.updateLegPassengerCount(newLegId);
+    }
+
+    if (this.coordinationFeesService) {
+      try {
+        await this.coordinationFeesService.syncSpjCoordinationFees(
+          declaration.spjId,
+          userId,
+        );
+      } catch (syncErr) {
+        console.error(
+          'Error auto-syncing coordination fees on revenue update:',
+          syncErr,
+        );
+      }
+    }
+
+    return saved;
+  }
+
+  /**
+   * Finalisasi pembukuan tiket agen saat kasir pool menyelesaikan SPJ (SETTLED)
+   * Memposting Jurnal Akrual Resmi ke GL dan Menerbitkan AR Invoice & AP Invoice
+   */
+  async finalizeAgentTicket(
+    declaration: SpjRevenueDeclarationEntity,
+    cashierId: string,
+    manager?: EntityManager,
+    explicitJournalDate?: string,
+  ): Promise<{ journalId?: string; arInvoiceId?: string; apInvoiceId?: string }> {
+    if (declaration.journalId) {
+      return { journalId: declaration.journalId };
+    }
+
+    const isAgentTicket =
+      declaration.declarationType === SpjRevenueDeclarationType.TICKET_AGENT ||
+      declaration.declarationType === SpjRevenueDeclarationType.AGENT_DEPOSIT ||
+      !!declaration.agentId;
+    if (!isAgentTicket || !declaration.agentId) {
+      return {};
+    }
+
+    const spj =
+      declaration.spj ||
+      (await this.spjRepo.findOne({ where: { id: declaration.spjId } }));
+    if (!spj) return {};
+
+    const agentEntity = await this.agentRepo.findOne({
+      where: { id: declaration.agentId },
+    });
+
+    const isOnlineOta = agentEntity?.agentType === AgentType.ONLINE_OTA;
+    const piutangCode = isOnlineOta ? '12102' : '12103';
+
+    const accounts = await this.accountRepo.find({
+      where: {
+        code: In([piutangCode, '41101', '54101', '22101', '11121']),
+      },
+    });
+
+    const accMap = new Map<string, AccountEntity>();
+    for (const a of accounts) {
+      accMap.set(a.code, a);
+    }
+
+    const piutangAcc = accMap.get(piutangCode);
+    const revenueAcc = accMap.get('41101');
+    const commExpenseAcc = accMap.get('54101');
+    const commPayableAcc = accMap.get('22101');
+
+    if (!piutangAcc || !revenueAcc) return {};
+
+    const amount = Number(declaration.amount);
+    const agentCommission = Number(declaration.agentCommissionAmount || 0);
+
+    const lines: any[] = [
+      {
+        accountId: piutangAcc.id,
+        debit: amount,
+        credit: 0,
+        description: `Piutang Penjualan Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} (${declaration.ticketCount || 1} Pax) SPJ ${spj.spjNo}`,
+        tripId: spj.id,
+        vehicleId: spj.vehicleId,
+        costCenterId: spj.costCenterId,
+        businessUnitId: spj.businessUnitId,
+        profitCenterId: spj.profitCenterId,
+      },
+      {
+        accountId: revenueAcc.id,
+        debit: 0,
+        credit: amount,
+        description: `Pendapatan Tiket AKAP Bruto: ${agentEntity?.name || 'Mitra Agen'} (${declaration.ticketCount || 1} Pax) SPJ ${spj.spjNo}`,
+        tripId: spj.id,
+        vehicleId: spj.vehicleId,
+        costCenterId: spj.costCenterId,
+        businessUnitId: spj.businessUnitId,
+        profitCenterId: spj.profitCenterId,
+      },
+    ];
+
+    if (
+      commExpenseAcc &&
+      commPayableAcc &&
+      MoneyHelper.toDecimal(agentCommission).gt(0)
+    ) {
+      lines.push(
+        {
+          accountId: commExpenseAcc.id,
+          debit: agentCommission,
+          credit: 0,
+          description: `Beban Komisi Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} SPJ ${spj.spjNo}`,
+          tripId: spj.id,
+          vehicleId: spj.vehicleId,
+          costCenterId: spj.costCenterId,
+          businessUnitId: spj.businessUnitId,
+          profitCenterId: spj.profitCenterId,
+        },
+        {
+          accountId: commPayableAcc.id,
+          debit: 0,
+          credit: agentCommission,
+          description: `Utang Komisi Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} SPJ ${spj.spjNo}`,
+          tripId: spj.id,
+          vehicleId: spj.vehicleId,
+          costCenterId: spj.costCenterId,
+          businessUnitId: spj.businessUnitId,
+          profitCenterId: spj.profitCenterId,
+        },
+      );
+    }
+
+    const effectiveJournalDate =
+      explicitJournalDate ||
+      (spj.operationallyCompletedAt
+        ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
+        : spj.issuedAt
+          ? new Date(spj.issuedAt).toISOString().split('T')[0]
+          : new Date().toISOString().split('T')[0]);
+
+    const jv = await this.accountingPostingService.postJournal(
+      {
+        journalDate: effectiveJournalDate,
+        sourceType: JournalSourceType.SPJ,
+        sourceId: declaration.id,
+        description: `Penjualan Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} SPJ ${spj.spjNo}`,
+        lines,
+        idempotencyKey: `SPJ-AGENT-REV-${declaration.id}`,
+      },
+      cashierId,
+      manager,
+    );
+
+    declaration.journalId = jv.id;
+    if (manager) {
+      await manager.save(declaration);
+    } else {
+      await this.revRepo.save(declaration);
+    }
+
+    // AR Invoice
+    const yearMonth = `${String(new Date().getFullYear()).slice(-2)}${String(
+      new Date().getMonth() + 1,
+    ).padStart(2, '0')}`;
+
+    let savedAr: any = null;
+    let savedAp: any = null;
+
+    try {
+      const invoiceNo =
+        await this.documentSequenceService.getNextDocumentNumber(
+          'AR_INVOICE',
+          yearMonth,
+          `INV/AR/${yearMonth}`,
+          4,
+          spj.companyId,
+          manager,
+        );
+
+      const isCashToCrew =
+        declaration.settlementType === AgentSettlementType.CASH_TO_CREW;
+      const isBankTransfer =
+        declaration.settlementType === AgentSettlementType.BANK_TRANSFER;
+
+      const arInvoice = this.arInvoiceRepo.create({
+        companyId: spj.companyId,
+        invoiceNo,
+        customerName: agentEntity?.name || 'Mitra Agen',
+        invoiceDate: new Date(),
+        dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        status:
+          isCashToCrew || isBankTransfer
+            ? ArInvoiceStatus.PAID
+            : ArInvoiceStatus.APPROVED,
+        currency: 'IDR',
+        subtotal: amount,
+        taxAmount: 0,
+        totalAmount: amount,
+        paidAmount: isCashToCrew || isBankTransfer ? amount : 0,
+        sourceType: isOnlineOta
+          ? ArSourceType.OTA_SETTLEMENT
+          : ArSourceType.OTHER,
+        sourceId: declaration.id,
+        settlementType: declaration.settlementType,
+        tripId: spj.id,
+        arAccountId: piutangAcc.id,
+        isDownPayment: false,
+        notes: `Tiket Agen: ${agentEntity?.name || 'Mitra Agen'} (${declaration.ticketCount || 1} Pax) SPJ ${spj.spjNo} [${declaration.settlementType}]`,
+        journalEntryId: jv.id,
+      });
+
+      savedAr = manager
+        ? await manager.save(arInvoice)
+        : await this.arInvoiceRepo.save(arInvoice);
+
+      const arLine = this.arLineRepo.create({
+        invoiceId: savedAr.id,
+        lineNo: 1,
+        description: `Penjualan ${declaration.ticketCount || 1} Tiket AKAP - ${agentEntity?.name || 'Mitra Agen'} (${spj.spjNo})`,
+        accountId: revenueAcc.id,
+        qty: declaration.ticketCount || 1,
+        unitPrice:
+          Number(declaration.ticketPrice || 0) ||
+          amount / (declaration.ticketCount || 1),
+        amount: amount,
+        tripId: spj.id,
+        vehicleId: spj.vehicleId,
+      });
+      if (manager) {
+        await manager.save(arLine);
+      } else {
+        await this.arLineRepo.save(arLine);
+      }
+    } catch (arErr) {
+      console.error('Error generating AR Invoice during settlement:', arErr);
+    }
+
+    // AP Invoice
+    if (
+      MoneyHelper.toDecimal(agentCommission).gt(0) &&
+      commPayableAcc &&
+      commExpenseAcc
+    ) {
+      try {
+        const billNo =
+          await this.documentSequenceService.getNextDocumentNumber(
+            'AP_INVOICE',
+            yearMonth,
+            `BILL/${yearMonth}`,
+            4,
+            spj.companyId,
+            manager,
+          );
+
+        const apInvoice = this.apInvoiceRepo.create({
+          companyId: spj.companyId,
+          billNo,
+          vendorInvoiceNo: declaration.sourceReference || undefined,
+          vendorType: ApVendorType.AGENT,
+          vendorId: agentEntity?.id,
+          vendorName: agentEntity?.name || 'Mitra Agen',
+          invoiceDate: new Date(),
+          dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          status: ApInvoiceStatus.APPROVED,
+          currency: 'IDR',
+          subtotal: agentCommission,
+          taxAmount: 0,
+          totalAmount: agentCommission,
+          paidAmount: 0,
+          sourceType: ApSourceType.AGENT_COMMISSION,
+          sourceId: declaration.id,
+          apAccountId: commPayableAcc.id,
+          notes: `Hak Komisi Agen: ${agentEntity?.name || 'Mitra Agen'} (${declaration.ticketCount || 1} Pax) SPJ ${spj.spjNo}`,
+          journalEntryId: jv.id,
+        });
+
+        savedAp = manager
+          ? await manager.save(apInvoice)
+          : await this.apInvoiceRepo.save(apInvoice);
+
+        const apLine = this.apLineRepo.create({
+          invoiceId: savedAp.id,
+          lineNo: 1,
+          description: `Hak Komisi ${declaration.ticketCount || 1} Tiket AKAP - ${agentEntity?.name || 'Mitra Agen'} (${spj.spjNo})`,
+          accountId: commExpenseAcc.id,
+          qty: declaration.ticketCount || 1,
+          unitPrice: agentCommission / (declaration.ticketCount || 1),
+          amount: agentCommission,
+          tripId: spj.id,
+          vehicleId: spj.vehicleId,
+        });
+        if (manager) {
+          await manager.save(apLine);
+        } else {
+          await this.apLineRepo.save(apLine);
+        }
+      } catch (apErr) {
+        console.error('Error generating AP Invoice during settlement:', apErr);
+      }
+    }
+
+    return {
+      journalId: jv.id,
+      arInvoiceId: savedAr?.id,
+      apInvoiceId: savedAp?.id,
+    };
   }
 
   /**

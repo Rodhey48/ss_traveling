@@ -31,6 +31,7 @@ interface RevenueFormModalProps {
   isWisata?: boolean;
   crewAssignments?: any[];
   legs?: any[];
+  editingDeclaration?: any | null;
   onSuccess: () => void;
 }
 
@@ -41,6 +42,7 @@ export default function RevenueFormModal({
   isWisata = false,
   crewAssignments = [],
   legs = [],
+  editingDeclaration,
   onSuccess,
 }: RevenueFormModalProps) {
   const [revType, setRevType] = useState<SpjRevenueDeclarationType>(
@@ -64,18 +66,27 @@ export default function RevenueFormModal({
 
   useEffect(() => {
     if (open) {
-      setRevType(isWisata ? 'CHARTER_CASH' : 'CARGO_MOTORCYCLE');
-      if (legs && legs.length > 0) {
-        setRevLegId(legs[0].id);
-      }
-      if (crewAssignments && crewAssignments.length > 0) {
-        const defaultDriver = crewAssignments.find((c) => c.role === 'DRIVER') || crewAssignments[0];
-        if (defaultDriver) {
-          setRevRecipientCrewAssignmentId(defaultDriver.id);
-        }
+      if (editingDeclaration) {
+        setRevType(editingDeclaration.declarationType);
+        setRevLegId(editingDeclaration.spjLegId || (legs && legs.length > 0 ? legs[0].id : ''));
+        setRevTicketCount(editingDeclaration.ticketCount || 1);
+        setRevTicketPrice(formatNumberWithDots(String(editingDeclaration.ticketPrice || '250000')));
+        setRevAmount(formatNumberWithDots(String(editingDeclaration.amount || '0')));
+        setRevRef(editingDeclaration.sourceReference || '');
+        setRevCargoCommissionPct(editingDeclaration.crewCommissionPercentage || '20.00');
+        setRevCargoCommissionAmount(formatNumberWithDots(String(editingDeclaration.crewCommissionAmount || '0')));
+        setRevRecipientCrewAssignmentId(editingDeclaration.recipientCrewAssignmentId || '');
+        setRevSenderName(editingDeclaration.cargoSenderName || '');
+        setRevSenderPhone(editingDeclaration.cargoSenderPhone || '');
+        setRevReceiverName(editingDeclaration.cargoReceiverName || '');
+        setRevReceiverPhone(editingDeclaration.cargoReceiverPhone || '');
+        setRevItemDesc(editingDeclaration.cargoItemDescription || '');
+        setRevNotes(editingDeclaration.notes || '');
+      } else {
+        resetForm();
       }
     }
-  }, [open, isWisata, crewAssignments, legs]);
+  }, [open, editingDeclaration, isWisata, crewAssignments, legs]);
 
   const resetForm = () => {
     setRevAmount('');
@@ -119,7 +130,7 @@ export default function RevenueFormModal({
       const isCargo = revType === 'CARGO_MOTORCYCLE' || revType === 'CARGO_BOX';
       const isTicketCash = revType === 'TICKET_CASH';
 
-      await SpjFinanceService.createRevenue(spjId, {
+      const payload = {
         declarationType: revType,
         amount: cleanDots(revAmount),
         sourceReference: revRef,
@@ -135,8 +146,16 @@ export default function RevenueFormModal({
         ticketCount: isTicketCash ? Number(revTicketCount) || 1 : undefined,
         ticketPrice: isTicketCash ? cleanDots(revTicketPrice) : undefined,
         notes: revNotes,
-      });
-      toast.success('Deklarasi penerimaan kas kru berhasil dicatat!');
+      };
+
+      if (editingDeclaration) {
+        await SpjFinanceService.updateRevenue(editingDeclaration.id, payload);
+        toast.success('Draf penerimaan kas kru berhasil diperbarui!');
+      } else {
+        await SpjFinanceService.createRevenue(spjId, payload);
+        toast.success('Deklarasi penerimaan kas kru berhasil dicatat!');
+      }
+
       onOpenChange(false);
       resetForm();
       onSuccess();

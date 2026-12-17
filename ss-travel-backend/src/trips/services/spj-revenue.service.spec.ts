@@ -9,6 +9,7 @@ import {
   SpjCrewAssignmentEntity,
   SpjRevenueDeclarationType,
   SpjRevenueDeclarationStatus,
+  SpjFinancialStatus,
   CrewMealPaymentCategory,
   CrewAssignmentRole,
 } from '../../@models/trips';
@@ -230,9 +231,67 @@ describe('SpjRevenueService', () => {
       );
 
       expect(agentRepo.findOne).toHaveBeenCalledWith({ where: { id: 'agent-1' } });
-      expect(postingService.postJournal).toHaveBeenCalled();
+      // Jurnal tidak lagi diposting saat create (draf operasional, diposting saat settlement)
+      expect(postingService.postJournal).not.toHaveBeenCalled();
       expect(revRepo.save).toHaveBeenCalled();
       expect(result).toBeDefined();
+    });
+
+    it('harus memposting jurnal dan AR/AP saat finalizeAgentTicket dipanggil pada saat settlement', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-1',
+        spjNo: 'SPJ/AKAP/2611/0001',
+        companyId: 'comp-1',
+      });
+      accountRepo.find.mockResolvedValue([
+        { id: 'acc-12103', code: '12103' },
+        { id: 'acc-41101', code: '41101' },
+        { id: 'acc-54101', code: '54101' },
+        { id: 'acc-22101', code: '22101' },
+      ]);
+      agentRepo.findOne.mockResolvedValue({
+        id: 'agent-1',
+        name: 'Agen Lebak Bulus',
+        agentType: AgentType.OFFLINE,
+      });
+
+      const decl: any = {
+        id: 'rev-agent-1',
+        spjId: 'spj-1',
+        declarationType: SpjRevenueDeclarationType.TICKET_AGENT,
+        agentId: 'agent-1',
+        amount: '1250000.00',
+        ticketCount: 5,
+        ticketPrice: '250000.00',
+        agentCommissionAmount: '100000.00',
+        settlementType: AgentSettlementType.CASH_TO_CREW,
+      };
+
+      const finResult = await service.finalizeAgentTicket(decl, 'cashier-1');
+      expect(postingService.postJournal).toHaveBeenCalled();
+      expect(finResult.journalId).toBe('journal-uuid-1');
+    });
+  });
+
+  describe('update', () => {
+    it('harus memperbarui draf deklarasi penerimaan jika belum SETTLED atau VERIFIED', async () => {
+      revRepo.findOne.mockResolvedValue({
+        id: 'rev-1',
+        spjId: 'spj-1',
+        amount: '1000000.00',
+        ticketCount: 4,
+        status: SpjRevenueDeclarationStatus.DECLARED,
+        spj: { financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT },
+      });
+
+      const updated = await service.update(
+        'rev-1',
+        { amount: '1250000.00', ticketCount: 5 },
+        'user-1',
+      );
+
+      expect(revRepo.save).toHaveBeenCalled();
+      expect(updated).toBeDefined();
     });
   });
 

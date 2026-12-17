@@ -4,7 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, DataSource } from 'typeorm';
+import { Repository, In, DataSource, EntityManager } from 'typeorm';
 import {
   SpjEntity,
   SpjLegEntity,
@@ -152,27 +152,6 @@ export class RestaurantSettlementsService {
         discrepancyNotes: dto.discrepancyNotes,
       });
     } else {
-      // Jika nominal kupon berubah dan sudah ada jurnal akrual awal, balikkan jurnal lama agar GL tetap sinkron
-      if (record.journalId && record.totalAmount !== totalAmount) {
-        try {
-          await this.journalReversalService.reverseJournal(
-            record.journalId,
-            {
-              reason: `Revisi Kupon Makan SPJ ${spj.spjNo} dari ${record.actualPax} Pax ke ${actualPax} Pax`,
-            },
-            userId,
-            undefined,
-            true,
-          );
-          record.journalId = undefined;
-        } catch (revErr) {
-          console.error(
-            'Error reversing outdated meal accrual journal:',
-            revErr,
-          );
-        }
-      }
-
       record.restaurantId = restaurant.id;
       record.manifestPax = manifestPax;
       record.actualPax = actualPax;
@@ -181,58 +160,97 @@ export class RestaurantSettlementsService {
       record.discrepancyNotes = dto.discrepancyNotes;
     }
 
-    // Jurnal Akrual Beban Servis Makan (51102 vs 21101) jika belum pernah dijurnal
-    if (totalAmount > 0 && !record.journalId && expenseAcc && payableAcc) {
-      const effectiveJournalDate =
-        dto.journalDate ||
-        (spj.operationallyCompletedAt
-          ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
-          : spj.issuedAt
-            ? new Date(spj.issuedAt).toISOString().split('T')[0]
-            : new Date().toISOString().split('T')[0]);
+    return this.mealRecordRepo.save(record);
+  }
 
-      try {
-        const jv = await this.accountingPostingService.postJournal(
-          {
-            journalDate: effectiveJournalDate,
-            sourceType: JournalSourceType.SPJ,
-            sourceId: spj.id,
-            description: `Akrual Beban Servis Makan Penumpang (${actualPax} Pax @ Rp ${ratePerPax.toLocaleString('id-ID')}) - ${restaurant.name} SPJ ${spj.spjNo}`,
-            lines: [
-              {
-                accountId: expenseAcc.id,
-                debit: totalAmount,
-                credit: 0,
-                description: `Beban Servis Makan ${restaurant.name} SPJ ${spj.spjNo}`,
-                tripId: spj.id,
-                vehicleId: spj.vehicleId,
-                businessUnitId: spj.businessUnitId,
-                profitCenterId: spj.profitCenterId,
-                costCenterId: spj.costCenterId,
-              },
-              {
-                accountId: payableAcc.id,
-                debit: 0,
-                credit: totalAmount,
-                description: `Utang Servis Makan Restoran ${restaurant.name} SPJ ${spj.spjNo}`,
-                tripId: spj.id,
-                vehicleId: spj.vehicleId,
-                businessUnitId: spj.businessUnitId,
-                profitCenterId: spj.profitCenterId,
-                costCenterId: spj.costCenterId,
-              },
-            ],
-            idempotencyKey: `SPJ-MEAL-ACCRUAL-${spj.id}-${leg?.id || 'main'}-${Date.now()}`,
-          },
-          userId,
-        );
-        record.journalId = jv.id;
-      } catch (err) {
-        console.error('Error posting meal accrual journal:', err);
+  /**
+   * Finalisasi akrual servis makan restoran mitra saat kasir pool menyelesaikan SPJ (SETTLED)
+   */
+  async syncSpjMealAccruals(
+    spjId: string,
+    actorId: string,
+    explicitJournalDate?: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const spj = await this.spjRepo.findOne({ where: { id: spjId } });
+    if (!spj) return;
+
+    const mealRepo = manager
+      ? manager.getRepository(SpjMealRecordEntity)
+      : this.mealRecordRepo;
+    const records = await mealRepo.find({
+      where: { spjId },
+      relations: ['restaurant'],
+    });
+
+    const accounts = await this.accountRepo.find({
+      where: { code: In(['51102', '21101']) },
+    });
+    const accMap = new Map<string, AccountEntity>();
+    for (const a of accounts) {
+      accMap.set(a.code, a);
+    }
+    const expenseAcc = accMap.get('51102');
+    const payableAcc = accMap.get('21101');
+    if (!expenseAcc || !payableAcc) return;
+
+    const effectiveJournalDate =
+      explicitJournalDate ||
+      (spj.operationallyCompletedAt
+        ? new Date(spj.operationallyCompletedAt).toISOString().split('T')[0]
+        : spj.issuedAt
+          ? new Date(spj.issuedAt).toISOString().split('T')[0]
+          : new Date().toISOString().split('T')[0]);
+
+    for (const record of records) {
+      const totalAmount = Number(record.totalAmount || 0);
+      if (totalAmount > 0 && !record.journalId && record.restaurant) {
+        try {
+          const jv = await this.accountingPostingService.postJournal(
+            {
+              journalDate: effectiveJournalDate,
+              sourceType: JournalSourceType.SPJ,
+              sourceId: spj.id,
+              description: `Akrual Beban Servis Makan Penumpang (${record.actualPax} Pax @ Rp ${Number(record.ratePerPax).toLocaleString('id-ID')}) - ${record.restaurant.name} SPJ ${spj.spjNo}`,
+              lines: [
+                {
+                  accountId: expenseAcc.id,
+                  debit: totalAmount,
+                  credit: 0,
+                  description: `Beban Servis Makan ${record.restaurant.name} SPJ ${spj.spjNo}`,
+                  tripId: spj.id,
+                  vehicleId: spj.vehicleId,
+                  businessUnitId: spj.businessUnitId,
+                  profitCenterId: spj.profitCenterId,
+                  costCenterId: spj.costCenterId,
+                },
+                {
+                  accountId: payableAcc.id,
+                  debit: 0,
+                  credit: totalAmount,
+                  description: `Utang Servis Makan Restoran ${record.restaurant.name} SPJ ${spj.spjNo}`,
+                  tripId: spj.id,
+                  vehicleId: spj.vehicleId,
+                  businessUnitId: spj.businessUnitId,
+                  profitCenterId: spj.profitCenterId,
+                  costCenterId: spj.costCenterId,
+                },
+              ],
+              idempotencyKey: `SPJ-MEAL-ACCRUAL-${spj.id}-${record.id}`,
+            },
+            actorId,
+            manager,
+          );
+          record.journalId = jv.id;
+          await mealRepo.save(record);
+        } catch (err) {
+          console.error(
+            'Error posting meal accrual journal during settlement:',
+            err,
+          );
+        }
       }
     }
-
-    return this.mealRecordRepo.save(record);
   }
 
   /**

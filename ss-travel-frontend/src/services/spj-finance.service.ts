@@ -117,6 +117,14 @@ export const SpjFinanceService = {
     return response.data.data;
   },
 
+  updateRevenue: async (
+    revenueId: string,
+    data: Partial<CreateSpjRevenueDeclarationFormData>,
+  ): Promise<SpjRevenueDeclaration> => {
+    const response = await api.put(`api/v1/spjs/revenues/${revenueId}`, data);
+    return response.data.data;
+  },
+
   verifyRevenue: async (
     revenueId: string,
     status: 'VERIFIED' | 'DISCREPANCY',

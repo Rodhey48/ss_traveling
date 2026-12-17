@@ -30,6 +30,7 @@ import {
   MapPin,
   Play,
   Printer,
+  Ticket,
   Users,
   Wallet,
   Wrench,
@@ -46,6 +47,7 @@ interface SpjDetailModalProps {
   onOpenReplaceCrew: () => void;
   onOpenEmergencyReplace: () => void;
   onOpenFinance?: () => void;
+  onOpenQuickTicket?: () => void;
 }
 
 export default function SpjDetailModal({
@@ -56,6 +58,7 @@ export default function SpjDetailModal({
   onOpenReplaceCrew,
   onOpenEmergencyReplace,
   onOpenFinance,
+  onOpenQuickTicket,
 }: SpjDetailModalProps) {
   const { company } = useAuth();
   const companyName = company?.name || 'PT SS Travelink Official';
@@ -612,6 +615,21 @@ export default function SpjDetailModal({
             </div>
 
             <div className="flex items-center justify-end gap-2">
+              {onOpenQuickTicket && spj?.operationalStatus !== 'CANCELLED' && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    onOpenQuickTicket();
+                  }}
+                  className="text-xs h-9 font-semibold bg-sky-50/70 hover:bg-sky-100 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-900/50 border-sky-300 dark:border-sky-800 shadow-2xs"
+                  title="Lihat & kelola manifes tiket agen untuk SPJ ini"
+                >
+                  <Ticket className="w-3.5 h-3.5 mr-1.5 text-sky-600 dark:text-sky-400" /> Manifes Tiket Agen
+                </Button>
+              )}
+
               {onOpenFinance && (
                 <Button
                   type="button"

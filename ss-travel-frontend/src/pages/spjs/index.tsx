@@ -53,6 +53,7 @@ import {
   Play,
   RotateCcw,
   Search,
+  Ticket,
   Wallet,
   Wrench,
   X,
@@ -63,6 +64,7 @@ import { toast } from 'sonner';
 import EmergencyReplaceBusModal from './components/emergency-replace-bus-modal';
 import ReplaceCrewModal from './components/replace-crew-modal';
 import SpjDetailModal from './components/spj-detail-modal';
+import QuickAgentTicketModal from './components/quick-agent-ticket-modal';
 
 export default function SpjsPage() {
   const navigate = useNavigate();
@@ -93,6 +95,8 @@ export default function SpjsPage() {
   const [replaceCrewModalOpen, setReplaceCrewModalOpen] = useState(false);
   const [emergencyModalOpen, setEmergencyModalOpen] = useState(false);
   const [selectedSpj, setSelectedSpj] = useState<Spj | null>(null);
+  const [quickTicketModalOpen, setQuickTicketModalOpen] = useState(false);
+  const [selectedSpjForTicket, setSelectedSpjForTicket] = useState<Spj | null>(null);
 
   // Custom Confirm Dialog State
   const [isConfirmLoading, setIsConfirmLoading] = useState(false);
@@ -732,6 +736,21 @@ export default function SpjsPage() {
                           <Eye className="w-3.5 h-3.5 mr-1" /> Rincian
                         </Button>
 
+                        {s.operationalStatus !== 'CANCELLED' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setSelectedSpjForTicket(s);
+                              setQuickTicketModalOpen(true);
+                            }}
+                            className="h-7 text-xs font-semibold px-2 bg-sky-50/70 hover:bg-sky-100 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-900/50 border-sky-300 dark:border-sky-800 shadow-2xs"
+                            title="Lihat & kelola manifes tiket agen untuk SPJ ini"
+                          >
+                            <Ticket className="w-3.5 h-3.5 mr-1 text-sky-600 dark:text-sky-400" /> Manifes Tiket
+                          </Button>
+                        )}
+
                         {canDisburseUj ? (
                           <Button
                             size="sm"
@@ -872,6 +891,23 @@ export default function SpjsPage() {
         onOpenFinance={() => {
           if (selectedSpj) {
             navigate(`/spjs/${selectedSpj.id}/finance`);
+          }
+        }}
+        onOpenQuickTicket={() => {
+          setSelectedSpjForTicket(selectedSpj);
+          setQuickTicketModalOpen(true);
+        }}
+      />
+
+      {/* Modal Quick Manifest Input untuk User Operasional */}
+      <QuickAgentTicketModal
+        open={quickTicketModalOpen}
+        onOpenChange={setQuickTicketModalOpen}
+        spj={selectedSpjForTicket}
+        onSuccess={() => {
+          loadSpjs();
+          if (selectedSpj && selectedSpj.id === selectedSpjForTicket?.id) {
+            SpjService.getSpj(selectedSpj.id).then(setSelectedSpj);
           }
         }}
       />

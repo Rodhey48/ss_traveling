@@ -14,6 +14,7 @@ import {
   Building2,
   Coins,
   Info,
+  Pencil,
   Trash2,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils';
@@ -33,6 +34,7 @@ interface SectionRevenuesProps {
   totalCargoAmount: number;
   onOpenAgentTicket: () => void;
   onOpenRevenueForm: () => void;
+  onEditRevenue?: (rev: SpjRevenueDeclaration) => void;
   onVerifyRevenue?: (id: string, status: 'VERIFIED' | 'DISCREPANCY') => void;
   onDeleteRevenue: (id: string) => void;
 }
@@ -52,6 +54,7 @@ export default function SectionRevenues({
   totalCargoAmount,
   onOpenAgentTicket,
   onOpenRevenueForm,
+  onEditRevenue,
   onDeleteRevenue,
 }: SectionRevenuesProps) {
   const isLocked = isWisata || isDraft || isCancelled || (isTripCompleted && financialStatus !== 'UNDER_REVIEW');
@@ -306,7 +309,20 @@ export default function SectionRevenues({
                   </TableCell>
                   <TableCell>
                     {/* Logika Status Pembayaran Akurat Terhadap Modul AR & Saluran Penerimaan */}
-                    {rev.settlementType === 'BANK_TRANSFER' ? (
+                    {!rev.journalId && rev.status !== 'VERIFIED' ? (
+                      <div>
+                        <Badge variant="outline" className="text-[10px] bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-800 font-semibold">
+                          📝 Draf Operasional
+                        </Badge>
+                        <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                          {rev.settlementType === 'CASH_TO_CREW'
+                            ? 'Fisik kas dibawa kru (Settlement di Pool)'
+                            : rev.settlementType === 'BANK_TRANSFER'
+                              ? 'Transfer Bank (Verifikasi Kasir Pool)'
+                              : 'Tempo AR (Finalisasi Kasir Pool)'}
+                        </div>
+                      </div>
+                    ) : rev.settlementType === 'BANK_TRANSFER' ? (
                       rev.arInvoice?.status === 'PAID' ? (
                         <div>
                           <Badge variant="default" className="text-[10px] bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1 w-fit font-bold">
@@ -381,16 +397,30 @@ export default function SectionRevenues({
                   {canDisburseUj && (
                     <TableCell className="text-right">
                       {!isLocked && rev.status !== 'VERIFIED' && financialStatus !== 'SETTLED' ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => onDeleteRevenue(rev.id)}
-                          className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                          title="Hapus deklarasi penerimaan"
-                          aria-label="Hapus deklarasi penerimaan"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          {onEditRevenue && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => onEditRevenue(rev)}
+                              className="h-7 w-7 p-0 text-muted-foreground hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50"
+                              title="Edit draf penerimaan"
+                              aria-label="Edit draf penerimaan"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => onDeleteRevenue(rev.id)}
+                            className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                            title="Hapus deklarasi penerimaan"
+                            aria-label="Hapus deklarasi penerimaan"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
                       ) : null}
                     </TableCell>
                   )}

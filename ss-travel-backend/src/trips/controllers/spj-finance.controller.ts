@@ -32,6 +32,7 @@ import {
 } from '../../@dto/trips/spj-expense.dto';
 import {
   CreateSpjRevenueDeclarationDto,
+  UpdateSpjRevenueDeclarationDto,
   VerifySpjRevenueDeclarationDto,
 } from '../../@dto/trips/spj-revenue.dto';
 import {
@@ -307,6 +308,24 @@ export class SpjFinanceController {
     return {
       status: true,
       message: 'Deklarasi penerimaan berhasil dicatat',
+      data,
+    };
+  }
+
+  @Put('revenues/:revenueId')
+  @RequirePermissions('SPJ:update')
+  @ApiOperation({
+    summary: 'Perbarui / koreksi draf deklarasi penerimaan tiket / kargo',
+  })
+  async updateRevenue(
+    @Param('revenueId') revenueId: string,
+    @Body() dto: UpdateSpjRevenueDeclarationDto,
+    @Req() req: RequestInterface,
+  ): Promise<ResponseInterface> {
+    const data = await this.revenueService.update(revenueId, dto, req.user.id);
+    return {
+      status: true,
+      message: 'Deklarasi penerimaan berhasil diperbarui',
       data,
     };
   }

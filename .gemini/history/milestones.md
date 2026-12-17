@@ -2,6 +2,47 @@
 
 ## Phase 10: Production Cloud Infrastructure — GCP Cloud Run & Cloud SQL Deployment (Completed — 2026-12-14)
 
+### 2026-12-17: Refactoring Keuangan SPJ ke Deferred Settlement Posting & Fitur Quick Input Manifes Tiket Operasional
+- **Arsitektur Akuntansi Terpadu: Penundaan Jurnal Prematur ke Cashier Pool Settlement (*Deferred Settlement Posting*)**:
+  - **Draf Kerja Operasional Mid-Trip Bebas Jurnal GL**:
+    * Mengubah proses pencatatan tiket agen (`TICKET_AGENT`), tiket langsung (`TICKET_CASH`), kargo bagasi (`CARGO_MOTORCYCLE`, `CARGO_BOX`), dan kupon makan restoran mitra (`SpjMealRecordEntity`) di tengah perjalanan agar berstatus draf kerja operasional (`DECLARED` / `UNPAID`).
+    * Menghapus posting otomatis jurnal akrual GL dan pembuatan faktur AR/AP prematur saat deklarasi dibuat di jalan (`SpjRevenueService.create` & `RestaurantSettlementsService.recordSpjMeal`), sehingga operasional di lapangan tidak lagi mengotori buku besar atau menyulitkan koreksi saat terjadi revisi jumlah penumpang/barang di tengah rute perjalanan.
+  - **Endpoint Edit Draf Penerimaan (`PUT /api/v1/spjs/revenues/:id`)**:
+    * Membangun `UpdateSpjRevenueDeclarationDto` dan endpoint `PUT /api/v1/spjs/revenues/:revenueId` di `SpjFinanceController`.
+    * Memungkinkan staf operasional mengoreksi jumlah tiket (`ticketCount`), tarif per lembar (`ticketPrice`), total nominal bruto (`amount`), hak komisi agen (`agentCommissionAmount`), metode penyerahan setoran (`settlementType`), nomor resi manifes (`sourceReference`), kelas kursi (`seatClassId`), rekening bank tujuan, catatan, maupun pemindahan leg perjalanan.
+    * Dilengkapi mekanisme sinkronisasi kuota penumpang otomatis pada tabel `spj_legs`: saat jumlah tiket atau leg diubah, kuota penumpang leg lama otomatis berkurang dan leg baru otomatis bertambah secara real-time.
+    * Diproteksi guard: deklarasi yang sudah diverifikasi kasir (`VERIFIED`) atau SPJ yang telah tutup buku (`SETTLED`) tidak dapat diubah lagi (*tamper-proof*).
+  - **Penyederhanaan Penghapusan Draf (`SpjRevenueService.delete`)**:
+    * Penghapusan draf penerimaan kini menjadi operasi database bersih tanpa meninggalkan sampah pembalikan jurnal GL (*zero journal reversal noise*), tetap menjaga pembersihan komisi kargo kru di `crew_meal_payments` dan penyesuaian kuota penumpang leg.
+  - **Pusat Finalisasi Jurnal & AR/AP di Meja Kasir Pool (`CashierSettlementService.processSettlement`)**:
+    * Menempatkan titik potong resmi (*cut-off point*) pembukuan akuntansi pada saat kasir pool memproses settlement kepulangan bus.
+    * Menginjeksi `SpjRevenueService` dan `RestaurantSettlementsService` ke dalam `CashierSettlementService`.
+    * Saat settlement diverifikasi kasir:
+      - Seluruh draf tiket agen (`TICKET_AGENT` / `AGENT_DEPOSIT`) yang belum memiliki jurnal otomatis difinalisasi via `finalizeAgentTicket`: memposting jurnal akrual resmi `SPJ-AGENT-REV-${id}` (Debit Piutang Agen `12102/12103` & Beban Komisi `54101` vs Kredit Pendapatan Tiket `41101` & Utang Komisi `22101`), menerbitkan faktur AR Invoice resmi (`INV/AR/YYMM/XXXX`) serta tagihan komisi AP Invoice (`BILL/YYMM/XXXX`).
+      - Untuk tiket agen dengan setoran fisik supir (`CASH_TO_CREW`), faktur AR otomatis berstatus `PAID` saat kasir menerima uangnya.
+      - Seluruh kupon servis makan restoran mitra (`SpjMealRecordEntity`) yang belum dijurnal otomatis difinalisasi via `syncSpjMealAccruals`: memposting jurnal akrual resmi `(D) 51102 Beban Servis Makan vs (K) 21101 Utang Usaha Restoran Mitra`.
+      - Rekonsiliasi kasir pool di `postSettlementReconciliationJournal` mengkredit akun `12103` (Piutang Agen Offline) saat kas fisik supir diterima kasir, sehingga seluruh Buku Besar GL dan sub-ledger tetap 100% seimbang (*balanced double-entry*).
+- **Fitur Quick Manifest Hub untuk User Operasional (Non-Finance)**:
+  - **Komponen Modal `QuickAgentTicketModal` Berbasis List & In-Place Management**:
+    * Dibangun khusus untuk dispatcher, checker, dan pengawas pool (non-finance) agar dapat melihat daftar manifes tiket agen untuk SPJ terkait serta mengelolanya langsung dari luar halaman keuangan SPJ.
+    * **KPI Metrics Header**: Menampilkan ringkasan agregat seketika: Total Tiket Manifes (Pax & Transaksi), Total Omzet Bruto (Rp), Total Tagihan Komisi Agen Mitra (Rp), dan Total Kas Fisik Kru Kantong 2 yang wajib disetor ke Kasir Pool.
+    * **Interactive Table & Filter Search**: Menampilkan seluruh transaksi tiket agen yang telah disuntikkan ke SPJ dengan detail mitra agen, rute leg, kelas kursi & pax, nominal bruto, komisi, metode setoran (`CASH_TO_CREW`, `BANK_TRANSFER`, `CASH_TO_OFFICE`), no. resi manifes fisik, catatan, serta badge status (Draf Operasional vs Terverifikasi). Dilengkapi pencarian instan (search filter).
+    * **Form Tambah & Edit In-Place**: Tombol `[+ Tambah Tiket Agen]` dan `[✏️ Edit]` membuka form langsung di dalam modal (tanpa pop-up berlapis): pilihan rute/leg perjalanan SPJ, pilihan mitra agen loket/OTA, pilihan kelas kursi armada bus, jumlah penumpang (Pax) dengan tombol step `[- / +]`, auto-lookup tarif via `FareService.calculateFare`, auto-kalkulasi komisi agen via `AgentService.calculateCommission`, pemilihan metode penyerahan setoran uang, nomor resi manifes, dan catatan penumpang.
+    * **Hapus Draf dengan Konfirmasi Aman**: Tombol `[🗑️]` memfasilitasi pembatalan draf tiket agen via `ConfirmDialog` terintegrasi, yang otomatis mengurangi kuota penumpang pada leg SPJ terkait.
+    * Menyajikan banner edukasi ramah: menerangkan bahwa data tersimpan sebagai draf manifes operasional yang langsung menambah kuota manifes penumpang pada leg SPJ, dan pembukuan resmi akan difinalisasi kasir saat bus tiba di pool.
+  - **Integrasi Tombol Aksi di Daftar SPJ (`/spjs`) & Detail Modal**:
+    * Menambahkan tombol aksi **`[🎫 Manifes Tiket]`** (`Ticket` icon dengan aksen sky-blue) di setiap baris tabel dokumen SPJ yang sedang aktif di rute.
+    * Menambahkan tombol aksi **`[🎫 Manifes Tiket Agen]`** di footer modal `SpjDetailModal`.
+- **Dukungan Edit Draf di Halaman Keuangan SPJ (`/spjs/:id/finance`)**:
+  - Pada Section 3 (Deklarasi Kas & Penjualan Tiket Agen), menambahkan tombol **`[✏️ Edit]`** di samping tombol hapus `[🗑️]` untuk setiap baris deklarasi yang belum diverifikasi kasir.
+  - Modal `AgentTicketModal` dan `RevenueFormModal` kini mendukung mode edit (`editingDeclaration`): otomatis memuat nilai yang telah tersimpan, mengubah judul menjadi *"Edit Draf Penjualan Tiket/Penerimaan"*, dan memanggil endpoint `updateRevenue`.
+  - Memperbarui badge status tiket agen yang belum diverifikasi menjadi badge sky-blue informatif: **`[📝 Draf Operasional]`** dengan penjelasan alur penyerahan kas ke kasir pool.
+- **Verifikasi Kualitas Penuh**:
+  - Backend unit tests: 42 test suites, 371 tests passed 100%.
+  - Backend NestJS build (`yarn build`): sukses 100% tanpa error.
+  - Frontend TypeScript & Vite build (`yarn build`): sukses 100% tanpa error maupun warning tipe.
+  - E2E Lifecycle test (`spj-finance-lifecycle.e2e-spec.ts`): disesuaikan untuk menguji draf tiket mid-trip, verifikasi edit draf via `PUT`, dan penegasan finalisasi AR/AP serta jurnal GL pada saat rekonsiliasi kasir pool.
+
 ### 2026-12-17: API Estimasi Nomor Urut SPJ Riil (Preview Sequence) & Integrasi Refresh Pratinjau di Modal Review SPJ
 - **Backend API & Service Penomoran Dokumen (`DocumentSequenceService` & `SpjService`)**:
   - **Dukungan Prefix Dinamis pada `DocumentSequenceService.previewNextNumber`**:
