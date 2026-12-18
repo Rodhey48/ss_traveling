@@ -3,10 +3,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useSidebar } from '@/hooks/use-sidebar';
 import { cn } from '@/lib/utils';
 import type { BackendMenu, NavItem } from '@/types';
-import {
-  Bell,
-  ChevronLeft
-} from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 type SidebarProps = {
@@ -48,64 +45,60 @@ export default function Sidebar({ className }: SidebarProps) {
   return (
     <nav
       className={cn(
-        `hidden h-screen flex-none bg-secondary px-3 md:block`,
+        `hidden md:block bg-white/80 dark:bg-zinc-900/90 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] text-slate-600 dark:text-slate-300 text-sm rounded-4xl border border-slate-200/80 dark:border-zinc-800 backdrop-blur-xl transition-all duration-300 shrink-0 my-3 ml-4 h-[calc(100vh-105px)] overflow-hidden select-none`,
         status && 'duration-500',
-        !isMinimized ? 'w-72' : 'w-20',
+        !isMinimized ? 'w-70' : 'w-18.75',
         className
       )}
     >
-
-      <div
-        className={cn(
-          'flex items-center px-0 py-1 md:px-2',
-          isMinimized ? 'flex-col justify-center' : 'justify-between'
-        )}
-      >
-        {!isMinimized && (
-          <div className="flex h-20 items-center text-xl font-bold tracking-widest text-[#1cb85a]">
-            {import.meta.env.VITE_APP_NAME}
-          </div>
-        )}
-        <ChevronLeft
-          className={cn(
-            'size-8 cursor-pointer rounded-full border bg-background text-foreground transition-all',
-            isMinimized && 'rotate-180'
-          )}
-          onClick={handleToggle}
-        />
-      </div>
-
-      <div className="flex h-[calc(100vh-100px)] flex-col justify-between">
-        <div className="space-y-4 py-4 overflow-y-auto custom-scrollbar">
-          <div className="px-2 py-2">
-            <div className="mt-3 space-y-1">
-              <DashboardNav items={navItems} />
-            </div>
+      <div className="flex h-full flex-col min-h-0">
+        {/* Header non-scroll */}
+        <div className="shrink-0 p-4 border-b border-slate-200/60 dark:border-zinc-800 bg-transparent">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleToggle}
+              title={isMinimized ? 'Perluas Sidebar' : 'Kecilkan Sidebar'}
+              className="h-10 w-10 shrink-0 rounded-2xl bg-slate-500/5 dark:bg-white/10 hover:bg-slate-500/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 transition-all flex items-center justify-center border border-slate-200/50 dark:border-zinc-700 shadow-2xs"
+            >
+              <ChevronLeft
+                className={cn(
+                  'size-4.5 transition-transform duration-200',
+                  isMinimized && 'rotate-180'
+                )}
+              />
+            </button>
+            {!isMinimized && (
+              <div className="text-base font-extrabold text-slate-800 dark:text-slate-100 flex-1 truncate tracking-tight">
+                Menu Utama
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="relative p-3 border-t border-border/50">
-          <button
-            className={cn(
-              "flex w-full items-center rounded-xl bg-background/50 backdrop-blur-sm p-2.5 hover:bg-accent transition-all duration-300 shadow-sm border border-border/40 group",
-              isMinimized ? "justify-center" : "justify-between"
-            )}
-          >
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <div className="p-2 rounded-lg bg-primary/5 text-primary group-hover:bg-primary/10 transition-colors">
-                  <Bell className="size-5" />
-                </div>
-                <span className="absolute -top-0.5 -right-0.5 size-2.5 bg-red-500 border-2 border-background rounded-full" />
+        {/* Nav Items Scroll Area */}
+        <div className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar px-3 py-3">
+          <DashboardNav items={navItems} />
+        </div>
+
+        {/* Sidebar Footer Status */}
+        <div className="p-3 border-t border-slate-200/60 dark:border-zinc-800 bg-slate-500/5 dark:bg-white/5 rounded-b-4xl">
+          {!isMinimized ? (
+            <div className="flex flex-col gap-1 px-1">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-slate-700 dark:text-slate-300">SS Travelink</span>
+                <span className="font-mono text-[9px] bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded-full border border-slate-200/40 dark:border-zinc-700">v1.3</span>
               </div>
-              {!isMinimized && (
-                <div className="flex flex-col text-left">
-                  <span className="text-sm font-bold text-foreground">Notifikasi</span>
-                  <span className="text-[10px] text-muted-foreground">3 pesan baru</span>
-                </div>
-              )}
+              <div className="flex items-center gap-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Sistem Terhubung Realtime</span>
+              </div>
             </div>
-          </button>
+          ) : (
+            <div className="flex justify-center" title="Sistem Aktif & Terhubung">
+              <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+            </div>
+          )}
         </div>
       </div>
     </nav>

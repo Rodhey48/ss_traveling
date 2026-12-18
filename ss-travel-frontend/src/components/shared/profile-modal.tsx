@@ -1,11 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from '@/components/ui/dialog';
 import {
   Form,
@@ -26,6 +24,7 @@ import { UserService } from '@/services/user.service';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Camera, Lock, User as UserIcon } from 'lucide-react';
+import { preventEnterSubmit } from '@/lib/utils';
 
 const profileSchema = z.object({
   name: z.string().min(3, 'Nama minimal 3 karakter'),
@@ -148,7 +147,11 @@ export default function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
           <div className="p-6">
             <TabsContent value="profile" className="mt-0 space-y-4">
               <Form {...profileForm}>
-                <form onSubmit={profileForm.handleSubmit(onUpdateProfile)} className="space-y-4">
+                <form
+                  onSubmit={profileForm.handleSubmit(onUpdateProfile)}
+                  onKeyDown={preventEnterSubmit}
+                  className="space-y-4"
+                >
                   <FormField
                     control={profileForm.control}
                     name="name"
@@ -187,7 +190,11 @@ export default function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
 
             <TabsContent value="security" className="mt-0 space-y-4">
               <Form {...passwordForm}>
-                <form onSubmit={passwordForm.handleSubmit(onChangePassword)} className="space-y-4">
+                <form
+                  onSubmit={passwordForm.handleSubmit(onChangePassword)}
+                  onKeyDown={preventEnterSubmit}
+                  className="space-y-4"
+                >
                   <FormField
                     control={passwordForm.control}
                     name="oldPassword"

@@ -7,15 +7,15 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Like } from 'typeorm';
-import {
-  UsersEntity,
-  UserRolesEntity,
-  RolesEntity,
-} from '@models';
+import { Repository } from 'typeorm';
+import { UsersEntity, UserRolesEntity, RolesEntity } from '@models';
 import { CreateUserDto } from './../../@dto/user/create-user.dto';
 import { UpdateUserDto } from './../../@dto/user/update-user.dto';
-import { ChangePasswordDto, UpdateProfileDto, ResetUserPasswordDto } from './../../@dto/user/profile.dto';
+import {
+  ChangePasswordDto,
+  UpdateProfileDto,
+  ResetUserPasswordDto,
+} from './../../@dto/user/profile.dto';
 import { ResponseInterface } from '@interfaces';
 import * as bcrypt from 'bcrypt';
 
@@ -35,24 +35,45 @@ export class UsersService {
     page: any = 1,
     limit: any = 10,
     search: string = '',
+    type?: string,
+    isActive?: string,
+    roleId?: string,
   ): Promise<ResponseInterface> {
     try {
       const p = Number(page) || 1;
       const l = Number(limit) || 10;
       const skip = (p - 1) * l;
-      const [users, total] = await this.usersRepository.findAndCount({
-        where: search
-          ? [
-              { name: Like(`%${search}%`) },
-              { email: Like(`%${search}%`) },
-              { nip: Like(`%${search}%`) },
-            ]
-          : {},
-        relations: ['roles', 'roles.role'],
-        skip,
-        take: l,
-        order: { createdAt: 'DESC' },
-      });
+
+      const qb = this.usersRepository
+        .createQueryBuilder('user')
+        .leftJoinAndSelect('user.roles', 'userRole')
+        .leftJoinAndSelect('userRole.role', 'role')
+        .orderBy('user.createdAt', 'DESC')
+        .skip(skip)
+        .take(l);
+
+      if (search && search.trim()) {
+        const s = `%${search.trim()}%`;
+        qb.andWhere(
+          '(user.name ILIKE :s OR user.email ILIKE :s OR user.nip ILIKE :s OR user.phone ILIKE :s)',
+          { s },
+        );
+      }
+
+      if (type && type !== 'ALL') {
+        qb.andWhere('user.type = :type', { type });
+      }
+
+      if (isActive !== undefined && isActive !== 'ALL' && isActive !== '') {
+        const activeBool = isActive === 'true' || isActive === 'ACTIVE';
+        qb.andWhere('user.isActive = :isActive', { isActive: activeBool });
+      }
+
+      if (roleId && roleId !== 'ALL' && roleId !== '') {
+        qb.andWhere('role.id = :roleId', { roleId });
+      }
+
+      const [users, total] = await qb.getManyAndCount();
 
       return {
         status: true,
@@ -64,9 +85,46 @@ export class UsersService {
           limit: l,
         },
       };
-
     } catch (error) {
       this.logger.error(`Error fetching users: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  async getStats(): Promise<ResponseInterface> {
+    try {
+      const total = await this.usersRepository.count();
+      const active = await this.usersRepository.count({
+        where: { isActive: true },
+      });
+      const inactive = await this.usersRepository.count({
+        where: { isActive: false },
+      });
+
+      const crew = await this.usersRepository
+        .createQueryBuilder('user')
+        .innerJoin('user.roles', 'userRole')
+        .innerJoin('userRole.role', 'role')
+        .where(
+          "role.name ILIKE '%DRIVER%' OR role.name ILIKE '%CONDUCTOR%' OR role.name ILIKE '%STEWARDESS%'",
+        )
+        .getCount();
+
+      return {
+        status: true,
+        message: 'User stats fetched successfully',
+        data: {
+          total,
+          active,
+          inactive,
+          crew,
+        },
+      };
+    } catch (error) {
+      this.logger.error(
+        `Error fetching user stats: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -113,7 +171,9 @@ export class UsersService {
 
     if (dto.roleIds && dto.roleIds.length > 0) {
       for (const roleId of dto.roleIds) {
-        const role = await this.rolesRepository.findOne({ where: { id: roleId } });
+        const role = await this.rolesRepository.findOne({
+          where: { id: roleId },
+        });
         if (role) {
           await this.userRolesRepository.save(
             new UserRolesEntity({ user: savedUser, role }),
@@ -147,7 +207,10 @@ export class UsersService {
       phone: dto.phone ?? user.phone,
       type: dto.type ?? user.type,
       isActive: dto.isActive !== undefined ? dto.isActive : user.isActive,
-      isPasswordChanged: dto.isPasswordChanged !== undefined ? dto.isPasswordChanged : user.isPasswordChanged,
+      isPasswordChanged:
+        dto.isPasswordChanged !== undefined
+          ? dto.isPasswordChanged
+          : user.isPasswordChanged,
       avatar: dto.avatar ?? user.avatar,
     });
 
@@ -157,7 +220,9 @@ export class UsersService {
       // Sync roles: remove old, add new
       await this.userRolesRepository.delete({ user: { id } });
       for (const roleId of dto.roleIds) {
-        const role = await this.rolesRepository.findOne({ where: { id: roleId } });
+        const role = await this.rolesRepository.findOne({
+          where: { id: roleId },
+        });
         if (role) {
           await this.userRolesRepository.save(
             new UserRolesEntity({ user: updatedUser, role }),
@@ -191,7 +256,10 @@ export class UsersService {
     };
   }
 
-  async updateProfile(userId: string, dto: UpdateProfileDto): Promise<ResponseInterface> {
+  async updateProfile(
+    userId: string,
+    dto: UpdateProfileDto,
+  ): Promise<ResponseInterface> {
     const user = await this.usersRepository.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
 
@@ -205,10 +273,13 @@ export class UsersService {
     };
   }
 
-  async changePassword(userId: string, dto: ChangePasswordDto): Promise<ResponseInterface> {
-    const user = await this.usersRepository.findOne({ 
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+  ): Promise<ResponseInterface> {
+    const user = await this.usersRepository.findOne({
       where: { id: userId },
-      select: ['id', 'password'] 
+      select: ['id', 'password'],
     });
     if (!user) throw new NotFoundException('User not found');
 
@@ -227,19 +298,29 @@ export class UsersService {
     };
   }
 
-  async resetUserPassword(adminId: string, targetUserId: string, dto: ResetUserPasswordDto): Promise<ResponseInterface> {
+  async resetUserPassword(
+    adminId: string,
+    targetUserId: string,
+    dto: ResetUserPasswordDto,
+  ): Promise<ResponseInterface> {
     // 1. Verify Admin Password
-    const admin = await this.usersRepository.findOne({ 
+    const admin = await this.usersRepository.findOne({
       where: { id: adminId },
-      select: ['id', 'password'] 
+      select: ['id', 'password'],
     });
     if (!admin) throw new NotFoundException('Admin not found');
 
-    const isAdminMatch = await bcrypt.compare(dto.adminPassword, admin.password);
-    if (!isAdminMatch) throw new ForbiddenException('Password Admin tidak valid');
+    const isAdminMatch = await bcrypt.compare(
+      dto.adminPassword,
+      admin.password,
+    );
+    if (!isAdminMatch)
+      throw new ForbiddenException('Password Admin tidak valid');
 
     // 2. Find Target User
-    const targetUser = await this.usersRepository.findOne({ where: { id: targetUserId } });
+    const targetUser = await this.usersRepository.findOne({
+      where: { id: targetUserId },
+    });
     if (!targetUser) throw new NotFoundException('User tidak ditemukan');
 
     // 3. Reset Password and Force Change
@@ -263,7 +344,7 @@ export class UsersService {
     return {
       status: true,
       message: `User is now ${user.isActive ? 'Active' : 'Inactive'}`,
-      data: { isActive: user.isActive }
+      data: { isActive: user.isActive },
     };
   }
 }

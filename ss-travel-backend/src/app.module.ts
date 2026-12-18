@@ -5,6 +5,19 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { RolesModule } from './roles/roles.module';
 import { MenusModule } from './menus/menus.module';
+import { OrganizationModule } from './organization/organization.module';
+import { VehiclesModule } from './vehicles/vehicles.module';
+import { CustomersModule } from './customers/customers.module';
+import { FinanceModule } from './finance/finance.module';
+import { MasterRulesModule } from './master-rules/master-rules.module';
+import { TripsModule } from './trips/trips.module';
+import { CashierModule } from './cashier/cashier.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { PublicModule } from './public/public.module';
+import { StorageModule } from './storage/storage.module';
+import { MailModule } from './mail/mail.module';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
 import * as Models from './@models';
 
 @Module({
@@ -32,6 +45,19 @@ import * as Models from './@models';
     UsersModule,
     RolesModule,
     MenusModule,
+    OrganizationModule,
+    VehiclesModule,
+    CustomersModule,
+    FinanceModule,
+    MasterRulesModule,
+    TripsModule,
+    CashierModule,
+    DashboardModule,
+    PublicModule,
+    StorageModule,
+    MailModule,
   ],
+  controllers: [AppController],
+  providers: [AppService],
 })
 export class AppModule {}

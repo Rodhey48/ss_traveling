@@ -1,6 +1,11 @@
 import { ResponseInterface } from '@interfaces';
 import { MenusEntity, ModulesEntity, RoleMenusEntity } from '@models';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateMenuDto, UpdateMenuDto } from '../../@dto/menu/menu.dto';
@@ -147,10 +152,13 @@ export class MenusService {
       name: dto.name,
       url: dto.url,
       icon: dto.icon,
-      sequence: dto.sequence || 0,
+      sequence: dto.sequence ?? 0,
       isActive: dto.isActive ?? true,
       isWeb: dto.isWeb ?? true,
       isMobile: dto.isMobile ?? false,
+      title: dto.title ?? false,
+      availableActions: dto.availableActions || [],
+      aclName: dto.aclName || null,
     });
 
     if (dto.parentId) {
@@ -179,15 +187,26 @@ export class MenusService {
     const menu = await this.menuRepo.findOne({ where: { id } });
     if (!menu) throw new NotFoundException('Menu not found');
 
+    if (dto.parentId && dto.parentId === id) {
+      throw new BadRequestException(
+        'Sebuah menu tidak dapat menjadi induk bagi dirinya sendiri.',
+      );
+    }
+
     Object.assign(menu, {
       name: dto.name,
       url: dto.url,
       icon: dto.icon,
-      sequence: dto.sequence,
-      isActive: dto.isActive,
-      isWeb: dto.isWeb,
-      isMobile: dto.isMobile,
-      availableActions: dto.availableActions,
+      sequence: dto.sequence ?? menu.sequence,
+      isActive: dto.isActive !== undefined ? dto.isActive : menu.isActive,
+      isWeb: dto.isWeb !== undefined ? dto.isWeb : menu.isWeb,
+      isMobile: dto.isMobile !== undefined ? dto.isMobile : menu.isMobile,
+      title: dto.title !== undefined ? dto.title : menu.title,
+      availableActions:
+        dto.availableActions !== undefined
+          ? dto.availableActions
+          : menu.availableActions,
+      aclName: dto.aclName !== undefined ? dto.aclName : menu.aclName,
     });
 
     if (dto.parentId) {
@@ -243,17 +262,31 @@ export class MenusService {
     roleMenus.forEach((rm) => {
       // Gunakan aclName sebagai identifier utama, fallback ke name
       const baseName = rm.menu.aclName || rm.menu.name;
+      const lowerBase = baseName.toLowerCase();
 
-      if (rm.isRead) permissionsSet.add(baseName + ':read');
-      if (rm.isCreate) permissionsSet.add(baseName + ':create');
-      if (rm.isUpdate) permissionsSet.add(baseName + ':update');
-      if (rm.isDelete) permissionsSet.add(baseName + ':delete');
+      if (rm.isRead) {
+        permissionsSet.add(baseName + ':read');
+        permissionsSet.add(lowerBase + ':read');
+      }
+      if (rm.isCreate) {
+        permissionsSet.add(baseName + ':create');
+        permissionsSet.add(lowerBase + ':create');
+      }
+      if (rm.isUpdate) {
+        permissionsSet.add(baseName + ':update');
+        permissionsSet.add(lowerBase + ':update');
+      }
+      if (rm.isDelete) {
+        permissionsSet.add(baseName + ':delete');
+        permissionsSet.add(lowerBase + ':delete');
+      }
 
       if (rm.actions) {
         Object.keys(rm.actions).forEach((action) => {
           if (rm.actions[action]) {
             // Gunakan nama action asli dari database
             permissionsSet.add(baseName + ':' + action);
+            permissionsSet.add(lowerBase + ':' + action);
           }
         });
       }
