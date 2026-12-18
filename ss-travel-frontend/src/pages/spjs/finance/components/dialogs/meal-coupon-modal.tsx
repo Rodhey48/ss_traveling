@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { RestaurantSettlementService } from '@/services/restaurant-settlement.service';
-import type { Restaurant, SpjLeg } from '@/types';
+import type { Restaurant, SpjLeg, SpjMealRecord } from '@/types';
 import { UtensilsCrossed } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -29,6 +29,7 @@ interface MealCouponModalProps {
   onOpenChange: (open: boolean) => void;
   spjId?: string;
   leg: SpjLeg | null;
+  existingRecord?: SpjMealRecord | null;
   restaurantsList: Restaurant[];
   onSuccess: () => void;
 }
@@ -38,6 +39,7 @@ export default function MealCouponModal({
   onOpenChange,
   spjId,
   leg,
+  existingRecord,
   restaurantsList,
   onSuccess,
 }: MealCouponModalProps) {
@@ -49,16 +51,22 @@ export default function MealCouponModal({
 
   useEffect(() => {
     if (open && leg) {
-      setInputMealPaxCount(leg.mealPaxCount !== undefined ? leg.mealPaxCount : leg.passengerCount || 0);
-      setInputMealDiscrepancyNotes('');
-
-      if (restaurantsList.length > 0 && !selectedMealRestaurantId) {
-        const first = restaurantsList[0];
-        setSelectedMealRestaurantId(first.id);
-        setInputMealRatePerPax(formatNumberWithDots(first.ratePerPax || 25000));
+      if (existingRecord) {
+        setSelectedMealRestaurantId(existingRecord.restaurantId || '');
+        setInputMealPaxCount(existingRecord.actualPax);
+        setInputMealRatePerPax(formatNumberWithDots(existingRecord.ratePerPax || 25000));
+        setInputMealDiscrepancyNotes(existingRecord.discrepancyNotes || '');
+      } else {
+        setInputMealPaxCount(leg.passengerCount || 0);
+        setInputMealDiscrepancyNotes('');
+        if (restaurantsList.length > 0) {
+          const first = restaurantsList[0];
+          setSelectedMealRestaurantId(first.id);
+          setInputMealRatePerPax(formatNumberWithDots(first.ratePerPax || 25000));
+        }
       }
     }
-  }, [open, leg, restaurantsList]);
+  }, [open, leg, existingRecord, restaurantsList]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,7 +86,11 @@ export default function MealCouponModal({
         ratePerPax: cleanDots(inputMealRatePerPax),
         discrepancyNotes: inputMealDiscrepancyNotes,
       });
-      toast.success('Kupon servis makan penumpang & akrual beban 51102 berhasil dicatat!');
+      toast.success(
+        existingRecord
+          ? 'Perubahan kupon servis makan berhasil disimpan!'
+          : 'Kupon servis makan penumpang & akrual beban 51102 berhasil dicatat!',
+      );
       onOpenChange(false);
       onSuccess();
     } catch (err: any) {
@@ -94,7 +106,7 @@ export default function MealCouponModal({
         <DialogHeader className="p-5 pb-3 border-b border-border/50 bg-muted/20">
           <DialogTitle className="text-base font-bold flex items-center gap-2 text-foreground">
             <UtensilsCrossed className="w-5 h-5 text-amber-600" />
-            Catat Kupon Makan Penumpang
+            {existingRecord ? 'Edit Kupon Makan Penumpang' : 'Catat Kupon Makan Penumpang'}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
             {leg?.origin} ➔ {leg?.destination} (Manifes: {leg?.passengerCount || 0} Pax)

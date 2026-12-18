@@ -315,6 +315,18 @@ export class RestaurantSettlementsService {
       }
     }
 
+    // Bersihkan juga cache mealPaxCount pada leg SPJ
+    if (record.spjLegId) {
+      const leg = await this.legRepo.findOne({
+        where: { id: record.spjLegId },
+      });
+      if (leg) {
+        leg.mealPaxCount = undefined as any;
+        leg.mealDiscrepancyNotes = undefined as any;
+        await this.legRepo.save(leg);
+      }
+    }
+
     await this.mealRecordRepo.remove(record);
     return true;
   }
@@ -334,6 +346,9 @@ export class RestaurantSettlementsService {
       .leftJoinAndSelect('meal.restaurant', 'restaurant')
       .where('meal.status = :status', { status: SpjMealRecordStatus.UNPAID })
       .andWhere('meal.total_amount > 0')
+      .andWhere('spj.financialStatus = :settledStatus', {
+        settledStatus: SpjFinancialStatus.SETTLED,
+      })
       .andWhere(
         `NOT EXISTS (
           SELECT 1 FROM ap_invoice_lines ail
@@ -409,6 +424,15 @@ export class RestaurantSettlementsService {
     if (hasDifferentRestaurant) {
       throw new BadRequestException(
         'Seluruh kupon makan yang dipilih dalam satu batch pembayaran harus berasal dari restoran mitra yang sama.',
+      );
+    }
+
+    const hasUnsettledSpj = records.some(
+      (r) => r.spj?.financialStatus !== SpjFinancialStatus.SETTLED,
+    );
+    if (hasUnsettledSpj) {
+      throw new BadRequestException(
+        'Terdapat SPJ yang belum selesai direkonsiliasi kasir pool (SETTLED). Pelunasan transfer bank restoran hanya dapat dilakukan setelah SPJ selesai dan jurnal akrual utang 21101 resmi terbentuk.',
       );
     }
 

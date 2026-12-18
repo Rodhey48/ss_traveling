@@ -202,7 +202,8 @@ export const PendingMealsTab: React.FC<PendingMealsTabProps> = ({
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground">
               Centang beberapa SPJ dari restoran yang sama untuk diproses ke
-              dalam satu kali transfer bank gelondongan.
+              dalam satu kali transfer bank gelondongan. (Hanya SPJ yang telah
+              selesai direkonsiliasi Kasir Pool / SETTLED yang siap ditransfer).
             </CardDescription>
           </div>
 

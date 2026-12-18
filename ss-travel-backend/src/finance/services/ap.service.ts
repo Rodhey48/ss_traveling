@@ -26,6 +26,7 @@ import {
   SpjLegEntity,
   SpjMealRecordEntity,
   SpjMealRecordStatus,
+  SpjFinancialStatus,
   JournalSourceType,
   TransactionTemplateEntity,
 } from '../../@models';
@@ -133,6 +134,9 @@ export class ApService {
       .leftJoinAndSelect('spj.crewAssignments', 'crewAssignments')
       .leftJoinAndSelect('crewAssignments.crew', 'crew')
       .where('spj.serviceType = :serviceType', { serviceType: 'AKAP' })
+      .andWhere('spj.financialStatus = :settledStatus', {
+        settledStatus: SpjFinancialStatus.SETTLED,
+      })
       .orderBy('spj.createdAt', 'DESC');
 
     if (excludedTripIds.length > 0) {

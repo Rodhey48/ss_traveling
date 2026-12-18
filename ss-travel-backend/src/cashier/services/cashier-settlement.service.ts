@@ -960,15 +960,20 @@ export class CashierSettlementService {
           '11101', // Kas Operasional Pool
           '13101', // UJ Kru Perjalanan Bus
           '51101', // Beban BBM
+          '51102', // Beban Service Makan Penumpang Restoran Mitra
           '52101', // Beban Tol
           '52102', // Beban Parkir, TPR, & Penyeberangan
           '52103', // Beban Cuci & Perlengkapan Armada
+          '52104', // Beban Snack, Amenity, & Fasilitas Onboard
+          '52105', // Beban Koordinasi Lapangan & Pengurus Jalur
           '52106', // Beban Akomodasi & Penginapan Kru Bus
           '53101', // Beban Uang Makan Kru
           '53102', // Beban Premi Kru
           '53103', // Beban Bonus Full Seat
           '53104', // Beban Komisi Kargo Kru
           '54102', // Beban Fee Korlap
+          '55101', // Beban Servis & Perawatan Rutin Armada (Derek/Bengkel)
+          '55104', // Beban Ban Bus (Baru & Vulkanisir / Tambal Ban)
           '58101', // Beban Selisih Kasir Pool
           '41101', // Pendapatan Tiket AKAP
           '42101', // Pendapatan Sewa Bus Pariwisata / Charter
@@ -992,10 +997,16 @@ export class CashierSettlementService {
 
     const ujAcc = accountMap.get('13101');
     const bbmAcc = accountMap.get('51101');
+    const rmAcc = accountMap.get('51102');
     const tolAcc = accountMap.get('52101');
     const parkirAcc = accountMap.get('52102') || accountMap.get('52103');
-    const lodgingAcc = accountMap.get('52106') || parkirAcc;
     const cuciAcc = accountMap.get('52103') || parkirAcc;
+    const amenityAcc = accountMap.get('52104') || bbmAcc;
+    const korlapAcc = accountMap.get('52105') || accountMap.get('54102');
+    const lodgingAcc = accountMap.get('52106') || parkirAcc;
+    const banAcc = accountMap.get('55104') || accountMap.get('55101') || bbmAcc;
+    const repairAcc = accountMap.get('55101') || bbmAcc;
+
     const tiketAcc = accountMap.get('41101');
     const kargoAcc = accountMap.get('43101');
     const charterAcc = accountMap.get('42101') || accountMap.get('12101');
@@ -1046,16 +1057,26 @@ export class CashierSettlementService {
 
     for (const exp of summary.kantong1Uj.breakdownExpenses) {
       let acc = bbmAcc;
-      if (exp.type === SpjExpenseType.TOLL) {
+      if (exp.type === SpjExpenseType.FUEL) {
+        acc = bbmAcc;
+      } else if (exp.type === SpjExpenseType.RESTAURANT_MEAL_SERVICE) {
+        acc = rmAcc || bbmAcc;
+      } else if (exp.type === SpjExpenseType.TOLL) {
         acc = tolAcc || bbmAcc;
-      } else if (exp.type === SpjExpenseType.CREW_LODGING) {
-        acc = lodgingAcc || parkirAcc || bbmAcc;
       } else if (
         exp.type === SpjExpenseType.PARKING ||
         exp.type === SpjExpenseType.PARKING_TOURISM ||
         exp.type === SpjExpenseType.RETRIBUTION
       ) {
         acc = parkirAcc || bbmAcc;
+      } else if (exp.type === SpjExpenseType.CREW_LODGING) {
+        acc = lodgingAcc || parkirAcc || bbmAcc;
+      } else if (exp.type === SpjExpenseType.COORDINATOR_FEE) {
+        acc = korlapAcc || bbmAcc;
+      } else if (exp.type === SpjExpenseType.EMERGENCY_REPAIR) {
+        acc = banAcc || repairAcc || bbmAcc;
+      } else if (exp.type === SpjExpenseType.TOWING) {
+        acc = repairAcc || bbmAcc;
       } else if (exp.type === SpjExpenseType.OTHER) {
         acc = cuciAcc || parkirAcc || bbmAcc;
       }

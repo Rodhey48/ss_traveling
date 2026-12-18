@@ -26,14 +26,18 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ConfirmDialog from '@/components/shared/confirm-dialog';
 import { AgentService } from '@/services/agent.service';
 import { FareService } from '@/services/fare.service';
 import { VehicleService } from '@/services/vehicle.service';
+import { CashBankService } from '@/services/cash-bank.service';
+import { SpjService } from '@/services/spj.service';
 import { SpjFinanceService } from '@/services/spj-finance.service';
 import type {
   Agent,
   AgentSettlementType,
+  BankAccount,
   SeatClass,
   Spj,
   SpjRevenueDeclaration,
@@ -50,6 +54,7 @@ import {
   BadgeCheck,
   Search,
   X,
+  MapPin,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { preventEnterSubmit } from '@/lib/utils';
@@ -61,15 +66,38 @@ interface QuickAgentTicketModalProps {
   onSuccess: () => void;
 }
 
-const cleanDots = (val: string | number) => String(val).replace(/\./g, '');
-const formatWithDots = (val: string | number) => {
-  const num = cleanDots(val);
-  if (!num || isNaN(Number(num))) return '';
-  return new Intl.NumberFormat('id-ID').format(Number(num));
+const parseRupiahNumber = (val: string | number | undefined | null): number => {
+  if (val === null || val === undefined || val === '') return 0;
+  if (typeof val === 'number') return isNaN(val) ? 0 : val;
+  const str = String(val).trim();
+  if (str === '0.00' || str === '0') return 0;
+
+  // 1. Format database decimal PostgreSQL (misal "400000.00", "1600000.00", "120000.50")
+  if (/^\d+\.\d{1,2}$/.test(str)) {
+    return parseFloat(str);
+  }
+
+  // 2. Format ribuan lokal Indonesia (misal "400.000", "1.600.000") atau angka murni
+  const clean = str.replace(/\./g, '');
+  const num = Number(clean);
+  return isNaN(num) ? 0 : num;
 };
 
-const formatRupiah = (val: number | string | undefined) => {
-  const num = typeof val === 'string' ? Number(val) : (val || 0);
+const cleanDots = (val: string | number | undefined | null): string => {
+  if (val === null || val === undefined || val === '') return '';
+  const num = parseRupiahNumber(val);
+  return String(Math.round(num));
+};
+
+const formatNumberWithDots = (val: string | number | undefined | null): string => {
+  if (val === null || val === undefined || val === '') return '';
+  const num = parseRupiahNumber(val);
+  if (num === 0) return '0';
+  return new Intl.NumberFormat('id-ID').format(num);
+};
+
+const formatRupiah = (val: number | string | undefined | null): string => {
+  const num = parseRupiahNumber(val);
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
@@ -87,42 +115,162 @@ export default function QuickAgentTicketModal({
   const [loadingList, setLoadingList] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Manifest items list
+  // Full detailed SPJ from API to ensure vehicle.seatClasses and legs are accurate
+  const [detailedSpj, setDetailedSpj] = useState<Spj | null>(null);
+
+  // Manifest items list, tab selection & search query
   const [manifestItems, setManifestItems] = useState<SpjRevenueDeclaration[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeLegTab, setActiveLegTab] = useState<string>('ALL'); // 'ALL' or legId
 
-  // Form toggle & editing
+  // Form toggle & editing state
   const [showForm, setShowForm] = useState(false);
   const [editingDeclaration, setEditingDeclaration] =
     useState<SpjRevenueDeclaration | null>(null);
 
-  // Deletion confirm
+  // Deletion confirm state
   const [deletingItem, setDeletingItem] =
     useState<SpjRevenueDeclaration | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Master options
-  const [agents, setAgents] = useState<Agent[]>([]);
+  const [allAgents, setAllAgents] = useState<Agent[]>([]);
+  const [filteredAgents, setFilteredAgents] = useState<Agent[]>([]);
+  const [filterByLeg, setFilterByLeg] = useState(true);
   const [seatClasses, setSeatClasses] = useState<SeatClass[]>([]);
+  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
 
   // Form states
   const [selectedLegId, setSelectedLegId] = useState('');
   const [selectedAgentId, setSelectedAgentId] = useState('');
   const [selectedSeatClassId, setSelectedSeatClassId] = useState('');
-  const [ticketCount, setTicketCount] = useState(1);
+  const [ticketCount, setTicketCount] = useState<number | string>(1);
   const [ticketPrice, setTicketPrice] = useState('250.000');
-  const [commissionAmount, setCommissionAmount] = useState('0');
+  const [commissionAmount, setCommissionAmount] = useState('20.000');
   const [settlementType, setSettlementType] =
     useState<AgentSettlementType>('CASH_TO_CREW');
+  const [selectedBankAccountId, setSelectedBankAccountId] = useState('');
   const [sourceReference, setSourceReference] = useState('');
   const [notes, setNotes] = useState('');
+
+  // Dynamic Fare & Matrix state
+  const [fareMatrixInfo, setFareMatrixInfo] = useState<{
+    amount: number;
+    seasonName: string;
+    isSeasonal: boolean;
+  } | null>(null);
+  const [isFareLoading, setIsFareLoading] = useState(false);
+
+  // Effective SPJ (prefers detailed SPJ if available)
+  const activeSpj = detailedSpj || spj;
+
+  // Legs ordered by sequenceNo ASC
+  const sortedLegs = useMemo(() => {
+    return [...(activeSpj?.legs || [])].sort(
+      (a, b) => (a.sequenceNo || 0) - (b.sequenceNo || 0),
+    );
+  }, [activeSpj?.legs]);
+
+  // Sorting agen terstandarisasi: OTA di awal, diikuti urutan kota/wilayah & nama
+  const sortAgents = (list: Agent[]) => {
+    return [...list].sort((a, b) => {
+      const isOtaA = a.agentType === 'ONLINE_OTA' ? 0 : 1;
+      const isOtaB = b.agentType === 'ONLINE_OTA' ? 0 : 1;
+      if (isOtaA !== isOtaB) return isOtaA - isOtaB;
+
+      const cityA = (a.city || '').trim().toUpperCase();
+      const cityB = (b.city || '').trim().toUpperCase();
+      if (cityA !== cityB) return cityA.localeCompare(cityB);
+
+      return (a.name || '').localeCompare(b.name || '');
+    });
+  };
+
+  const sortedAllAgents = useMemo(() => sortAgents(allAgents), [allAgents]);
+
+  const filterAgentsByRoute = (
+    selectedLeg: any,
+    allList: Agent[],
+    useLeg: boolean,
+  ) => {
+    if (!useLeg || !selectedLeg) {
+      return sortAgents(allList);
+    }
+
+    const orig = (selectedLeg.origin || '').trim().toUpperCase();
+    const isWestOrigin =
+      orig.includes('JAKARTA') ||
+      orig.includes('TANGERANG') ||
+      orig.includes('CIPUTAT') ||
+      orig.includes('REMPOA') ||
+      orig.includes('BOGOR') ||
+      orig.includes('BEKASI') ||
+      orig.includes('DEPOK') ||
+      orig.includes('BANTEN') ||
+      orig.includes('SERANG') ||
+      orig.includes('CILEGON') ||
+      orig.includes('LEBAK BULUS') ||
+      orig.includes('PULO GEBANG') ||
+      orig.includes('PORIS');
+
+    const isEastOrigin =
+      orig.includes('YOGYAKARTA') ||
+      orig.includes('JOGJA') ||
+      orig.includes('SLEMAN') ||
+      orig.includes('BANTUL') ||
+      orig.includes('WATES') ||
+      orig.includes('KULON PROGO') ||
+      orig.includes('KLATEN') ||
+      orig.includes('SOLO') ||
+      orig.includes('SURAKARTA') ||
+      orig.includes('SUKOHARJO') ||
+      orig.includes('WONOGIRI') ||
+      orig.includes('MAGELANG') ||
+      orig.includes('MUNTILAN') ||
+      orig.includes('SURABAYA') ||
+      orig.includes('GIWANGAN') ||
+      orig.includes('JOMBOR');
+
+    const filtered = allList.filter((a) => {
+      if (a.agentType === 'ONLINE_OTA' || a.city === 'ALL') return true;
+      if (isWestOrigin) {
+        return [
+          'JAKARTA',
+          'TANGERANG',
+          'SOUTH TANGERANG',
+          'BOGOR',
+          'BEKASI',
+          'DEPOK',
+          'SERANG',
+          'CILEGON',
+        ].includes(a.city.toUpperCase());
+      }
+      if (isEastOrigin) {
+        return [
+          'YOGYAKARTA',
+          'SLEMAN',
+          'BANTUL',
+          'KULON PROGO',
+          'KLATEN',
+          'SOLO',
+          'SURAKARTA',
+          'MAGELANG',
+          'SUKOHARJO',
+          'WONOGIRI',
+          'SURABAYA',
+        ].includes(a.city.toUpperCase());
+      }
+      return true;
+    });
+
+    return sortAgents(filtered);
+  };
 
   // Load manifest list
   const loadManifestList = async (spjId: string) => {
     setLoadingList(true);
     try {
       const allRevs = await SpjFinanceService.getRevenues(spjId);
-      // Filter for ticket items (TICKET_AGENT, TICKET_CASH, or items with agent)
       const tickets = (allRevs || []).filter(
         (r) =>
           r.declarationType === 'TICKET_AGENT' ||
@@ -137,6 +285,107 @@ export default function QuickAgentTicketModal({
     }
   };
 
+  // Kalkulasi komisi agen otomatis sesuai master rule
+  const calculateCommissionForAgent = async (
+    targetAgentId: string,
+    targetSeatClassId: string,
+    count: number | string,
+    ticketPriceNum: number,
+  ) => {
+    const selAgent =
+      allAgents.find((a) => a.id === targetAgentId) ||
+      filteredAgents.find((a) => a.id === targetAgentId);
+    if (selAgent?.settlementType) {
+      setSettlementType(selAgent.settlementType);
+    }
+
+    if (!targetAgentId) return;
+
+    const numCount = typeof count === 'string' ? Number(count) || 0 : count;
+
+    try {
+      const res = await AgentService.calculateCommission({
+        agentId: targetAgentId,
+        seatClassId: targetSeatClassId === 'ALL' ? undefined : targetSeatClassId,
+        ticketPrice: ticketPriceNum,
+      });
+
+      if (res.data) {
+        const commPerTicket = res.data.calculatedCommission || 20000;
+        const totalComm = commPerTicket * (numCount || 1);
+        setCommissionAmount(formatNumberWithDots(totalComm));
+      }
+    } catch {
+      const fallbackComm = 20000 * (numCount || 1);
+      setCommissionAmount(formatNumberWithDots(fallbackComm));
+    }
+  };
+
+  // Auto-fetch fare matrix and calculate commission
+  const fetchFareRate = async (
+    targetLegId?: string,
+    targetSeatClassId?: string,
+    currentAgentId?: string,
+    count?: number | string,
+  ) => {
+    const activeLegId = targetLegId || selectedLegId;
+    const activeSeatClassId = targetSeatClassId || selectedSeatClassId;
+    const activeAgentId = currentAgentId || selectedAgentId;
+    const activeCount = count !== undefined ? count : ticketCount;
+
+    if (!activeSeatClassId || !activeSpj) return;
+
+    const targetLeg =
+      sortedLegs.find((l) => l.id === activeLegId) || sortedLegs[0];
+    const travelDate = targetLeg?.departureAt
+      ? targetLeg.departureAt.split('T')[0]
+      : activeSpj?.issuedAt
+      ? activeSpj.issuedAt.split('T')[0]
+      : new Date().toISOString().split('T')[0];
+
+    setIsFareLoading(true);
+    let resolvedPrice = Number(cleanDots(ticketPrice)) || 250000;
+
+    try {
+      const res = await FareService.calculateFare({
+        routeId:
+          activeSpj?.routeId ||
+          activeSpj?.tripSchedule?.routeId ||
+          activeSpj?.tripSchedule?.route?.id,
+        origin: activeSpj?.tripSchedule?.route?.origin || targetLeg?.origin,
+        destination:
+          activeSpj?.tripSchedule?.route?.destination || targetLeg?.destination,
+        seatClassId: activeSeatClassId,
+        travelDate,
+      });
+
+      if (res.data && res.data.amount > 0) {
+        resolvedPrice = res.data.amount;
+        setTicketPrice(formatNumberWithDots(res.data.amount));
+        setFareMatrixInfo({
+          amount: res.data.amount,
+          seasonName: res.data.seasonName,
+          isSeasonal: res.data.isSeasonal,
+        });
+      } else {
+        setFareMatrixInfo(null);
+      }
+    } catch {
+      setFareMatrixInfo(null);
+    } finally {
+      setIsFareLoading(false);
+    }
+
+    if (activeAgentId) {
+      await calculateCommissionForAgent(
+        activeAgentId,
+        activeSeatClassId,
+        activeCount,
+        resolvedPrice,
+      );
+    }
+  };
+
   // Initial load when modal opens
   useEffect(() => {
     if (!open || !spj) return;
@@ -146,19 +395,31 @@ export default function QuickAgentTicketModal({
     const loadAll = async () => {
       setLoading(true);
       try {
-        const [agentsRes, scRes] = await Promise.all([
+        const [freshSpj, agentsRes, scRes, bankRes] = await Promise.all([
+          SpjService.getSpj(spj.id).catch(() => spj),
           AgentService.findAll({ isActive: true }).catch(() => ({ data: [] })),
           VehicleService.getSeatClasses().catch(() => ({ data: [] })),
+          CashBankService.findAllBankAccounts({ includeInactive: false }).catch(
+            () => ({ data: [] }),
+          ),
         ]);
 
         if (!isMounted) return;
 
-        const allAgents: Agent[] = agentsRes.data || [];
-        setAgents(allAgents);
+        setDetailedSpj(freshSpj);
+
+        const loadedAgents: Agent[] = agentsRes.data || [];
+        setAllAgents(loadedAgents);
+
+        const loadedBanks: BankAccount[] = bankRes.data || [];
+        setBankAccounts(loadedBanks);
 
         const allGlobalSeatClasses: SeatClass[] = scRes.data || [];
+        const currentSpj = freshSpj || spj;
         const busSeatClasses =
-          spj.vehicle?.seatClasses?.filter((vsc) => vsc.isActive !== false) || [];
+          currentSpj.vehicle?.seatClasses?.filter(
+            (vsc) => vsc.isActive !== false,
+          ) || [];
 
         let availableSc: SeatClass[] = [];
         if (busSeatClasses.length > 0) {
@@ -197,125 +458,175 @@ export default function QuickAgentTicketModal({
 
     loadAll();
 
-    // Reset view
+    // Reset view states
     setShowForm(false);
     setEditingDeclaration(null);
     setSearchQuery('');
+    setActiveLegTab('ALL');
+    setFilterByLeg(true);
 
     return () => {
       isMounted = false;
     };
   }, [open, spj]);
 
-  // Open Form for Adding New
-  const handleOpenAddForm = () => {
+  // Open Form for Adding New Ticket (with optional leg pre-selection)
+  const handleOpenAddFormForLeg = (targetLegId?: string) => {
     setEditingDeclaration(null);
-    setSelectedAgentId('');
-    setTicketCount(1);
-    setTicketPrice('250.000');
-    setCommissionAmount('0');
-    setSettlementType('CASH_TO_CREW');
+    setFilterByLeg(true);
+    setFareMatrixInfo(null);
     setSourceReference('');
     setNotes('');
 
-    if (spj?.legs && spj.legs.length > 0) {
-      setSelectedLegId(spj.legs[0].id);
+    const targetLeg =
+      sortedLegs.find((l) => l.id === targetLegId) ||
+      (activeLegTab !== 'ALL'
+        ? sortedLegs.find((l) => l.id === activeLegTab)
+        : sortedLegs[0]) ||
+      sortedLegs[0];
+
+    const defaultLegId = targetLeg?.id || '';
+    setSelectedLegId(defaultLegId);
+
+    const filtered = filterAgentsByRoute(targetLeg, allAgents, true);
+    setFilteredAgents(filtered);
+
+    const initialAgent =
+      filtered.length > 0
+        ? filtered[0]
+        : allAgents.length > 0
+        ? allAgents[0]
+        : null;
+    const initialAgentId = initialAgent?.id || '';
+    setSelectedAgentId(initialAgentId);
+
+    const initialSettlement = initialAgent?.settlementType || 'CASH_TO_CREW';
+    setSettlementType(initialSettlement);
+
+    const defaultBankId = bankAccounts.length > 0 ? bankAccounts[0].id : '';
+    setSelectedBankAccountId(defaultBankId);
+
+    const initialSeatClassId = seatClasses.length > 0 ? seatClasses[0].id : '';
+    setSelectedSeatClassId(initialSeatClassId);
+
+    const initialCount = 1;
+    setTicketCount(initialCount);
+
+    if (initialSeatClassId) {
+      fetchFareRate(defaultLegId, initialSeatClassId, initialAgentId, initialCount);
+    } else {
+      setTicketPrice('250.000');
+      setCommissionAmount('20.000');
     }
-    if (seatClasses.length > 0) {
-      setSelectedSeatClassId(seatClasses[0].id);
-    }
+
     setShowForm(true);
   };
 
-  // Open Form for Editing Existing
+  // Open Form for Editing Existing Ticket
   const handleOpenEditForm = (item: SpjRevenueDeclaration) => {
     setEditingDeclaration(item);
-    setSelectedLegId(item.spjLegId || (spj?.legs?.[0]?.id || ''));
+    setFilterByLeg(false);
+    setFareMatrixInfo(null);
+
+    const legId = item.spjLegId || sortedLegs[0]?.id || '';
+    setSelectedLegId(legId);
+
+    setFilteredAgents(allAgents);
     setSelectedAgentId(item.agentId || '');
-    setSelectedSeatClassId(item.seatClassId || (seatClasses[0]?.id || ''));
+    setSelectedSeatClassId(item.seatClassId || seatClasses[0]?.id || '');
     setTicketCount(item.ticketCount || 1);
     setTicketPrice(
-      formatWithDots(item.ticketPrice ? String(item.ticketPrice) : '250000'),
+      formatNumberWithDots(item.ticketPrice ? String(item.ticketPrice) : '250000'),
     );
     setCommissionAmount(
-      formatWithDots(
-        item.agentCommissionAmount ? String(item.agentCommissionAmount) : '0',
+      formatNumberWithDots(
+        item.agentCommissionAmount ? String(item.agentCommissionAmount) : '20000',
       ),
     );
-    setSettlementType((item.settlementType as AgentSettlementType) || 'CASH_TO_CREW');
+    setSettlementType(
+      (item.settlementType as AgentSettlementType) || 'CASH_TO_CREW',
+    );
+    setSelectedBankAccountId(
+      item.bankAccountId || (bankAccounts.length > 0 ? bankAccounts[0].id : ''),
+    );
     setSourceReference(item.sourceReference || '');
     setNotes(item.notes || '');
+
     setShowForm(true);
   };
 
-  // When agent changes in form
-  const handleAgentChange = async (agentId: string) => {
-    setSelectedAgentId(agentId);
-    const agent = agents.find((a) => a.id === agentId);
-    if (agent?.settlementType) {
-      setSettlementType(agent.settlementType);
+  const handleLegChange = (legId: string) => {
+    setSelectedLegId(legId);
+    const targetLeg = sortedLegs.find((l) => l.id === legId) || sortedLegs[0];
+    const filtered = filterAgentsByRoute(targetLeg, allAgents, filterByLeg);
+    setFilteredAgents(filtered);
+
+    let nextAgentId = selectedAgentId;
+    if (filtered.length > 0 && !filtered.some((a) => a.id === selectedAgentId)) {
+      nextAgentId = filtered[0].id;
+      setSelectedAgentId(nextAgentId);
     }
-    await recomputeFareAndCommission(agentId, selectedLegId, selectedSeatClassId, ticketCount);
+
+    fetchFareRate(legId, selectedSeatClassId, nextAgentId, ticketCount);
   };
 
-  // Auto-fetch fare matrix and calculate commission
-  const recomputeFareAndCommission = async (
-    agentId: string,
-    legId: string,
-    scId: string,
-    count: number,
-  ) => {
-    if (!spj) return;
-    const leg = spj.legs?.find((l) => l.id === legId) || spj.legs?.[0];
+  const handleToggleFilterByLeg = (enabled: boolean) => {
+    setFilterByLeg(enabled);
+    const targetLeg =
+      sortedLegs.find((l) => l.id === selectedLegId) || sortedLegs[0];
+    const filtered = filterAgentsByRoute(targetLeg, allAgents, enabled);
+    setFilteredAgents(filtered);
 
-    let pricePerTicket = Number(cleanDots(ticketPrice)) || 250000;
-
-    // Fetch fare
-    if (scId) {
-      try {
-        const travelDate = leg?.departureAt
-          ? leg.departureAt.split('T')[0]
-          : (spj.issuedAt ? spj.issuedAt.split('T')[0] : new Date().toISOString().split('T')[0]);
-
-        const fareRes = await FareService.calculateFare({
-          routeId: spj.routeId || spj.tripSchedule?.routeId || spj.tripSchedule?.route?.id,
-          origin: spj.tripSchedule?.route?.origin || leg?.origin,
-          destination: spj.tripSchedule?.route?.destination || leg?.destination,
-          seatClassId: scId,
-          travelDate,
-        });
-        if (fareRes?.data && fareRes.data.amount > 0) {
-          pricePerTicket = fareRes.data.amount;
-          setTicketPrice(formatWithDots(pricePerTicket));
-        }
-      } catch {
-        // Fallback to current ticketPrice
-      }
+    let nextAgentId = selectedAgentId;
+    if (filtered.length > 0 && !filtered.some((a) => a.id === selectedAgentId)) {
+      nextAgentId = filtered[0].id;
+      setSelectedAgentId(nextAgentId);
     }
 
-    // Calculate commission
-    if (agentId) {
-      try {
-        const commRes = await AgentService.calculateCommission({
-          agentId,
-          seatClassId: scId || undefined,
-          ticketPrice: pricePerTicket,
-        });
+    fetchFareRate(selectedLegId, selectedSeatClassId, nextAgentId, ticketCount);
+  };
 
-        if (commRes?.data?.calculatedCommission) {
-          const totalComm = commRes.data.calculatedCommission * count;
-          setCommissionAmount(formatWithDots(totalComm));
-        } else {
-          setCommissionAmount(formatWithDots(20000 * count));
-        }
-      } catch {
-        setCommissionAmount(formatWithDots(20000 * count));
-      }
-    }
+  const handleSeatClassChange = (newSeatClassId: string) => {
+    setSelectedSeatClassId(newSeatClassId);
+    fetchFareRate(selectedLegId, newSeatClassId, selectedAgentId, ticketCount);
+  };
+
+  const handleAgentChange = (newAgentId: string) => {
+    setSelectedAgentId(newAgentId);
+    const currentPriceNum = Number(cleanDots(ticketPrice)) || 250000;
+    calculateCommissionForAgent(
+      newAgentId,
+      selectedSeatClassId,
+      ticketCount,
+      currentPriceNum,
+    );
+  };
+
+  const handleTicketCountChange = (count: number | string) => {
+    setTicketCount(count);
+    const currentPriceNum = Number(cleanDots(ticketPrice)) || 250000;
+    calculateCommissionForAgent(
+      selectedAgentId,
+      selectedSeatClassId,
+      count,
+      currentPriceNum,
+    );
+  };
+
+  const handleTicketPriceChange = (priceStr: string) => {
+    setTicketPrice(priceStr);
+    const cleanNum = Number(cleanDots(priceStr)) || 0;
+    calculateCommissionForAgent(
+      selectedAgentId,
+      selectedSeatClassId,
+      ticketCount,
+      cleanNum,
+    );
   };
 
   const currentPriceNum = Number(cleanDots(ticketPrice)) || 0;
-  const totalGrossNum = currentPriceNum * ticketCount;
+  const numCount = Number(ticketCount) || 1;
+  const totalGrossNum = currentPriceNum * numCount;
   const currentCommNum = Number(cleanDots(commissionAmount)) || 0;
   const netDueNum = Math.max(0, totalGrossNum - currentCommNum);
 
@@ -329,38 +640,53 @@ export default function QuickAgentTicketModal({
       return;
     }
 
-    if (ticketCount <= 0) {
-      toast.error('Jumlah penumpang minimal 1!');
+    if (numCount <= 0) {
+      toast.error('Jumlah penumpang minimal 1 Pax!');
       return;
     }
 
-    const priceNum = Number(cleanDots(ticketPrice));
-    if (priceNum <= 0) {
+    if (currentPriceNum <= 0) {
       toast.error('Tarif tiket per pax tidak boleh 0!');
       return;
     }
 
-    const agent = agents.find((a) => a.id === selectedAgentId);
+    if (settlementType === 'BANK_TRANSFER' && !selectedBankAccountId) {
+      toast.error(
+        'Harap pilih Rekening Bank Tujuan Perusahaan untuk transfer agen!',
+      );
+      return;
+    }
+
+    const agent = allAgents.find((a) => a.id === selectedAgentId);
 
     setSubmitting(true);
     try {
+      const cleanPrice = cleanDots(ticketPrice);
+      const grossTotal = String(currentPriceNum * numCount);
+
       const payload = {
         spjLegId: selectedLegId || undefined,
-        amount: totalGrossNum.toFixed(2),
-        ticketCount,
-        ticketPrice: priceNum.toFixed(2),
-        agentCommissionAmount: currentCommNum.toFixed(2),
+        amount: grossTotal,
+        ticketCount: numCount,
+        ticketPrice: cleanPrice,
+        agentCommissionAmount: cleanDots(commissionAmount),
         settlementType,
         agentId: selectedAgentId,
         seatClassId: selectedSeatClassId || undefined,
-        sourceReference: sourceReference.trim() || undefined,
-        notes: notes.trim() || undefined,
+        bankAccountId:
+          settlementType === 'BANK_TRANSFER'
+            ? selectedBankAccountId
+            : undefined,
+        sourceReference:
+          sourceReference.trim() || `MNF-AGT-${numCount}PAX`,
+        notes:
+          notes.trim() || `Penjualan ${numCount} tiket oleh agen`,
       };
 
       if (editingDeclaration) {
         await SpjFinanceService.updateRevenue(editingDeclaration.id, payload);
         toast.success(
-          `Draf manifes tiket agen ${agent?.name || 'Mitra'} berhasil diperbarui!`,
+          `Draf manifes tiket agen '${agent?.name || 'Mitra'}' berhasil diperbarui!`,
         );
       } else {
         await SpjFinanceService.createRevenue(spj.id, {
@@ -368,7 +694,7 @@ export default function QuickAgentTicketModal({
           ...payload,
         });
         toast.success(
-          `Draf ${ticketCount} tiket dari Agen ${agent?.name || 'Mitra'} berhasil ditambahkan!`,
+          `Draf ${numCount} tiket dari Agen '${agent?.name || 'Mitra'}' berhasil ditambahkan!`,
         );
       }
 
@@ -425,41 +751,54 @@ export default function QuickAgentTicketModal({
     0,
   );
   const totalGrossSum = manifestItems.reduce(
-    (sum, m) => sum + Number(m.amount || 0),
+    (sum, m) => sum + parseRupiahNumber(m.amount),
     0,
   );
   const totalCommSum = manifestItems.reduce(
-    (sum, m) => sum + Number(m.agentCommissionAmount || 0),
+    (sum, m) => sum + parseRupiahNumber(m.agentCommissionAmount),
     0,
   );
   const totalCashCrewSum = manifestItems
     .filter((m) => !m.settlementType || m.settlementType === 'CASH_TO_CREW')
-    .reduce((sum, m) => sum + Number(m.amount || 0), 0);
+    .reduce((sum, m) => sum + parseRupiahNumber(m.amount), 0);
 
   const isLocked =
-    spj?.financialStatus === 'SETTLED' ||
-    spj?.operationalStatus === 'CANCELLED';
+    activeSpj?.financialStatus === 'SETTLED' ||
+    activeSpj?.operationalStatus === 'CANCELLED';
+
+  const selectedAgentObj =
+    allAgents.find((a) => a.id === selectedAgentId) ||
+    filteredAgents.find((a) => a.id === selectedAgentId);
+
+  // Legs to display depending on tab
+  const legsToDisplay = useMemo(() => {
+    if (activeLegTab === 'ALL') {
+      return sortedLegs;
+    }
+    return sortedLegs.filter((l) => l.id === activeLegTab);
+  }, [sortedLegs, activeLegTab]);
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto">
-          <DialogHeader>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="p-2 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800">
-                  <Ticket className="w-5 h-5" />
+        <DialogContent className="max-w-6xl w-[95vw] xl:max-w-7xl max-h-[92vh] bg-background border border-border/70 rounded-2xl shadow-2xl p-0 flex flex-col overflow-hidden">
+          {/* Header Dialog */}
+          <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20 shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 shadow-2xs">
+                  <Ticket className="w-6 h-6" />
                 </span>
                 <div>
-                  <DialogTitle className="text-base sm:text-lg font-bold flex items-center gap-2 text-foreground">
+                  <DialogTitle className="text-lg sm:text-xl font-bold flex items-center gap-2 text-foreground">
                     Manifes Tiket Agen (Operasional SPJ)
                   </DialogTitle>
-                  <DialogDescription className="text-xs">
+                  <DialogDescription className="text-xs text-muted-foreground mt-0.5">
                     Kelola dan suntikkan data manifes tiket agen untuk{' '}
                     <strong className="text-foreground font-mono">
-                      {spj?.spjNo}
+                      {activeSpj?.spjNo}
                     </strong>{' '}
-                    ({spj?.vehicle?.code} • {spj?.vehicle?.plateNumber})
+                    ({activeSpj?.vehicle?.code} • {activeSpj?.vehicle?.plateNumber})
                   </DialogDescription>
                 </div>
               </div>
@@ -467,8 +806,8 @@ export default function QuickAgentTicketModal({
               {!showForm && !isLocked && (
                 <Button
                   size="sm"
-                  onClick={handleOpenAddForm}
-                  className="bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs h-8.5 gap-1.5 shadow-2xs"
+                  onClick={() => handleOpenAddFormForLeg()}
+                  className="bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs h-9 gap-1.5 shadow-2xs px-4"
                 >
                   <Plus className="w-4 h-4" /> + Tambah Tiket Agen
                 </Button>
@@ -476,625 +815,879 @@ export default function QuickAgentTicketModal({
             </div>
           </DialogHeader>
 
-          {/* KPI Summary Header Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-xl bg-muted/40 border text-xs">
-            <div>
-              <span className="text-[11px] text-muted-foreground block">
-                Total Manifes Terdata:
-              </span>
-              <span className="text-base font-bold text-foreground">
-                {totalPaxSum} Pax
-              </span>
-              <span className="text-[10px] text-muted-foreground block">
-                {manifestItems.length} Transaksi Draf
-              </span>
-            </div>
-
-            <div>
-              <span className="text-[11px] text-muted-foreground block">
-                Total Omzet Bruto:
-              </span>
-              <span className="text-base font-bold text-indigo-600 dark:text-indigo-400 font-mono">
-                {formatRupiah(totalGrossSum)}
-              </span>
-              <span className="text-[10px] text-muted-foreground block">
-                100% Nilai Tiket Bruto
-              </span>
-            </div>
-
-            <div>
-              <span className="text-[11px] text-muted-foreground block">
-                Total Hak Komisi:
-              </span>
-              <span className="text-base font-bold text-amber-600 dark:text-amber-400 font-mono">
-                {formatRupiah(totalCommSum)}
-              </span>
-              <span className="text-[10px] text-muted-foreground block">
-                Tagihan AP Agen Mitra
-              </span>
-            </div>
-
-            <div>
-              <span className="text-[11px] text-muted-foreground block">
-                Fisik Kas Kru (Kantong 2):
-              </span>
-              <span className="text-base font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-                {formatRupiah(totalCashCrewSum)}
-              </span>
-              <span className="text-[10px] text-muted-foreground block">
-                Wajib Disetor ke Kasir Pool
-              </span>
-            </div>
-          </div>
-
-          {/* Ops Guidance Banner */}
-          <div className="p-2.5 bg-sky-50/70 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 rounded-lg text-xs text-sky-900 dark:text-sky-200 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
-            <span className="text-[11px] leading-relaxed">
-              Data tiket agen di bawah ini berstatus <strong>Draf Operasional</strong>. Penambahan dan perubahan tiket otomatis memperbarui kuota manifes penumpang pada Leg SPJ terkait.
-            </span>
-          </div>
-
-          {/* Sub-form: ADD or EDIT In-Place */}
-          {showForm ? (
-            <div className="p-4 bg-sky-50/40 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-800 rounded-xl space-y-4">
-              <div className="flex items-center justify-between border-b pb-2">
-                <div className="flex items-center gap-2">
-                  {editingDeclaration ? (
-                    <Pencil className="w-4 h-4 text-sky-600" />
-                  ) : (
-                    <Plus className="w-4 h-4 text-sky-600" />
-                  )}
-                  <h4 className="text-xs font-bold text-foreground">
-                    {editingDeclaration
-                      ? `Edit Draf Tiket Agen: ${editingDeclaration.agent?.name || 'Mitra'}`
-                      : 'Input Draf Tiket Agen Baru'}
-                  </h4>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setShowForm(false);
-                    setEditingDeclaration(null);
-                  }}
-                  className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </Button>
+          {/* Body Dialog */}
+          <div className="p-6 overflow-y-auto space-y-4 flex-1">
+            {/* KPI Summary Header Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-muted/30 border border-border/60 text-xs">
+              <div className="space-y-0.5">
+                <span className="text-[11px] text-muted-foreground block">
+                  Total Manifes Terdata:
+                </span>
+                <span className="text-lg font-bold text-foreground">
+                  {totalPaxSum} Pax
+                </span>
+                <span className="text-[10px] text-muted-foreground block">
+                  {manifestItems.length} Transaksi Draf
+                </span>
               </div>
 
-              <form
-                onSubmit={handleSubmitForm}
-                onKeyDown={preventEnterSubmit}
-                className="space-y-3.5 text-xs"
-              >
-                {/* 1. Pilih Leg / Arah */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-semibold">
-                      Rute / Leg Perjalanan <span className="text-destructive">*</span>
-                    </Label>
-                    <Select
-                      value={selectedLegId}
-                      onValueChange={(val) => {
-                        setSelectedLegId(val);
-                        recomputeFareAndCommission(
-                          selectedAgentId,
-                          val,
-                          selectedSeatClassId,
-                          ticketCount,
-                        );
-                      }}
-                    >
-                      <SelectTrigger className="h-9 text-xs bg-background">
-                        <SelectValue placeholder="Pilih rute perjalanan SPJ..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {spj?.legs?.map((leg) => (
-                          <SelectItem key={leg.id} value={leg.id} className="text-xs">
-                            Leg #{leg.sequenceNo}: {leg.origin} ➔ {leg.destination}{' '}
-                            ({leg.passengerCount || 0} Pax)
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+              <div className="space-y-0.5">
+                <span className="text-[11px] text-muted-foreground block">
+                  Total Omzet Bruto:
+                </span>
+                <span className="text-lg font-bold text-indigo-600 dark:text-indigo-400 font-mono">
+                  {formatRupiah(totalGrossSum)}
+                </span>
+                <span className="text-[10px] text-muted-foreground block">
+                  100% Nilai Tiket Bruto
+                </span>
+              </div>
 
-                  {/* 2. Pilih Agen */}
-                  <div className="space-y-1">
-                    <Label className="text-xs font-semibold">
-                      Mitra Agen / Loket Penjual <span className="text-destructive">*</span>
-                    </Label>
-                    <Select
-                      value={selectedAgentId}
-                      onValueChange={handleAgentChange}
-                    >
-                      <SelectTrigger className="h-9 text-xs bg-background">
-                        <SelectValue placeholder="Pilih loket agen mitra..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {agents.map((agent) => (
-                          <SelectItem key={agent.id} value={agent.id} className="text-xs">
-                            <div className="flex items-center gap-2">
-                              <Building2 className="w-3.5 h-3.5 text-muted-foreground" />
-                              <span>{agent.name}</span>
-                              <Badge variant="outline" className="text-[10px] py-0 px-1 font-mono">
-                                {agent.code || 'AGENT'}
-                              </Badge>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+              <div className="space-y-0.5">
+                <span className="text-[11px] text-muted-foreground block">
+                  Total Hak Komisi:
+                </span>
+                <span className="text-lg font-bold text-amber-600 dark:text-amber-400 font-mono">
+                  {formatRupiah(totalCommSum)}
+                </span>
+                <span className="text-[10px] text-muted-foreground block">
+                  Tagihan AP Agen Mitra
+                </span>
+              </div>
 
-                {/* 3. Baris Grid: Kelas Kursi & Jumlah Tiket */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Kelas Kursi</Label>
-                    <Select
-                      value={selectedSeatClassId}
-                      onValueChange={(val) => {
-                        setSelectedSeatClassId(val);
-                        recomputeFareAndCommission(
-                          selectedAgentId,
-                          selectedLegId,
-                          val,
-                          ticketCount,
-                        );
-                      }}
-                    >
-                      <SelectTrigger className="h-9 text-xs bg-background">
-                        <SelectValue placeholder="Pilih kelas kursi..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {seatClasses.map((sc) => (
-                          <SelectItem key={sc.id} value={sc.id} className="text-xs">
-                            {sc.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+              <div className="space-y-0.5">
+                <span className="text-[11px] text-muted-foreground block">
+                  Fisik Kas Kru (Kantong 2):
+                </span>
+                <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                  {formatRupiah(totalCashCrewSum)}
+                </span>
+                <span className="text-[10px] text-muted-foreground block">
+                  Wajib Disetor ke Kasir Pool
+                </span>
+              </div>
+            </div>
 
-                  <div className="space-y-1">
-                    <Label className="text-xs font-semibold">
-                      Jumlah Penumpang (Pax) <span className="text-destructive">*</span>
-                    </Label>
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-9 w-9 p-0 bg-background"
-                        onClick={() => {
-                          const next = Math.max(1, ticketCount - 1);
-                          setTicketCount(next);
-                          recomputeFareAndCommission(
-                            selectedAgentId,
-                            selectedLegId,
-                            selectedSeatClassId,
-                            next,
-                          );
-                        }}
-                      >
-                        -
-                      </Button>
-                      <Input
-                        type="number"
-                        min={1}
-                        value={ticketCount}
-                        onChange={(e) => {
-                          const val = Math.max(1, Number(e.target.value) || 1);
-                          setTicketCount(val);
-                          recomputeFareAndCommission(
-                            selectedAgentId,
-                            selectedLegId,
-                            selectedSeatClassId,
-                            val,
-                          );
-                        }}
-                        className="h-9 text-xs font-bold text-center bg-background"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-9 w-9 p-0 bg-background"
-                        onClick={() => {
-                          const next = ticketCount + 1;
-                          setTicketCount(next);
-                          recomputeFareAndCommission(
-                            selectedAgentId,
-                            selectedLegId,
-                            selectedSeatClassId,
-                            next,
-                          );
-                        }}
-                      >
-                        +
-                      </Button>
-                    </div>
-                  </div>
-                </div>
+            {/* Ops Guidance Banner */}
+            <div className="p-3 bg-sky-50/70 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 rounded-xl text-xs text-sky-900 dark:text-sky-200 flex items-center gap-2.5">
+              <AlertCircle className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+              <span className="text-[11px] leading-relaxed">
+                Data tiket agen di bawah ini berstatus <strong>Draf Operasional</strong>. Penambahan dan perubahan tiket otomatis memperbarui kuota manifes penumpang pada Leg SPJ terkait. Pembukuan resmi AR/AP dan jurnal akuntansi difinalisasi oleh kasir pool saat kedatangan bus.
+              </span>
+            </div>
 
-                {/* 4. Baris Grid: Tarif Tiket & Komisi Agen */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold">Tarif Tiket / Pax</Label>
-                      <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                        <Sparkles className="w-2.5 h-2.5 text-amber-500" /> Auto-tarif
-                      </span>
-                    </div>
-                    <div className="relative">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
-                        Rp
-                      </span>
-                      <Input
-                        type="text"
-                        value={ticketPrice}
-                        onChange={(e) => {
-                          const formatted = formatWithDots(e.target.value);
-                          setTicketPrice(formatted);
-                        }}
-                        className="h-9 pl-8 text-xs font-mono font-medium bg-background"
-                        placeholder="250.000"
-                      />
-                    </div>
+            {/* Sub-form: ADD or EDIT In-Place */}
+            {showForm && (
+              <div className="p-5 bg-sky-50/30 dark:bg-sky-950/20 border border-sky-200/80 dark:border-sky-800/60 rounded-2xl space-y-4 shadow-sm">
+                <div className="flex items-center justify-between border-b pb-3 border-sky-200/60 dark:border-sky-800/50">
+                  <div className="flex items-center gap-2.5">
+                    {editingDeclaration ? (
+                      <Pencil className="w-4.5 h-4.5 text-sky-600" />
+                    ) : (
+                      <Plus className="w-4.5 h-4.5 text-sky-600" />
+                    )}
+                    <h4 className="text-sm font-bold text-foreground">
+                      {editingDeclaration
+                        ? `Edit Draf Tiket Agen: ${editingDeclaration.agent?.name || 'Mitra'}`
+                        : selectedAgentObj
+                        ? `Input Draf Tiket Baru: ${selectedAgentObj.name}`
+                        : 'Input Draf Tiket Agen Baru'}
+                    </h4>
                   </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Total Komisi Agen</Label>
-                    <div className="relative">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
-                        Rp
-                      </span>
-                      <Input
-                        type="text"
-                        value={commissionAmount}
-                        onChange={(e) => {
-                          const formatted = formatWithDots(e.target.value);
-                          setCommissionAmount(formatted);
-                        }}
-                        className="h-9 pl-8 text-xs font-mono font-medium bg-background"
-                        placeholder="0"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* 5. Metode Penyerahan Setoran */}
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold">
-                    Metode Pembayaran / Setoran Agen
-                  </Label>
-                  <Select
-                    value={settlementType}
-                    onValueChange={(val) => setSettlementType(val as AgentSettlementType)}
-                  >
-                    <SelectTrigger className="h-9 text-xs bg-background">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="CASH_TO_CREW" className="text-xs">
-                        💵 Titip Kas Tunai ke Kru / Supir (Wajib disetor di Kasir Pool)
-                      </SelectItem>
-                      <SelectItem value="BANK_TRANSFER" className="text-xs">
-                        🏦 Transfer Bank Langsung ke Rekening Kantor
-                      </SelectItem>
-                      <SelectItem value="CASH_TO_OFFICE" className="text-xs">
-                        🏢 Tagihan Tempo AR (Setor Langsung ke Kasir Kantor)
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* 6. Ringkasan Kalkulasi */}
-                <div className="p-3 bg-background rounded-lg border text-xs space-y-1.5">
-                  <div className="flex justify-between items-center text-muted-foreground">
-                    <span>Total Omzet Bruto ({ticketCount} Pax x Rp {ticketPrice}):</span>
-                    <span className="font-mono font-semibold text-foreground">
-                      Rp {formatWithDots(totalGrossNum)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-muted-foreground">
-                    <span>Hak Komisi Mitra Agen:</span>
-                    <span className="font-mono font-semibold text-amber-600 dark:text-amber-400">
-                      - Rp {formatWithDots(currentCommNum)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center border-t pt-1 font-bold text-xs">
-                    <span>
-                      {settlementType === 'CASH_TO_CREW'
-                        ? 'Fisik Kas Wajib Disetor Kru ke Pool:'
-                        : 'Nilai Piutang Bersih Kantor:'}
-                    </span>
-                    <span className="font-mono text-emerald-600 dark:text-emerald-400">
-                      Rp {formatWithDots(netDueNum)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* 7. Catatan / Referensi */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs">No. Tiket / Referensi Fisik</Label>
-                    <Input
-                      type="text"
-                      value={sourceReference}
-                      onChange={(e) => setSourceReference(e.target.value)}
-                      placeholder="Misal: MNF-001 / LOK-12"
-                      className="h-9 text-xs bg-background"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Keterangan / Nama Penumpang</Label>
-                    <Input
-                      type="text"
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Misal: 4 Pax Pak Joko"
-                      className="h-9 text-xs bg-background"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2 border-t">
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     onClick={() => {
                       setShowForm(false);
                       setEditingDeclaration(null);
                     }}
-                    disabled={submitting}
+                    className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground rounded-full"
                   >
-                    Batal
-                  </Button>
-                  <Button
-                    type="submit"
-                    size="sm"
-                    className="bg-sky-600 hover:bg-sky-700 text-white font-semibold"
-                    disabled={submitting}
-                  >
-                    {submitting ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                        Menyimpan...
-                      </>
-                    ) : (
-                      <>
-                        <Ticket className="w-3.5 h-3.5 mr-1.5" />
-                        {editingDeclaration
-                          ? 'Simpan Perubahan Draf'
-                          : 'Simpan Draf Manifes Tiket'}
-                      </>
-                    )}
+                    <X className="w-4 h-4" />
                   </Button>
                 </div>
-              </form>
-            </div>
-          ) : null}
 
-          {/* Table View: List of Manifested Tickets */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="relative flex-1 max-w-xs">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari agen / resi / rute..."
-                  className="h-8 pl-8 text-xs"
-                />
-              </div>
-              <span className="text-xs text-muted-foreground font-mono">
-                {filteredManifestItems.length} tiket terdata
-              </span>
-            </div>
-
-            <div className="border rounded-xl overflow-hidden bg-background">
-              <Table>
-                <TableHeader className="bg-muted/40">
-                  <TableRow className="text-xs">
-                    <TableHead className="w-10">#</TableHead>
-                    <TableHead>Mitra Agen</TableHead>
-                    <TableHead>Rute Leg</TableHead>
-                    <TableHead>Kursi &amp; Pax</TableHead>
-                    <TableHead className="text-right">Bruto (Rp)</TableHead>
-                    <TableHead className="text-right">Komisi</TableHead>
-                    <TableHead>Setoran</TableHead>
-                    <TableHead>Ref / Catatan</TableHead>
-                    <TableHead>Status</TableHead>
-                    {!isLocked && <TableHead className="text-right w-20">Aksi</TableHead>}
-                  </TableRow>
-                </TableHeader>
-
-                <TableBody>
-                  {loading || loadingList ? (
-                    <TableRow>
-                      <TableCell
-                        colSpan={isLocked ? 9 : 10}
-                        className="py-8 text-center text-xs text-muted-foreground"
+                <form
+                  onSubmit={handleSubmitForm}
+                  onKeyDown={preventEnterSubmit}
+                  className="space-y-4 text-xs"
+                >
+                  {/* 1. Pilih Leg / Arah Perjalanan */}
+                  {sortedLegs && sortedLegs.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-semibold text-foreground">
+                          Pilih Leg Rute Perjalanan <span className="text-destructive">*</span>
+                        </Label>
+                        <span className="text-[11px] text-muted-foreground font-mono">
+                          {sortedLegs.length} Leg Terjadwal
+                        </span>
+                      </div>
+                      <Select
+                        value={selectedLegId}
+                        onValueChange={handleLegChange}
                       >
-                        <Loader2 className="w-4 h-4 animate-spin text-sky-600 inline mr-2" />
-                        Memuat data tiket manifes...
-                      </TableCell>
-                    </TableRow>
-                  ) : filteredManifestItems.length === 0 ? (
-                    <TableRow>
-                      <TableCell
-                        colSpan={isLocked ? 9 : 10}
-                        className="py-8 text-center text-xs text-muted-foreground space-y-2"
-                      >
-                        <Ticket className="w-8 h-8 opacity-40 mx-auto" />
-                        <p>Belum ada tiket agen yang disuntikkan ke SPJ ini.</p>
-                        {!isLocked && !showForm && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={handleOpenAddForm}
-                            className="text-xs h-7 gap-1 mt-1 text-sky-700 border-sky-300 hover:bg-sky-50"
-                          >
-                            <Plus className="w-3.5 h-3.5" /> Input Tiket Pertama
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    filteredManifestItems.map((item, idx) => (
-                      <TableRow key={item.id} className="text-xs hover:bg-muted/30">
-                        <TableCell className="font-mono text-muted-foreground">
-                          {idx + 1}
-                        </TableCell>
-                        <TableCell>
-                          <div className="font-semibold text-foreground flex items-center gap-1.5">
-                            <Building2 className="w-3 h-3 text-muted-foreground" />
-                            {item.agent?.name || 'Tiket Langsung / Umum'}
-                          </div>
-                          {item.agent?.city && (
-                            <div className="text-[10px] text-muted-foreground">
-                              {item.agent.city}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {item.spjLeg ? (
-                            <span className="font-medium text-muted-foreground">
-                              Leg #{item.spjLeg.sequenceNo}:{' '}
-                              {item.spjLeg.origin.split('/')[0]} ➔{' '}
-                              {item.spjLeg.destination}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground">-</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <span className="font-bold text-foreground">
-                            {item.ticketCount || 1} Pax
-                          </span>
-                          {item.ticketPrice && (
-                            <div className="text-[10px] text-muted-foreground font-mono">
-                              @ {formatRupiah(item.ticketPrice)}
-                            </div>
-                          )}
-                          {item.seatClass && (
-                            <div className="text-[10px] text-muted-foreground">
-                              {item.seatClass.name}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-bold text-foreground">
-                          {formatRupiah(item.amount)}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-amber-600 dark:text-amber-400">
-                          {Number(item.agentCommissionAmount || 0) > 0
-                            ? `- ${formatRupiah(item.agentCommissionAmount)}`
-                            : '-'}
-                        </TableCell>
-                        <TableCell>
-                          {item.settlementType === 'BANK_TRANSFER' ? (
-                            <Badge
-                              variant="outline"
-                              className="text-[9px] bg-sky-50 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300 border-sky-300 font-mono"
+                        <SelectTrigger className="h-10 text-xs bg-background font-normal w-full">
+                          <SelectValue placeholder="Pilih rute perjalanan SPJ..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {sortedLegs.map((leg, idx) => (
+                            <SelectItem
+                              key={leg.id}
+                              value={leg.id}
+                              className="text-xs py-2 font-normal"
                             >
-                              🏦 Transfer Bank
-                            </Badge>
-                          ) : item.settlementType === 'CASH_TO_OFFICE' ? (
-                            <Badge
-                              variant="outline"
-                              className="text-[9px] bg-purple-50 text-purple-800 dark:bg-purple-950/40 dark:text-purple-300 border-purple-300 font-mono"
-                            >
-                              🏢 Tempo AR
-                            </Badge>
-                          ) : (
-                            <Badge
-                              variant="outline"
-                              className="text-[9px] bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-300 font-mono"
-                            >
-                              💵 Titip Kru
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {item.sourceReference && (
-                            <div className="font-mono text-[10px] text-foreground font-medium">
-                              {item.sourceReference}
-                            </div>
-                          )}
-                          {item.notes && (
-                            <div className="text-[10px] text-muted-foreground italic truncate max-w-[120px]">
-                              {item.notes}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {item.status === 'VERIFIED' ? (
-                            <Badge
-                              variant="default"
-                              className="text-[9px] bg-emerald-600 text-white flex items-center gap-1 font-bold"
-                            >
-                              <BadgeCheck className="w-2.5 h-2.5" /> Terverifikasi
-                            </Badge>
-                          ) : (
-                            <Badge
-                              variant="outline"
-                              className="text-[9px] bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-300 font-semibold"
-                            >
-                              📝 Draf
-                            </Badge>
-                          )}
-                        </TableCell>
-
-                        {!isLocked && (
-                          <TableCell className="text-right">
-                            {item.status !== 'VERIFIED' ? (
-                              <div className="flex items-center justify-end gap-1">
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => handleOpenEditForm(item)}
-                                  className="h-7 w-7 p-0 text-muted-foreground hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/50"
-                                  title="Edit draf tiket ini"
-                                >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => setDeletingItem(item)}
-                                  className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                                  title="Hapus draf tiket ini"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </Button>
-                              </div>
-                            ) : null}
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    ))
+                              Leg #{leg.sequenceNo || idx + 1}: {leg.origin} ➔{' '}
+                              {leg.destination} ({leg.passengerCount || 0} Pax)
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   )}
-                </TableBody>
-              </Table>
+
+                  {/* 2. Pilihan Mitra Agen & Filter Toggle */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-semibold text-foreground">
+                        Mitra Agen Penjual <span className="text-destructive">*</span>
+                      </Label>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleFilterByLeg(true)}
+                          className={`text-[11px] px-3 py-1 rounded-full font-medium transition-colors ${
+                            filterByLeg
+                              ? 'bg-emerald-600 text-white font-bold shadow-2xs'
+                              : 'bg-muted text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          🎯 Sesuai Leg ({filteredAgents.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleFilterByLeg(false)}
+                          className={`text-[11px] px-3 py-1 rounded-full font-medium transition-colors ${
+                            !filterByLeg
+                              ? 'bg-indigo-600 text-white font-bold shadow-2xs'
+                              : 'bg-muted text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          🌐 Semua Agen ({sortedAllAgents.length})
+                        </button>
+                      </div>
+                    </div>
+                    <Select
+                      value={selectedAgentId}
+                      onValueChange={handleAgentChange}
+                      required
+                    >
+                      <SelectTrigger className="h-10 text-xs bg-background font-normal w-full">
+                        <SelectValue placeholder="Pilih Mitra Agen..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(filterByLeg ? filteredAgents : sortedAllAgents).map(
+                          (a) => (
+                            <SelectItem
+                              key={a.id}
+                              value={a.id}
+                              className="text-xs py-2 font-normal"
+                            >
+                              🏢 {a.name} ({a.city}) -{' '}
+                              {a.agentType === 'ONLINE_OTA' ? '🌐 OTA' : '🏪 Loket'} [
+                              {a.settlementType === 'CASH_TO_CREW'
+                                ? 'Titip Kru'
+                                : a.settlementType === 'BANK_TRANSFER'
+                                ? 'Transfer Bank'
+                                : 'Kasir Pool'}
+                              ]
+                            </SelectItem>
+                          ),
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* 3. Baris Grid: Kelas Kursi Armada & Jumlah Tiket (Pax) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-semibold text-foreground">
+                          Kelas Kursi Armada <span className="text-destructive">*</span>
+                        </Label>
+                        {activeSpj?.vehicle && (
+                          <span className="text-[10px] font-mono font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
+                            🚌 {activeSpj.vehicle.code} ({activeSpj.vehicle.plateNumber})
+                          </span>
+                        )}
+                      </div>
+                      <Select
+                        value={selectedSeatClassId}
+                        onValueChange={handleSeatClassChange}
+                        required
+                      >
+                        <SelectTrigger className="h-10 text-xs bg-background font-normal w-full">
+                          <SelectValue placeholder="Pilih Kelas Kursi..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {seatClasses.map((sc) => (
+                            <SelectItem
+                              key={sc.id}
+                              value={sc.id}
+                              className="text-xs py-2 font-normal"
+                            >
+                              💺 {sc.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-foreground">
+                        Jumlah Tiket Terjual (Pax) <span className="text-destructive">*</span>
+                      </Label>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-10 w-10 p-0 bg-background shrink-0 font-bold text-sm"
+                          onClick={() => {
+                            const next = Math.max(1, (Number(ticketCount) || 1) - 1);
+                            handleTicketCountChange(next);
+                          }}
+                        >
+                          -
+                        </Button>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={ticketCount}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === '') {
+                              handleTicketCountChange('');
+                              return;
+                            }
+                            const num = parseInt(val, 10);
+                            handleTicketCountChange(isNaN(num) ? '' : num);
+                          }}
+                          onBlur={() => {
+                            if (!ticketCount || Number(ticketCount) < 1) {
+                              handleTicketCountChange(1);
+                            }
+                          }}
+                          className="h-10 text-xs font-mono font-bold text-center bg-background w-full"
+                          required
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-10 w-10 p-0 bg-background shrink-0 font-bold text-sm"
+                          onClick={() => {
+                            const next = (Number(ticketCount) || 1) + 1;
+                            handleTicketCountChange(next);
+                          }}
+                        >
+                          +
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 4. Baris Grid: Tarif Tiket Satuan & Beban Komisi Agen */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-semibold text-foreground">
+                          Harga Tiket Satuan Resmi (Rp) <span className="text-destructive">*</span>
+                        </Label>
+                        <div className="flex items-center gap-1.5">
+                          {isFareLoading && (
+                            <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-mono">
+                              <Loader2 className="w-3 h-3 animate-spin text-primary" />
+                              Mengecek Matriks...
+                            </span>
+                          )}
+                          {fareMatrixInfo && !isFareLoading && (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] bg-primary/10 text-primary border-primary/30 flex items-center gap-1"
+                            >
+                              <Sparkles className="w-3 h-3" />
+                              Matriks: {fareMatrixInfo.seasonName}{' '}
+                              {fareMatrixInfo.isSeasonal ? '(High Season)' : '(Reguler)'}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <div className="relative">
+                        <span className="absolute left-3.5 top-3 text-xs font-semibold text-muted-foreground select-none">
+                          Rp
+                        </span>
+                        <Input
+                          type="text"
+                          inputMode="numeric"
+                          value={formatNumberWithDots(ticketPrice)}
+                          onChange={(e) =>
+                            handleTicketPriceChange(
+                              formatNumberWithDots(e.target.value),
+                            )
+                          }
+                          placeholder="250.000"
+                          className="pl-10 h-10 text-xs font-mono font-bold w-full bg-background"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-semibold text-foreground">
+                          Beban Komisi Agen ({numCount} Pax x Komisi Satuan) (Rp){' '}
+                          <span className="text-destructive">*</span>
+                        </Label>
+                        <span className="text-[11px] text-muted-foreground font-mono">
+                          @ {formatRupiah(Math.round(currentCommNum / numCount))} / Pax
+                        </span>
+                      </div>
+                      <div className="relative">
+                        <span className="absolute left-3.5 top-3 text-xs font-semibold text-amber-600 dark:text-amber-400 select-none">
+                          Rp
+                        </span>
+                        <Input
+                          type="text"
+                          inputMode="numeric"
+                          value={formatNumberWithDots(commissionAmount)}
+                          onChange={(e) =>
+                            setCommissionAmount(
+                              formatNumberWithDots(e.target.value),
+                            )
+                          }
+                          placeholder="20.000"
+                          className="pl-10 h-10 text-xs font-mono font-bold text-amber-600 dark:text-amber-400 w-full bg-background"
+                          required
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 5. Ringkasan Finansial Bruto vs Netto */}
+                  <div className="p-4 bg-background border border-border/70 rounded-xl space-y-2 text-xs">
+                    <div className="flex justify-between items-center">
+                      <span className="text-muted-foreground">Total Omzet Bruto (Kotor):</span>
+                      <span className="font-mono font-bold text-foreground text-sm">
+                        {formatRupiah(totalGrossNum)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center text-amber-600 dark:text-amber-400">
+                      <span>Dipotong Hak Komisi Agen:</span>
+                      <span className="font-mono font-bold">
+                        - {formatRupiah(currentCommNum)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2 border-t border-border/60 font-semibold">
+                      <span className="text-foreground">
+                        {settlementType === 'CASH_TO_CREW'
+                          ? 'Fisik Kas Wajib Disetor Kru ke Pool:'
+                          : 'Netto Kas Masuk ke Perusahaan (PO Bus):'}
+                      </span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                        {formatRupiah(netDueNum)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 6. Metode Penyerahan Setoran */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-foreground">
+                      Metode Penyerahan Setoran ke PO Bus{' '}
+                      <span className="text-destructive">*</span>
+                    </Label>
+                    <Select
+                      value={settlementType}
+                      onValueChange={(val: any) => setSettlementType(val)}
+                      required
+                    >
+                      <SelectTrigger className="h-10 text-xs font-normal w-full bg-background">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="CASH_TO_CREW" className="text-xs py-2 font-normal">
+                          💵 Dititipkan Tunai ke Kru Bus (Disetor supir saat tiba di pool)
+                        </SelectItem>
+                        <SelectItem value="BANK_TRANSFER" className="text-xs py-2 font-normal">
+                          🏦 Transfer ke Rekening Bank Perusahaan (Otomatis lunas di bank)
+                        </SelectItem>
+                        <SelectItem value="CASH_TO_OFFICE" className="text-xs py-2 font-normal">
+                          🏢 Disetor Langsung ke Kasir Kantor / Pool oleh Agen
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* 7. Rekening Bank Tujuan Perusahaan (Hanya jika BANK_TRANSFER) */}
+                  {settlementType === 'BANK_TRANSFER' && (
+                    <div className="space-y-1.5 p-3.5 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/40 text-xs">
+                      <Label className="text-xs font-semibold text-foreground flex items-center justify-between">
+                        <span>Rekening Bank Tujuan Perusahaan (Rencana Setoran)</span>
+                        <span className="text-[10px] text-blue-600 dark:text-blue-400 font-mono">
+                          Verifikasi Finance
+                        </span>
+                      </Label>
+                      <Select
+                        value={selectedBankAccountId}
+                        onValueChange={setSelectedBankAccountId}
+                      >
+                        <SelectTrigger className="h-10 text-xs font-normal w-full bg-background">
+                          <SelectValue placeholder="Pilih Rekening Bank Tujuan..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {bankAccounts.map((b) => (
+                            <SelectItem
+                              key={b.id}
+                              value={b.id}
+                              className="text-xs py-2 font-normal"
+                            >
+                              {b.bankName} - {b.accountNumber} ({b.accountName})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
+                        🔒 <strong>Pemisahan Tugas Finance:</strong> Saldo rekening bank belum akan bertambah sekarang. Setelah manifes tiket disimpan, Tim Finance akan memverifikasi mutasi bank riil sebelum mutasi pelunasan dibukukan.
+                      </p>
+                    </div>
+                  )}
+
+                  {/* 8. Catatan & Referensi Manifes */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-foreground">
+                        Nomor Resi / Manifes Loket
+                      </Label>
+                      <Input
+                        type="text"
+                        value={sourceReference}
+                        onChange={(e) => setSourceReference(e.target.value)}
+                        placeholder="Misal: MNF-LBB-08"
+                        className="h-10 text-xs font-mono w-full bg-background"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-foreground">
+                        Catatan Operasional (Opsional)
+                      </Label>
+                      <Input
+                        type="text"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder="Misal: Rombongan keluarga, titik jemput khusus, dll. (Opsional)"
+                        className="h-10 text-xs w-full bg-background"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Actions Bar */}
+                  <div className="flex justify-end gap-2.5 pt-3 border-t border-sky-200/60 dark:border-sky-800/50">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setShowForm(false);
+                        setEditingDeclaration(null);
+                      }}
+                      disabled={submitting}
+                      className="h-9 px-4 text-xs font-medium"
+                    >
+                      Batal
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      className="bg-sky-600 hover:bg-sky-700 text-white font-semibold h-9 px-5 text-xs shadow-2xs gap-1.5"
+                      disabled={submitting}
+                    >
+                      {submitting ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          Menyimpan...
+                        </>
+                      ) : (
+                        <>
+                          <Ticket className="w-4 h-4" />
+                          {editingDeclaration
+                            ? 'Simpan Perubahan Draf'
+                            : 'Simpan Draf Manifes Tiket'}
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {/* TAB FILTER & PENCARIAN TIKET MANIFES */}
+            <div className="space-y-4 pt-1">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                {/* Tabs Selector: Semua Leg / Leg #1 / Leg #2 */}
+                <Tabs
+                  value={activeLegTab}
+                  onValueChange={setActiveLegTab}
+                  className="w-full sm:w-auto"
+                >
+                  <TabsList className="bg-slate-100 dark:bg-zinc-800/80 p-1 h-10 rounded-xl gap-1 border border-border/50">
+                    <TabsTrigger
+                      value="ALL"
+                      className="text-xs font-semibold px-3.5 py-1.5 rounded-lg data-[state=active]:bg-sky-600 data-[state=active]:text-white data-[state=active]:font-bold data-[state=active]:shadow-xs transition-colors"
+                    >
+                      📋 Semua Leg ({manifestItems.length})
+                    </TabsTrigger>
+                    {sortedLegs.map((l) => {
+                      const legPaxCount = manifestItems
+                        .filter(
+                          (m) =>
+                            m.spjLegId === l.id ||
+                            (!m.spjLegId && l.sequenceNo === 1),
+                        )
+                        .reduce((sum, m) => sum + (m.ticketCount || 0), 0);
+                      const isActive = activeLegTab === l.id;
+
+                      return (
+                        <TabsTrigger
+                          key={l.id}
+                          value={l.id}
+                          className="text-xs font-semibold px-3.5 py-1.5 rounded-lg gap-1.5 data-[state=active]:bg-sky-600 data-[state=active]:text-white data-[state=active]:font-bold data-[state=active]:shadow-xs transition-colors"
+                        >
+                          <span>
+                            {l.direction === 'DEPARTURE' ? '🚌' : '🔄'} Leg #{l.sequenceNo}
+                          </span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold leading-none ${
+                              isActive
+                                ? 'bg-white/25 text-white'
+                                : 'bg-slate-200 dark:bg-zinc-700 text-slate-700 dark:text-slate-300'
+                            }`}
+                          >
+                            {legPaxCount} Pax
+                          </span>
+                        </TabsTrigger>
+                      );
+                    })}
+                  </TabsList>
+                </Tabs>
+
+                {/* Search Box */}
+                <div className="relative min-w-[240px] max-w-sm">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari agen / nomor resi / kota..."
+                    className="h-9 pl-9 text-xs bg-background"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* LIST KARTU SEGMEN PER LEG (ATAS - BAWAH / TAB) */}
+              {loading || loadingList ? (
+                <div className="border border-border/70 rounded-2xl p-12 text-center text-xs text-muted-foreground bg-background">
+                  <Loader2 className="w-6 h-6 animate-spin text-sky-600 mx-auto mb-2" />
+                  Memuat data tiket manifes SPJ...
+                </div>
+              ) : legsToDisplay.length === 0 ? (
+                <div className="border border-border/70 rounded-2xl p-10 text-center text-xs text-muted-foreground bg-background">
+                  Belum ada segmen leg perjalanan untuk SPJ ini.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {legsToDisplay.map((leg) => {
+                    const legItems = filteredManifestItems.filter(
+                      (m) =>
+                        m.spjLegId === leg.id ||
+                        (!m.spjLegId && leg.sequenceNo === 1),
+                    );
+                    const legPaxTotal = legItems.reduce(
+                      (sum, m) => sum + (m.ticketCount || 0),
+                      0,
+                    );
+                    const legGrossTotal = legItems.reduce(
+                      (sum, m) => sum + parseRupiahNumber(m.amount),
+                      0,
+                    );
+                    const legCommTotal = legItems.reduce(
+                      (sum, m) => sum + parseRupiahNumber(m.agentCommissionAmount),
+                      0,
+                    );
+
+                    return (
+                      <div
+                        key={leg.id}
+                        className="border border-border/70 rounded-2xl overflow-hidden bg-background shadow-xs"
+                      >
+                        {/* Header Segmen Leg */}
+                        <div className="p-3.5 px-4 bg-muted/30 border-b border-border/60 flex items-center justify-between gap-3 flex-wrap">
+                          <div className="flex items-center gap-3">
+                            <span className="p-1.5 px-2.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-bold text-xs flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5" /> Leg #{leg.sequenceNo}
+                            </span>
+                            <div>
+                              <div className="font-bold text-xs text-foreground flex items-center gap-1.5">
+                                <span>{leg.origin.split('/')[0].trim()}</span>
+                                <span className="text-muted-foreground">➔</span>
+                                <span>{leg.destination.split('/')[0].trim()}</span>
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] font-normal py-0 ml-1 text-muted-foreground"
+                                >
+                                  {leg.direction === 'DEPARTURE'
+                                    ? 'Keberangkatan'
+                                    : leg.direction === 'RETURN'
+                                    ? 'Kepulangan'
+                                    : 'Perjalanan'}
+                                </Badge>
+                              </div>
+                              <div className="text-[10px] text-muted-foreground mt-0.5">
+                                {leg.origin} menuju {leg.destination}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            <div className="text-right text-xs">
+                              <span className="font-bold text-foreground">
+                                {legPaxTotal} Pax
+                              </span>
+                              <span className="text-muted-foreground mx-1.5">•</span>
+                              <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                                {formatRupiah(legGrossTotal)}
+                              </span>
+                              {legCommTotal > 0 && (
+                                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono ml-1.5 block sm:inline">
+                                  (Komisi: {formatRupiah(legCommTotal)})
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Tabel Tiket pada Segmen Leg Ini */}
+                        {legItems.length === 0 ? (
+                          <div className="py-7 text-center text-xs text-muted-foreground space-y-1.5 bg-muted/5">
+                            <Ticket className="w-6 h-6 opacity-25 mx-auto text-muted-foreground" />
+                            <p className="text-[11px] font-medium text-muted-foreground">
+                              Belum ada tiket agen yang disuntikkan untuk Leg #{leg.sequenceNo}.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="overflow-hidden">
+                            <Table className="w-full text-xs">
+                              <TableHeader className="bg-muted/20 border-b border-border/50">
+                                <TableRow>
+                                  <TableHead className="w-10 text-center font-mono">#</TableHead>
+                                  <TableHead className="min-w-[200px]">Mitra Agen Loket / OTA</TableHead>
+                                  <TableHead className="w-40">Kursi &amp; Jumlah Pax</TableHead>
+                                  <TableHead className="w-44 text-right">Finansial (Bruto / Komisi)</TableHead>
+                                  <TableHead className="min-w-[220px]">Setoran &amp; Catatan Operasional</TableHead>
+                                  {!isLocked && (
+                                    <TableHead className="w-18 text-right pr-3">Aksi</TableHead>
+                                  )}
+                                </TableRow>
+                              </TableHeader>
+
+                              <TableBody>
+                                {legItems.map((item, idx) => (
+                                  <TableRow key={item.id} className="hover:bg-muted/30">
+                                    {/* 1. Nomor Baris */}
+                                    <TableCell className="font-mono text-center text-muted-foreground align-top pt-3">
+                                      {idx + 1}
+                                    </TableCell>
+
+                                    {/* 2. Mitra Agen */}
+                                    <TableCell className="align-top py-2.5">
+                                      <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                        <Building2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                        <span className="font-bold text-foreground">
+                                          {item.agent?.name || 'Tiket Langsung / Umum'}
+                                        </span>
+                                      </div>
+                                      <div className="text-[10px] text-muted-foreground ml-5 font-mono flex items-center gap-1.5 mt-0.5">
+                                        {item.agent?.city && (
+                                          <span>📍 {item.agent.city}</span>
+                                        )}
+                                        {item.agent?.agentType && (
+                                          <span className="text-[9px] bg-muted px-1.5 py-0.2 rounded border border-border/40 font-sans">
+                                            {item.agent.agentType === 'ONLINE_OTA'
+                                              ? '🌐 OTA Online'
+                                              : '🏪 Loket Terminal'}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </TableCell>
+
+                                    {/* 3. Kursi & Jumlah Pax */}
+                                    <TableCell className="align-top py-2.5">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="font-bold text-foreground text-sm">
+                                          {item.ticketCount || 1} Pax
+                                        </span>
+                                        {item.ticketPrice && (
+                                          <span className="text-[10px] text-muted-foreground font-mono">
+                                            @ {formatRupiah(item.ticketPrice)}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">
+                                        💺 {item.seatClass?.name || 'Reguler'}
+                                      </div>
+                                    </TableCell>
+
+                                    {/* 4. Finansial: Bruto & Komisi */}
+                                    <TableCell className="text-right align-top py-2.5">
+                                      <div className="font-mono font-bold text-foreground text-sm">
+                                        {formatRupiah(item.amount)}
+                                      </div>
+                                      <div className="mt-0.5 font-mono text-[11px]">
+                                        {Number(item.agentCommissionAmount || 0) > 0 ? (
+                                          <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                                            - Komisi {formatRupiah(item.agentCommissionAmount)}
+                                          </span>
+                                        ) : (
+                                          <span className="text-muted-foreground text-[10px]">
+                                            Tanpa komisi
+                                          </span>
+                                        )}
+                                      </div>
+                                    </TableCell>
+
+                                    {/* 5. Setoran, Status & Catatan */}
+                                    <TableCell className="align-top py-2.5 space-y-1">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        {/* Setoran Badge */}
+                                        {item.settlementType === 'BANK_TRANSFER' ? (
+                                          <Badge
+                                            variant="outline"
+                                            className="text-[9px] px-1.5 py-0 bg-sky-50 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300 border-sky-300 font-mono"
+                                          >
+                                            🏦 Transfer Bank
+                                          </Badge>
+                                        ) : item.settlementType === 'CASH_TO_OFFICE' ? (
+                                          <Badge
+                                            variant="outline"
+                                            className="text-[9px] px-1.5 py-0 bg-purple-50 text-purple-800 dark:bg-purple-950/40 dark:text-purple-300 border-purple-300 font-mono"
+                                          >
+                                            🏢 Tempo AR
+                                          </Badge>
+                                        ) : (
+                                          <Badge
+                                            variant="outline"
+                                            className="text-[9px] px-1.5 py-0 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-300 font-mono"
+                                          >
+                                            💵 Titip Kru
+                                          </Badge>
+                                        )}
+
+                                        {/* Status Badge */}
+                                        {item.status === 'VERIFIED' ? (
+                                          <Badge
+                                            variant="default"
+                                            className="text-[9px] px-1.5 py-0 bg-emerald-600 text-white flex items-center gap-0.5 font-bold"
+                                          >
+                                            <BadgeCheck className="w-2.5 h-2.5" /> Terverifikasi
+                                          </Badge>
+                                        ) : (
+                                          <Badge
+                                            variant="outline"
+                                            className="text-[9px] px-1.5 py-0 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-300 font-semibold"
+                                          >
+                                            📝 Draf
+                                          </Badge>
+                                        )}
+                                      </div>
+
+                                      {/* Resi & Catatan Tambahan */}
+                                      {(item.sourceReference || item.notes) && (
+                                        <div className="text-[10px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
+                                          {item.sourceReference && (
+                                            <span className="font-mono font-semibold text-foreground bg-muted/60 px-1 py-0.2 rounded border border-border/50">
+                                              {item.sourceReference}
+                                            </span>
+                                          )}
+                                          {item.notes && (
+                                            <span className="italic truncate max-w-xs text-muted-foreground">
+                                              {item.notes}
+                                            </span>
+                                          )}
+                                        </div>
+                                      )}
+                                    </TableCell>
+
+                                    {/* 6. Aksi */}
+                                    {!isLocked && (
+                                      <TableCell className="text-right align-top pt-2.5 pr-3">
+                                        {item.status !== 'VERIFIED' ? (
+                                          <div className="flex items-center justify-end gap-1">
+                                            <Button
+                                              size="sm"
+                                              variant="ghost"
+                                              onClick={() => handleOpenEditForm(item)}
+                                              className="h-7 w-7 p-0 text-muted-foreground hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/50"
+                                              title="Edit draf tiket ini"
+                                            >
+                                              <Pencil className="w-3.5 h-3.5" />
+                                            </Button>
+                                            <Button
+                                              size="sm"
+                                              variant="ghost"
+                                              onClick={() => setDeletingItem(item)}
+                                              className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                              title="Hapus draf tiket ini"
+                                            >
+                                              <Trash2 className="w-3.5 h-3.5" />
+                                            </Button>
+                                          </div>
+                                        ) : null}
+                                      </TableCell>
+                                    )}
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
-          <DialogFooter className="pt-2 border-t flex items-center justify-between">
+          {/* Footer Dialog */}
+          <DialogFooter className="p-4 px-6 border-t border-border/50 bg-muted/10 shrink-0 flex items-center justify-between">
             <p className="text-[11px] text-muted-foreground">
-              💡 Kuota penumpang pada leg SPJ akan otomatis tersinkronisasi saat
-              tiket ditambahkan/diedit/dihapus.
+              💡 Kuota manifes penumpang pada leg SPJ otomatis bertambah/berkurang secara real-time saat tiket disimpan/dihapus.
             </p>
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => onOpenChange(false)}
+              className="text-xs px-4"
             >
               Tutup
             </Button>
@@ -1111,7 +1704,13 @@ export default function QuickAgentTicketModal({
         title="Hapus Draf Tiket Agen"
         description={
           deletingItem
-            ? `Apakah Anda yakin ingin menghapus draf tiket ${deletingItem.ticketCount || 1} Pax dari Agen '${deletingItem.agent?.name || 'Mitra'}' (${formatRupiah(deletingItem.amount)})? Kuota penumpang leg SPJ akan otomatis disesuaikan.`
+            ? `Apakah Anda yakin ingin menghapus draf tiket ${
+                deletingItem.ticketCount || 1
+              } Pax dari Agen '${
+                deletingItem.agent?.name || 'Mitra'
+              }' (${formatRupiah(
+                deletingItem.amount,
+              )})? Kuota penumpang leg SPJ terkait akan otomatis berkurang.`
             : ''
         }
         variant="danger"

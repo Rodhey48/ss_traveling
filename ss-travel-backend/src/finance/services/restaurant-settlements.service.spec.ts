@@ -9,6 +9,7 @@ import {
   CashAccountEntity,
   BankAccountEntity,
   RestaurantEntity,
+  SpjFinancialStatus,
 } from '../../@models';
 import {
   SpjMealRecordEntity,
@@ -185,8 +186,22 @@ describe('RestaurantSettlementsService', () => {
   describe('createBatchSettlement', () => {
     it('harus memproses pembayaran transfer bank gelondongan atas beberapa SPJ ke restoran', async () => {
       mealRepo.find.mockResolvedValue([
-        { id: 'm-1', spjId: 'spj-1', totalAmount: 550000, actualPax: 22, status: SpjMealRecordStatus.UNPAID },
-        { id: 'm-2', spjId: 'spj-2', totalAmount: 600000, actualPax: 24, status: SpjMealRecordStatus.UNPAID },
+        {
+          id: 'm-1',
+          spjId: 'spj-1',
+          totalAmount: 550000,
+          actualPax: 22,
+          status: SpjMealRecordStatus.UNPAID,
+          spj: { financialStatus: SpjFinancialStatus.SETTLED },
+        },
+        {
+          id: 'm-2',
+          spjId: 'spj-2',
+          totalAmount: 600000,
+          actualPax: 24,
+          status: SpjMealRecordStatus.UNPAID,
+          spj: { financialStatus: SpjFinancialStatus.SETTLED },
+        },
       ]);
 
       restRepo.findOne.mockResolvedValue({

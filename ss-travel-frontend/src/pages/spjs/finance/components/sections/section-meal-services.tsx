@@ -9,7 +9,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { SpjLeg, SpjMealRecord } from '@/types';
-import { CheckCircle2, Info, Trash2, UtensilsCrossed } from 'lucide-react';
+import { CheckCircle2, Info, Pencil, Plus, Trash2, UtensilsCrossed } from 'lucide-react';
 import { formatRupiah } from '../../utils';
 
 interface SectionMealServicesProps {
@@ -22,7 +22,7 @@ interface SectionMealServicesProps {
   isTripInProgress: boolean;
   financialStatus?: string;
   onManageSettlements: () => void;
-  onOpenMealCoupon: (leg: SpjLeg) => void;
+  onOpenMealCoupon: (leg: SpjLeg, existingRecord?: SpjMealRecord | null) => void;
   onDeleteMealRecord: (id: string) => void;
 }
 
@@ -148,10 +148,10 @@ export default function SectionMealServices({
               legs.map((leg, idx) => {
                 const mealRec = spjMealRecords.find((r) => r.spjLegId === leg.id);
                 const manifest = leg.passengerCount || 0;
-                const mealCount = mealRec ? mealRec.actualPax : leg.mealPaxCount !== undefined ? leg.mealPaxCount : manifest;
-                const diff = mealCount - manifest;
-                const rate = mealRec ? mealRec.ratePerPax : 25000;
-                const subtotal = mealRec ? mealRec.totalAmount : mealCount * rate;
+                const hasRecord = Boolean(mealRec);
+                const mealCount = mealRec ? mealRec.actualPax : 0;
+                const diff = hasRecord ? mealCount - manifest : 0;
+                const subtotal = mealRec ? Number(mealRec.totalAmount || 0) : 0;
 
                 return (
                   <TableRow key={leg.id} className="hover:bg-muted/20">
@@ -176,18 +176,24 @@ export default function SectionMealServices({
                     <TableCell className="text-xs text-center font-mono font-semibold">
                       {manifest} Pax
                     </TableCell>
-                    <TableCell className={`text-xs text-center font-mono font-bold ${diff > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                      {mealCount} Kupon
+                    <TableCell className="text-xs text-center font-mono">
+                      {hasRecord ? (
+                        <span className={`font-bold ${diff > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                          {mealCount} Kupon
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
                     </TableCell>
                     <TableCell className="text-xs text-center font-mono">
-                      {diff === 0 ? (
+                      {!hasRecord || diff === 0 ? (
                         <span className="text-muted-foreground">-</span>
                       ) : diff < 0 ? (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 font-bold">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 font-bold text-[11px]">
                           {diff} Pax
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 font-bold">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 font-bold text-[11px]">
                           +{diff} Pax
                         </span>
                       )}
@@ -208,9 +214,13 @@ export default function SectionMealServices({
                               </span>
                             ) : null}
                           </div>
-                        ) : (
+                        ) : isSettled || mealRec.journalId ? (
                           <Badge variant="outline" className="text-[10px] border-amber-400 text-amber-700 dark:text-amber-300 bg-amber-50/50">
-                            🟡 Menunggu Transfer Kantor
+                            🟡 Terakrual (Siap Ditransfer Kantor)
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[10px] border-slate-300 dark:border-zinc-700 text-slate-600 dark:text-zinc-400 bg-slate-50 dark:bg-zinc-850/50 font-normal">
+                            ⏳ Draf (Menunggu Settlement Kasir)
                           </Badge>
                         )
                       ) : (
@@ -224,11 +234,13 @@ export default function SectionMealServices({
                         size="sm"
                         variant="outline"
                         disabled={isWisata || !isTripInProgress || isSettled}
-                        onClick={() => onOpenMealCoupon(leg)}
+                        onClick={() => onOpenMealCoupon(leg, mealRec || null)}
                         className={`h-7 text-[11px] font-medium gap-1 ${
                           isWisata || !isTripInProgress || isSettled
                             ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
-                            : 'border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                            : hasRecord
+                              ? 'border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                              : 'border-amber-500/60 text-amber-700 dark:text-amber-300 bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-100'
                         }`}
                         title={
                           isWisata
@@ -237,10 +249,20 @@ export default function SectionMealServices({
                               ? 'SPJ telah selesai direkonsiliasi (SETTLED). Kupon makan dikunci.'
                               : !isTripInProgress
                                 ? 'Kupon servis makan restoran mitra hanya dapat dicatat saat bus sedang dalam perjalanan (IN_PROGRESS)'
-                                : 'Catat kupon servis makan penumpang di restoran mitra'
+                                : hasRecord
+                                  ? 'Edit kupon servis makan penumpang'
+                                  : 'Catat kupon servis makan penumpang di restoran mitra'
                         }
                       >
-                        ✏️ {mealRec ? 'Edit Kupon' : 'Catat Kupon'}
+                        {hasRecord ? (
+                          <>
+                            <Pencil className="w-3.5 h-3.5" /> Edit Kupon
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-3.5 h-3.5" /> Catat Kupon
+                          </>
+                        )}
                       </Button>
                       {!isSettled && mealRec && mealRec.status !== 'PAID' && (
                         <Button

@@ -167,7 +167,7 @@ export default function SectionExpenses({
                           Verifikasi
                         </Button>
                       )}
-                      {!isSettled && exp.status !== 'APPROVED' ? (
+                      {!isSettled && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -178,7 +178,7 @@ export default function SectionExpenses({
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
-                      ) : null}
+                      )}
                     </TableCell>
                   )}
                 </TableRow>

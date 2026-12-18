@@ -293,9 +293,9 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
           <div className="mt-3 p-3 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 text-xs flex items-center gap-2.5 shadow-2xs">
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
             <div>
-              <p className="font-bold">Armada Bus Belum Tiba di Pool (Status: {summary.spj.operationalStatus})</p>
+              <p className="font-bold">Armada Bus Masih Bertugas di Rute (Status: {summary.spj.operationalStatus})</p>
               <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
-                Sesuai SOP akuntansi bus, penyelesaian kasir pool dan penerbitan bukti kas BKM hanya dapat diselesaikan setelah bus tercatat tiba (COMPLETED). Jika ada tiket/biaya susulan, kembalikan ke tim operasional via tombol Reopen di bawah.
+                Sesuai SOP akuntansi bus, penyelesaian kasir pool dan penerbitan bukti kas BKM/BKK baru dapat difinalisasi setelah bus tiba di pool dan berstatus selesai operasional (COMPLETED).
               </p>
             </div>
           </div>
@@ -724,17 +724,19 @@ export const CashierSettlementModal: React.FC<CashierSettlementModalProps> = ({
               </Button>
             )}
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="text-xs text-amber-800 border-amber-300 bg-amber-50 hover:bg-amber-100 font-semibold"
-              onClick={() => setShowReopenDialog(true)}
-              title="Kembalikan status SPJ ke IN_PROGRESS jika supir/agen membawa tiket atau nota susulan yang belum tercatat"
-            >
-              <RotateCcw className="h-3.5 w-3.5 mr-1 text-amber-600" />
-              Kembalikan ke Operasional (Reopen SPJ)
-            </Button>
+            {isOperationalCompleted && summary.spj.financialStatus !== 'SETTLED' && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="text-xs text-amber-800 border-amber-300 bg-amber-50 hover:bg-amber-100 font-semibold"
+                onClick={() => setShowReopenDialog(true)}
+                title="Kembalikan status SPJ ke IN_PROGRESS jika supir/agen membawa tiket atau nota susulan yang belum tercatat"
+              >
+                <RotateCcw className="h-3.5 w-3.5 mr-1 text-amber-600" />
+                Kembalikan ke Operasional (Reopen SPJ)
+              </Button>
+            )}
           </div>
 
           <div className="flex gap-2">

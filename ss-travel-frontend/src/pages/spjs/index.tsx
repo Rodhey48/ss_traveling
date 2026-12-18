@@ -13,6 +13,13 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { DatePicker } from '@/components/ui/date-picker';
 import {
@@ -50,10 +57,12 @@ import {
   Eye,
   FileText,
   Info,
+  MoreHorizontal,
   Play,
   RotateCcw,
   Search,
   Ticket,
+  Users,
   Wallet,
   Wrench,
   X,
@@ -615,7 +624,7 @@ export default function SpjsPage() {
                 <TableHead className="w-44">Kru Bertugas</TableHead>
                 <TableHead className="w-36">Status Operasional</TableHead>
                 <TableHead className="w-36">Status Finansial</TableHead>
-                <TableHead className="text-right w-48">Aksi</TableHead>
+                <TableHead className="text-right w-36">Aksi</TableHead>
               </TableRow>
             </TableHeader>
 
@@ -722,93 +731,112 @@ export default function SpjsPage() {
 
                       <TableCell>{getFinancialStatusBadge(s.financialStatus)}</TableCell>
 
-                      <TableCell className="text-right space-x-1">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setSelectedSpj(s);
-                            setDetailModalOpen(true);
-                          }}
-                          className="h-7 text-xs font-medium px-2"
-                          title="Lihat Detail SPJ & Legs"
-                        >
-                          <Eye className="w-3.5 h-3.5 mr-1" /> Rincian
-                        </Button>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Tombol State Utama: Jalan / Selesai */}
+                          {s.operationalStatus === 'ISSUED' && isUpdate && (
+                            <Button
+                              size="sm"
+                              onClick={() => handleStart(s)}
+                              className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-2xs px-2 gap-1"
+                              title="Berangkatkan Bus"
+                            >
+                              <Play className="w-3.5 h-3.5 fill-current" /> Jalan
+                            </Button>
+                          )}
 
-                        {s.operationalStatus !== 'CANCELLED' && (
+                          {s.operationalStatus === 'IN_PROGRESS' && isUpdate && (
+                            <Button
+                              size="sm"
+                              onClick={() => handleComplete(s)}
+                              className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-2xs px-2 gap-1"
+                              title="Tiba di Pool / Selesai Operasional"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Selesai
+                            </Button>
+                          )}
+
+                          {/* Tombol Cepat: Rincian SPJ */}
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => {
-                              setSelectedSpjForTicket(s);
-                              setQuickTicketModalOpen(true);
-                            }}
-                            className="h-7 text-xs font-semibold px-2 bg-sky-50/70 hover:bg-sky-100 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-900/50 border-sky-300 dark:border-sky-800 shadow-2xs"
-                            title="Lihat & kelola manifes tiket agen untuk SPJ ini"
-                          >
-                            <Ticket className="w-3.5 h-3.5 mr-1 text-sky-600 dark:text-sky-400" /> Manifes Tiket
-                          </Button>
-                        )}
-
-                        {canDisburseUj ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => navigate(`/spjs/${s.id}/finance`)}
-                            className="h-7 text-xs font-semibold px-2 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 border-emerald-300 dark:border-emerald-800 shadow-2xs"
-                            title="Kelola Keuangan & UJ SPJ (Pencairan Kasir, Biaya BBM/Tol, Kas Kru)"
-                          >
-                            <Wallet className="w-3.5 h-3.5 mr-1 text-emerald-600 dark:text-emerald-400" /> Keuangan &amp; UJ
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => navigate(`/spjs/${s.id}/finance`)}
-                            className="h-7 text-xs font-semibold px-2 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/50 border-indigo-200 dark:border-indigo-800 shadow-2xs"
-                            title="Pantau Data Keuangan SPJ (Mode Tinjau Operasional / Read-Only)"
-                          >
-                            <Eye className="w-3.5 h-3.5 mr-1 text-indigo-600 dark:text-indigo-400" /> Pantau Keuangan
-                          </Button>
-                        )}
-
-                        {s.operationalStatus === 'ISSUED' && isUpdate && (
-                          <Button
-                            size="sm"
-                            onClick={() => handleStart(s)}
-                            className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-2xs px-2"
-                            title="Berangkatkan Bus"
-                          >
-                            <Play className="w-3.5 h-3.5 mr-1" /> Jalan
-                          </Button>
-                        )}
-
-                        {s.operationalStatus === 'IN_PROGRESS' && isUpdate && (
-                          <Button
-                            size="sm"
-                            onClick={() => handleComplete(s)}
-                            className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-2xs px-2"
-                            title="Tiba di Pool / Selesai Operasional"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Selesai
-                          </Button>
-                        )}
-
-                        {s.operationalStatus === 'IN_PROGRESS' && isUpdate && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
                             onClick={() => {
                               setSelectedSpj(s);
-                              setEmergencyModalOpen(true);
+                              setDetailModalOpen(true);
                             }}
-                            className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50"
-                            title="Emergency Breakdown di Tol (Skenario 3)"
+                            className="h-7 text-xs font-medium px-2 gap-1"
+                            title="Lihat Detail SPJ & Legs"
                           >
-                            <AlertTriangle className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5 text-muted-foreground" /> Rincian
                           </Button>
-                        )}
+
+                          {/* Dropdown Menu Aksi Lengkap */}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 w-7 p-0 data-[state=open]:bg-muted hover:bg-muted"
+                                title="Menu Aksi Lainnya"
+                              >
+                                <MoreHorizontal className="w-4 h-4 text-muted-foreground" />
+                              </Button>
+                            </DropdownMenuTrigger>
+
+                            <DropdownMenuContent align="end" className="w-52 text-xs">
+                              {/* 1. Manifes Tiket (Khusus AKAP dan tidak batal) */}
+                              {s.serviceType !== 'WISATA' && s.operationalStatus !== 'CANCELLED' && (
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    setSelectedSpjForTicket(s);
+                                    setQuickTicketModalOpen(true);
+                                  }}
+                                  className="cursor-pointer gap-2 py-2"
+                                >
+                                  <Ticket className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                                  <span>Manifes Tiket Agen</span>
+                                </DropdownMenuItem>
+                              )}
+
+                              {/* 2. Meja Keuangan & UJ */}
+                              <DropdownMenuItem
+                                onClick={() => navigate(`/spjs/${s.id}/finance`)}
+                                className="cursor-pointer gap-2 py-2"
+                              >
+                                <Wallet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                <span>{canDisburseUj ? 'Kelola Keuangan & UJ' : 'Pantau Keuangan'}</span>
+                              </DropdownMenuItem>
+
+                              {/* 3. Operasional Mid-Trip Tambahan (IN_PROGRESS) */}
+                              {s.operationalStatus === 'IN_PROGRESS' && isUpdate && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setSelectedSpj(s);
+                                      setReplaceCrewModalOpen(true);
+                                    }}
+                                    className="cursor-pointer gap-2 py-2 text-amber-700 dark:text-amber-400 focus:text-amber-700 focus:bg-amber-50 dark:focus:bg-amber-950/40"
+                                  >
+                                    <Users className="w-4 h-4" />
+                                    <span>Ganti Kru Sakit</span>
+                                  </DropdownMenuItem>
+
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setSelectedSpj(s);
+                                      setEmergencyModalOpen(true);
+                                    }}
+                                    className="cursor-pointer gap-2 py-2 text-rose-600 dark:text-rose-400 focus:text-rose-600 focus:bg-rose-50 dark:focus:bg-rose-950/40"
+                                  >
+                                    <AlertTriangle className="w-4 h-4" />
+                                    <span>Breakdown di Tol (Skenario 3)</span>
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );

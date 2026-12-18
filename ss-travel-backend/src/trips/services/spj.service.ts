@@ -148,6 +148,8 @@ export class SpjService {
       .createQueryBuilder('s')
       .leftJoinAndSelect('s.route', 'route')
       .leftJoinAndSelect('s.vehicle', 'vehicle')
+      .leftJoinAndSelect('vehicle.seatClasses', 'vehicleSeatClasses')
+      .leftJoinAndSelect('vehicleSeatClasses.seatClass', 'seatClassMaster')
       .leftJoinAndSelect('s.tripSchedule', 'schedule')
       .leftJoinAndSelect('s.parentSpj', 'parentSpj')
       .leftJoinAndSelect('parentSpj.vehicle', 'parentVehicle')

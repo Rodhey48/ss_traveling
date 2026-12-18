@@ -2,6 +2,47 @@
 
 ## Phase 10: Production Cloud Infrastructure — GCP Cloud Run & Cloud SQL Deployment (Completed — 2026-12-14)
 
+### 2026-12-18: Perbaikan Pemetaan COA Beban SPJ, Penyempurnaan Modul Servis Makan Restoran & Proteksi Antrean Transfer Bank
+- **Perbaikan Presisi Pemetaan Akun COA Beban Operasional di Meja Kasir Pool (`CashierSettlementService`)**:
+  - Mengeliminasi bug kritis di mana pengeluaran operasional non-tol/parkir secara keliru jatuh ke akun default Beban BBM (`51101`).
+  - Memperluas query akun COA (`accountRepo.find`) dan memetakan setiap `SpjExpenseType` secara spesifik:
+    * `FUEL` ➔ `51101` Beban Bahan Bakar Minyak (Solar Bus)
+    * `RESTAURANT_MEAL_SERVICE` ➔ `51102` Beban Service Makan Penumpang Restoran Mitra
+    * `TOLL` ➔ `52101` Beban Tol / Top-up E-Toll Perjalanan
+    * `PARKING`, `PARKING_TOURISM`, `RETRIBUTION` ➔ `52102` Beban Parkir, TPR, & Penyeberangan Ferry
+    * `OTHER` ➔ `52103` Beban Cuci Bus & Perlengkapan Armada
+    * `COORDINATOR_FEE` ➔ `52105` Beban Koordinasi Lapangan & Pengurus Jalur
+    * `CREW_LODGING` ➔ `52106` Beban Akomodasi & Penginapan Kru Bus
+    * `EMERGENCY_REPAIR` ➔ `55104` Beban Ban Bus (Baru & Vulkanisir / Tambal Ban) atau `55101` Servis Darurat
+    * `TOWING` ➔ `55101` Beban Servis & Perawatan Rutin Armada (Derek Resmi Tol)
+- **Penyederhanaan Sumber Dana Beban & Isolasi Saldo UJ Supir**:
+  - Menyederhanakan pilihan sumber dana pengeluaran operasional menjadi hanya `UJ` (Uang Jalan supir) dan `OFFICE_BANK` (Transfer Bank Kantor).
+  - Biaya bersumber `OFFICE_BANK` dicatat murni sebagai log biaya ritase tanpa memotong saldo modal supir (Kantong 1) dan tanpa membebankan supir saat rekonsiliasi kasir.
+  - Mengaktifkan tombol hapus nota pengeluaran operasional di frontend selama SPJ belum ditutup kasir (`!isSettled`), dengan pembalikan saldo `balance` UJ otomatis di backend.
+- **Penyempurnaan Modul Servis Makan Penumpang & Proteksi Antrean Pelunasan Restoran**:
+  - **Fitur Edit Kupon Makan Eksplisit**: Mengembangkan komponen `MealCouponModal` agar mendukung `existingRecord` secara in-place: memuat otomatis nama restoran, jumlah kupon aktual, tarif per pax, dan catatan selisih, serta mengubah tombol menjadi "Simpan Perubahan Kupon".
+  - **Pemberantasan Kalkulasi Fiktif & Pembersihan Cache**: Leg yang belum dicatat kupon makannya kini menampilkan tanda `-` dan tagihan Rp 0 (bukan memaksakan kalkulasi tarif dikali manifes penumpang). Backend `deleteSpjMealRecord` kini otomatis membersihkan cache `mealPaxCount` pada tabel `spj_legs`.
+  - **Proteksi Akuntansi Antrean Transfer Bank (Anti-Negative Liability)**:
+    * Antrean pelunasan siap bayar di `RestaurantSettlementsService.getPendingMealRecords` dan penarikan SPJ di `ApService.findUnbilledSpjsForRestaurant` kini **mewajibkan `spj.financialStatus = 'SETTLED'`**.
+    * SPJ yang masih draf operasional (`IN_PROGRESS`) tidak akan muncul di antrean transfer Finance, mencegah pembayaran prematur sebelum hutang diakui di Buku Besar.
+    * Ditambahkan validasi penolakan di `createBatchSettlement` jika ada SPJ yang belum `SETTLED`.
+  - **Siklus Status 3-Tahap pada Tabel Servis Makan SPJ**:
+    * `⏳ Draf (Menunggu Settlement Kasir)`: Saat SPJ masih dalam perjalanan / belum ditutup kasir.
+    * `🟡 Terakrual (Siap Ditransfer Kantor)`: Setelah kasir pool menyelesaikan SPJ dan jurnal akrual GL terbit.
+    * `✓ Lunas`: Setelah kantor pusat mentransfer dana via batch transfer bank.
+- **Penyempurnaan UI/UX Manifes Cepat, Formatting Mata Uang & Modal Kasir**:
+  - Merapikan tabel `QuickAgentTicketModal` ke dalam 5 kolom padat tanpa scroll horizontal, tab segmented leg berkontras tinggi (sky-600 aktif), dan tombol tambah terpusat di header.
+  - Memperbaiki bug parsing nominal rupiah pada database desimal PostgreSQL (`parseFloat` vs `replace(/\./g, '')`) yang sempat menyebabkan lonjakan harga tiket 100x.
+  - Menambahkan guard proteksi operasional pada tombol *Reopen SPJ* di kasir pool.
+  - Mengonsolidasikan aksi baris tabel SPJ menggunakan dropdown menu rapi.
+- **Agenda Sesi Berikutnya**:
+  - Menyelesaikan SPJ `SPJ/AKP/2612/0002`: Verifikasi dan finalisasi Bagian 5 (Beban Koordinasi Lapangan) dan Bagian 6 (Hak Kompensasi Kru).
+  - Melakukan eksekusi penutupan perjalanan (COMPLETED) dan Settlement Kasir Pool hingga penerbitan bukti kas BKM dan jurnal GL atomik.
+- **Verifikasi Kualitas Penuh**:
+  - Backend NestJS build (`yarn build`): sukses 100% tanpa error.
+  - Seluruh unit test modul cashier dan restaurant-settlements lulus 100% (20/20 unit tests passed).
+  - Frontend TypeScript & Vite build (`yarn build`): sukses 100% (0 error TypeScript).
+
 ### 2026-12-17: Refactoring Keuangan SPJ ke Deferred Settlement Posting & Fitur Quick Input Manifes Tiket Operasional
 - **Arsitektur Akuntansi Terpadu: Penundaan Jurnal Prematur ke Cashier Pool Settlement (*Deferred Settlement Posting*)**:
   - **Draf Kerja Operasional Mid-Trip Bebas Jurnal GL**:

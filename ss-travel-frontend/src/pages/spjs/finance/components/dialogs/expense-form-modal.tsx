@@ -18,7 +18,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { SpjFinanceService } from '@/services/spj-finance.service';
 import type { SpjExpensePaymentSource, SpjExpenseType } from '@/types';
-import { Receipt } from 'lucide-react';
+import { Info, Receipt } from 'lucide-react';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { preventEnterSubmit } from '@/lib/utils';
@@ -125,14 +125,35 @@ export default function ExpenseFormModal({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="UJ">Uang Jalan Kru (UJ)</SelectItem>
-                  <SelectItem value="OFFICE_CASH">Kas Kantor / Pool</SelectItem>
                   <SelectItem value="OFFICE_BANK">Transfer Bank Kantor</SelectItem>
-                  <SelectItem value="CREW_POCKET">Talangan Kantong Kru</SelectItem>
-                  <SelectItem value="OFFICE_AP">Tagihan Tempo Vendor (AP)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
+
+          {/* Banner Informasi Konsekuensi Sumber Dana */}
+          {expSource === 'OFFICE_BANK' && (
+            <div className="p-3 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 rounded-xl text-xs text-blue-950 dark:text-blue-200 flex items-start gap-2.5 shadow-2xs">
+              <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+              <div className="space-y-1 text-[11px] leading-relaxed">
+                <p className="font-semibold text-blue-950 dark:text-blue-100">
+                  Pembayaran Langsung Ditransfer Kantor Pusat:
+                </p>
+                <p className="text-blue-800 dark:text-blue-300">
+                  • <strong>Saldo UJ Kru Tidak Berkurang:</strong> Uang jalan modal supir di Kantong 1 tetap utuh karena tidak dibayar dari amplop supir.
+                </p>
+                <p className="text-blue-800 dark:text-blue-300">
+                  • <strong>Tugas Finance:</strong> Pengeluaran kas riil wajib dicatat manual oleh tim Finance melalui menu <strong>Kas &amp; Bank</strong> (Voucher BKK) untuk memotong saldo rekening bank perusahaan.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {expSource === 'UJ' && (
+            <p className="text-[10px] text-muted-foreground flex items-center gap-1.5 px-0.5">
+              <span>💡</span> Biaya dibayar supir dari uang jalan modal. Otomatis memotong saldo tanggung jawab UJ supir di Kantong 1.
+            </p>
+          )}
 
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground">Nominal Pengeluaran</Label>

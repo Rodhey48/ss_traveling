@@ -615,7 +615,7 @@ export default function SpjDetailModal({
             </div>
 
             <div className="flex items-center justify-end gap-2">
-              {onOpenQuickTicket && spj?.operationalStatus !== 'CANCELLED' && (
+              {onOpenQuickTicket && spj?.serviceType !== 'WISATA' && spj?.operationalStatus !== 'CANCELLED' && (
                 <Button
                   type="button"
                   size="sm"

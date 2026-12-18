@@ -118,6 +118,7 @@ export default function SpjFinancePage() {
   const [agentTicketModalOpen, setAgentTicketModalOpen] = useState(false);
   const [mealCouponModalOpen, setMealCouponModalOpen] = useState(false);
   const [selectedLegForMeal, setSelectedLegForMeal] = useState<any>(null);
+  const [selectedMealRecord, setSelectedMealRecord] = useState<SpjMealRecord | null>(null);
   const [perpalModalOpen, setPerpalModalOpen] = useState(false);
   const [fullSeatModalOpen, setFullSeatModalOpen] = useState(false);
   const [editingRevenue, setEditingRevenue] = useState<SpjRevenueDeclaration | null>(null);
@@ -497,14 +498,8 @@ export default function SpjFinancePage() {
   );
   const isFullSeatEligible = !isWisata && fullSeatEligibleLegs.length > 0;
 
-  const totalMealCoupons =
-    spjMealRecords.length > 0
-      ? spjMealRecords.reduce((acc, r) => acc + (r.actualPax || 0), 0)
-      : legsWithDynamicPax.reduce((acc, l) => acc + (l.mealPaxCount !== undefined ? l.mealPaxCount : (l.passengerCount || 0)), 0);
-  const totalEstimatedMealCost =
-    spjMealRecords.length > 0
-      ? spjMealRecords.reduce((acc, r) => acc + Number(r.totalAmount || 0), 0)
-      : totalMealCoupons * 25000;
+  const totalMealCoupons = spjMealRecords.reduce((acc, r) => acc + (r.actualPax || 0), 0);
+  const totalEstimatedMealCost = spjMealRecords.reduce((acc, r) => acc + Number(r.totalAmount || 0), 0);
 
   const totalCrewComp = crewPayments.reduce((acc, c) => acc + Number(c.amount || 0), 0);
   const totalCrewPaid = crewPayments.filter((c) => c.status === 'PAID').reduce((acc, c) => acc + Number(c.amount || 0), 0);
@@ -730,7 +725,7 @@ export default function SpjFinancePage() {
             onManageSettlements={() =>
               navigate(`/finance/restaurant-settlements${isSettled ? '?tab=batches' : ''}`)
             }
-            onOpenMealCoupon={(leg) => {
+            onOpenMealCoupon={(leg, existingRecord) => {
               if (spj?.financialStatus === 'SETTLED') {
                 toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Kupon makan dikunci.');
                 return;
@@ -740,6 +735,7 @@ export default function SpjFinancePage() {
                 return;
               }
               setSelectedLegForMeal(leg);
+              setSelectedMealRecord(existingRecord || null);
               setMealCouponModalOpen(true);
             }}
             onDeleteMealRecord={handleDeleteMealRecord}
@@ -939,9 +935,13 @@ export default function SpjFinancePage() {
 
       <MealCouponModal
         open={mealCouponModalOpen}
-        onOpenChange={setMealCouponModalOpen}
+        onOpenChange={(open) => {
+          setMealCouponModalOpen(open);
+          if (!open) setSelectedMealRecord(null);
+        }}
         spjId={id}
         leg={selectedLegForMeal}
+        existingRecord={selectedMealRecord}
         restaurantsList={restaurantsList}
         onSuccess={() => {
           if (id) loadFinanceData(id);

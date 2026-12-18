@@ -42,7 +42,7 @@ import {
   Loader2,
   Sparkles,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { preventEnterSubmit } from '@/lib/utils';
 import { cleanDots, formatNumberWithDots, formatRupiah } from '../../utils';
@@ -71,6 +71,30 @@ export default function AgentTicketModal({
   // Navigation between Dialog A (Form) and Dialog B (Journal Preview)
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
+  // Urutan legs terstandarisasi berbasis sequenceNo ASC
+  const sortedLegs = useMemo(() => {
+    return [...(spj?.legs || [])].sort(
+      (a, b) => (a.sequenceNo || 0) - (b.sequenceNo || 0),
+    );
+  }, [spj?.legs]);
+
+  // Sorting agen terstandarisasi: OTA di awal, diikuti urutan kota/wilayah & nama
+  const sortAgents = (list: Agent[]) => {
+    return [...list].sort((a, b) => {
+      const isOtaA = a.agentType === 'ONLINE_OTA' ? 0 : 1;
+      const isOtaB = b.agentType === 'ONLINE_OTA' ? 0 : 1;
+      if (isOtaA !== isOtaB) return isOtaA - isOtaB;
+
+      const cityA = (a.city || '').trim().toUpperCase();
+      const cityB = (b.city || '').trim().toUpperCase();
+      if (cityA !== cityB) return cityA.localeCompare(cityB);
+
+      return (a.name || '').localeCompare(b.name || '');
+    });
+  };
+
+  const sortedAllAgents = useMemo(() => sortAgents(allAgents), [allAgents]);
+
   // Form states
   const [agentSpjLegId, setAgentSpjLegId] = useState('');
   const [filterByLeg, setFilterByLeg] = useState(true);
@@ -94,7 +118,7 @@ export default function AgentTicketModal({
 
   const filterAgentsByRoute = (selectedLeg: any, allList: Agent[], useLeg: boolean) => {
     if (!useLeg || !selectedLeg) {
-      return allList;
+      return sortAgents(allList);
     }
 
     const orig = (selectedLeg.origin || '').trim().toUpperCase();
@@ -131,7 +155,7 @@ export default function AgentTicketModal({
       orig.includes('GIWANGAN') ||
       orig.includes('JOMBOR');
 
-    return allList.filter((a) => {
+    const filtered = allList.filter((a) => {
       if (a.agentType === 'ONLINE_OTA' || a.city === 'ALL') return true;
       if (isWestOrigin) {
         return ['JAKARTA', 'TANGERANG', 'SOUTH TANGERANG', 'BOGOR', 'BEKASI', 'DEPOK', 'SERANG', 'CILEGON'].includes(a.city.toUpperCase());
@@ -141,6 +165,8 @@ export default function AgentTicketModal({
       }
       return true;
     });
+
+    return sortAgents(filtered);
   };
 
   const calculateCommissionForAgent = async (
@@ -438,14 +464,14 @@ export default function AgentTicketModal({
             className="p-6 overflow-y-auto space-y-4"
           >
             {/* 1. Pilihan Leg Rute Perjalanan */}
-            {spj?.legs && spj.legs.length > 0 && (
+            {sortedLegs && sortedLegs.length > 0 && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-semibold text-foreground">
                     Pilih Leg Rute Perjalanan <span className="text-destructive">*</span>
                   </Label>
                   <span className="text-[11px] text-muted-foreground font-mono">
-                    {spj.legs.length} Leg Terjadwal
+                    {sortedLegs.length} Leg Terjadwal
                   </span>
                 </div>
                 <Select value={agentSpjLegId} onValueChange={handleLegChange}>
@@ -453,9 +479,9 @@ export default function AgentTicketModal({
                     <SelectValue placeholder="Pilih Leg Perjalanan..." />
                   </SelectTrigger>
                   <SelectContent>
-                    {spj.legs.map((leg, idx) => (
+                    {sortedLegs.map((leg, idx) => (
                       <SelectItem key={leg.id} value={leg.id} className="text-xs py-2 font-normal">
-                        Leg #{idx + 1}: {leg.origin} ➔ {leg.destination} ({leg.passengerCount || 0} Pax)
+                        Leg #{leg.sequenceNo || idx + 1}: {leg.origin} ➔ {leg.destination} ({leg.passengerCount || 0} Pax)
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -488,7 +514,7 @@ export default function AgentTicketModal({
                       : 'bg-muted text-muted-foreground hover:text-foreground'
                       }`}
                   >
-                    🌐 Semua Agen ({allAgents.length})
+                    🌐 Semua Agen ({sortedAllAgents.length})
                   </button>
                 </div>
               </div>
@@ -497,7 +523,7 @@ export default function AgentTicketModal({
                   <SelectValue placeholder="Pilih Mitra Agen..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {(filterByLeg ? filteredAgents : allAgents).map((a) => (
+                  {(filterByLeg ? filteredAgents : sortedAllAgents).map((a) => (
                     <SelectItem key={a.id} value={a.id} className="text-xs py-2 font-normal">
                       🏢 {a.name} ({a.city}) -{' '}
                       {a.agentType === 'ONLINE_OTA' ? '🌐 OTA' : '🏪 Loket'} [
@@ -714,15 +740,15 @@ export default function AgentTicketModal({
               />
             </div>
 
-            {/* 10. Catatan Tambahan */}
+            {/* 10. Catatan Operasional */}
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground">
-                Catatan Tambahan
+                Catatan Operasional (Opsional)
               </Label>
               <Input
                 value={agentNotes}
                 onChange={(e) => setAgentNotes(e.target.value)}
-                placeholder="Keterangan tiket, nama penumpang penting, dll..."
+                placeholder="Misal: Rombongan keluarga, titik jemput khusus, dll. (Opsional)"
                 className="h-10 text-xs w-full"
               />
             </div>
