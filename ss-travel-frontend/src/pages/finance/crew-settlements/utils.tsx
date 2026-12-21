@@ -25,7 +25,17 @@ export const renderCategoryBadge = (category: string) => {
         variant="outline"
         className="text-[10px] font-mono border-indigo-400 text-indigo-700 dark:text-indigo-300 bg-indigo-50/60 dark:bg-indigo-950/20 font-semibold"
       >
-        🏨 Uang Perpal (53101)
+        🚌 Uang Perpal (52106)
+      </Badge>
+    );
+  }
+  if (category === 'HOTEL_ALLOWANCE') {
+    return (
+      <Badge
+        variant="outline"
+        className="text-[10px] font-mono border-teal-400 text-teal-700 dark:text-teal-300 bg-teal-50/60 dark:bg-teal-950/20 font-semibold"
+      >
+        🏨 Uang Hotel Kru (52106)
       </Badge>
     );
   }

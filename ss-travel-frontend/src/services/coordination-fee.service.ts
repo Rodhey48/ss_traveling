@@ -82,6 +82,22 @@ export const CoordinationFeeService = {
     await api.delete(`api/v1/finance/coordination-fees/${feeId}`);
   },
 
+  updateFee: async (
+    feeId: string,
+    data: {
+      coordinatorId?: string;
+      feePerPax?: number;
+      ticketCount?: number;
+      notes?: string;
+    },
+  ): Promise<SpjCoordinationFee> => {
+    const response = await api.put(
+      `api/v1/finance/coordination-fees/${feeId}`,
+      data,
+    );
+    return response.data.data;
+  },
+
   syncSpjFee: async (spjId: string): Promise<SpjCoordinationFee[]> => {
     const response = await api.post(
       `api/v1/finance/coordination-fees/spj/${spjId}/sync`,

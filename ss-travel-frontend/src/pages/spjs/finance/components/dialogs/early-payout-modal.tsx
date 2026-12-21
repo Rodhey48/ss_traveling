@@ -82,7 +82,7 @@ export default function EarlyPayoutModal({
             <CreditCard className="w-4 h-4 text-primary" /> Transfer Kompensasi di Muka (Early Payout)
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Mencairkan sebagian uang premi ke rekening keluarga supir saat perjalanan wisata multi-day.
+            Mencairkan hak kompensasi kru via transfer bank langsung ke rekening supir/keluarga di perjalanan.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-3.5 pt-2">

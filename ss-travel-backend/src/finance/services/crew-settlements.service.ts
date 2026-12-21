@@ -18,6 +18,8 @@ import {
   CrewMealPaymentCategory,
   CrewMealPaymentStatus,
   SpjPaymentMethod,
+  SpjFinancialStatus,
+  CrewPayoutTiming,
 } from '../../@models/trips/trip.enums';
 import { AccountingPostingService } from './accounting-posting.service';
 import { MoneyHelper } from '../../@common/helpers/money.helper';
@@ -72,6 +74,8 @@ export class CrewSettlementsService {
 
   /**
    * Mengambil daftar kompensasi kru yang belum dicairkan (Status: PENDING)
+   * Hanya menampilkan hak kru yang SPJ-nya sudah selesai direkonsiliasi Kasir Pool (SETTLED)
+   * atau kompensasi insidental mid-trip yang secara spesifik dijadwalkan EARLY_DISBURSEMENT
    */
   async getPendingPayments(filter?: CrewSettlementFilterDto) {
     const sortDirection = filter?.sortDirection === 'ASC' ? 'ASC' : 'DESC';
@@ -83,7 +87,14 @@ export class CrewSettlementsService {
       .leftJoinAndSelect('spj.legs', 'legs')
       .leftJoinAndSelect('spj.tripSchedule', 'schedule')
       .where('pay.status = :st', { st: CrewMealPaymentStatus.PENDING })
-      .andWhere('pay.amount > 0');
+      .andWhere('pay.amount > 0')
+      .andWhere(
+        '(spj.financialStatus = :settledStatus OR pay.payoutTiming = :earlyTiming)',
+        {
+          settledStatus: SpjFinancialStatus.SETTLED,
+          earlyTiming: CrewPayoutTiming.EARLY_DISBURSEMENT,
+        },
+      );
 
     if (filter?.crewId) {
       qb.andWhere('pay.crew_id = :cId', { cId: filter.crewId });
@@ -138,6 +149,8 @@ export class CrewSettlementsService {
         catLabel = 'Premi Ritase';
       else if (p.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE)
         catLabel = 'Uang Perpal';
+      else if (p.paymentCategory === CrewMealPaymentCategory.HOTEL_ALLOWANCE)
+        catLabel = 'Uang Hotel Kru';
       else if (p.paymentCategory === CrewMealPaymentCategory.CARGO_COMMISSION)
         catLabel = 'Komisi Kargo';
       else if (p.paymentCategory === CrewMealPaymentCategory.MEAL_ALLOWANCE)
@@ -206,6 +219,17 @@ export class CrewSettlementsService {
       );
     }
 
+    const hasUnsettledRegularPayments = payments.some(
+      (p) =>
+        p.payoutTiming !== CrewPayoutTiming.EARLY_DISBURSEMENT &&
+        p.spj?.financialStatus !== SpjFinancialStatus.SETTLED,
+    );
+    if (hasUnsettledRegularPayments) {
+      throw new BadRequestException(
+        'Terdapat hak kru pada SPJ yang belum selesai direkonsiliasi kasir pool (SETTLED). Pelunasan transfer payroll reguler hanya dapat dilakukan setelah SPJ selesai dan rekonsiliasi kasir tuntas.',
+      );
+    }
+
     // Tentukan akun kredit (Bank atau Kas)
     let targetCreditAccountId: string | undefined;
     let paymentSourceLabel = 'Bank/Kas';
@@ -237,10 +261,10 @@ export class CrewSettlementsService {
       );
     }
 
-    // Ambil akun-akun beban kru kelompok 53 dan akun liabilitas utang kru 23101
+    // Ambil akun-akun beban kru kelompok 53, beban akomodasi 52106, dan akun liabilitas utang kru 23101
     const accounts = await this.accountRepo.find({
       where: {
-        code: In(['53101', '53102', '53103', '53104', '23101']),
+        code: In(['53101', '53102', '53103', '53104', '52106', '23101']),
       },
     });
     const accMap = new Map<string, AccountEntity>();
@@ -273,7 +297,7 @@ export class CrewSettlementsService {
       totalAmount = MoneyHelper.add(totalAmount, pay.amount);
 
       let targetCode = '53101';
-      let catLabel = 'Uang Makan & Perpal';
+      let catLabel = 'Uang Makan';
       if (pay.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE) {
         targetCode = '53102';
         catLabel = 'Premi Ritase';
@@ -290,8 +314,13 @@ export class CrewSettlementsService {
       } else if (
         pay.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE
       ) {
-        targetCode = '53101';
+        targetCode = '52106';
         catLabel = 'Uang Perpal';
+      } else if (
+        pay.paymentCategory === CrewMealPaymentCategory.HOTEL_ALLOWANCE
+      ) {
+        targetCode = '52106';
+        catLabel = 'Uang Hotel Kru';
       }
 
       // Jika SPJ sudah berstatus SETTLED, beban kru telah diakrualkan ke akun 23101 saat rekonsiliasi kasir pool

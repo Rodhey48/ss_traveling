@@ -131,6 +131,7 @@ export enum CrewMealPaymentCategory {
   FULL_SEAT_BONUS = 'FULL_SEAT_BONUS',
   CARGO_COMMISSION = 'CARGO_COMMISSION',
   PERPAL_ALLOWANCE = 'PERPAL_ALLOWANCE',
+  HOTEL_ALLOWANCE = 'HOTEL_ALLOWANCE',
 }
 
 export enum CrewMealPaymentStatus {

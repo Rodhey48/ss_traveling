@@ -18,7 +18,7 @@ export const GroupedTab: React.FC<GroupedTabProps> = ({
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
       {!byCrew || byCrew.length === 0 ? (
         <div className="col-span-3 text-center py-12 text-xs text-muted-foreground border rounded-2xl bg-white dark:bg-zinc-900">
-          Tidak ada kompensasi kru yang menggantung.
+          Tidak ada kompensasi kru yang menggantung atau SPJ yang berjalan masih menunggu penyelesaian rekonsiliasi Kasir Pool (SETTLED).
         </div>
       ) : (
         byCrew.map((c) => (

@@ -7,6 +7,8 @@ import {
   IsDateString,
   IsNumberString,
   IsIn,
+  IsNumber,
+  Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -168,3 +170,39 @@ export class UpdateCoordinatorFeeRuleDto {
   @IsUUID()
   coordinatorUserId?: string;
 }
+
+export class UpdateSpjCoordinationFeeDto {
+  @ApiPropertyOptional({
+    description: 'ID Master Koordinator Lapangan penerima uang koordinasi',
+  })
+  @IsOptional()
+  @IsUUID()
+  coordinatorId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Tarif koordinasi per pax',
+    example: 10000,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  feePerPax?: number;
+
+  @ApiPropertyOptional({
+    description: 'Jumlah tiket yang dikenakan koordinasi',
+    example: 14,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  ticketCount?: number;
+
+  @ApiPropertyOptional({
+    description: 'Catatan operasional koordinasi',
+    example: 'Penyesuaian koordinator jalur timur',
+  })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+

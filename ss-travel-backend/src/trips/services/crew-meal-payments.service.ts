@@ -29,6 +29,7 @@ import {
   DisburseEarlyMealPaymentDto,
   AddPerpalPaymentDto,
   ClaimFullSeatBonusDto,
+  AddHotelPaymentDto,
 } from '../../@dto/trips/crew-meal-payment.dto';
 import { MoneyHelper } from '../../@common/helpers/money.helper';
 
@@ -156,6 +157,7 @@ export class CrewMealPaymentsService {
     }
 
     payment.status = CrewMealPaymentStatus.PAID;
+    payment.payoutTiming = CrewPayoutTiming.EARLY_DISBURSEMENT;
     payment.paidAt = new Date();
     payment.paymentMethod = dto.paymentMethod;
     payment.bankAccountId = dto.bankAccountId;
@@ -177,7 +179,7 @@ export class CrewMealPaymentsService {
     ) {
       try {
         let debitAccountId: string | undefined;
-        let targetAccCode = '53101'; // Default: Beban Uang Makan & Perpal Kru
+        let targetAccCode = '53101'; // Default: Beban Uang Makan Kru
         if (
           payment.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE
         ) {
@@ -191,9 +193,10 @@ export class CrewMealPaymentsService {
         ) {
           targetAccCode = '53104'; // Beban Komisi Kargo Kru
         } else if (
-          payment.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE
+          payment.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE ||
+          payment.paymentCategory === CrewMealPaymentCategory.HOTEL_ALLOWANCE
         ) {
-          targetAccCode = '53101'; // Beban Uang Makan / Perpal Kru
+          targetAccCode = '52106'; // Beban Akomodasi & Penginapan Kru Bus
         }
 
         const expenseAcc = await this.accountRepo.findOne({
@@ -396,7 +399,7 @@ export class CrewMealPaymentsService {
   }
 
   /**
-   * Menambahkan Uang Perpal Kru (Uang Makan Tambahan Menginap di Terminal / Luar Kota)
+   * Menambahkan Uang Perpal Kru (Uang Makan Tambahan Menginap di Terminal - Khusus AKAP)
    */
   async addPerpalPayment(
     spjId: string,
@@ -415,6 +418,12 @@ export class CrewMealPaymentsService {
     if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
       throw new BadRequestException(
         'Tidak dapat menambahkan uang perpal pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
+    }
+
+    if (spj.serviceType === TripServiceType.WISATA) {
+      throw new BadRequestException(
+        'Uang perpal menginap di terminal hanya berlaku untuk layanan AKAP. Untuk layanan pariwisata/charter, gunakan Hak Uang Hotel Kru.',
       );
     }
 
@@ -441,6 +450,63 @@ export class CrewMealPaymentsService {
       });
 
       await this.paymentRepo.save(perpalPayment);
+    }
+
+    return this.findBySpjId(spjId);
+  }
+
+  /**
+   * Menambahkan Hak Uang Hotel Kru (Akomodasi Khusus Layanan Wisata / Charter)
+   */
+  async addHotelPayment(
+    spjId: string,
+    dto: AddHotelPaymentDto,
+    _userId: string,
+  ): Promise<CrewMealPaymentEntity[]> {
+    const spj = await this.spjRepo.findOne({
+      where: { id: spjId },
+      relations: ['crewAssignments'],
+    });
+
+    if (!spj) {
+      throw new NotFoundException(`SPJ ID '${spjId}' tidak ditemukan.`);
+    }
+
+    if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException(
+        'Tidak dapat menambahkan uang hotel pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
+    }
+
+    if (spj.serviceType !== TripServiceType.WISATA) {
+      throw new BadRequestException(
+        'Hak uang hotel kru hanya berlaku untuk layanan sewa bus Pariwisata / Charter. Untuk layanan AKAP, gunakan Uang Perpal Terminal.',
+      );
+    }
+
+    const nights = Math.max(1, Number(dto.nightsCount) || 1);
+    const ratePerNight = MoneyHelper.toAmount(dto.amountPerPersonPerNight);
+    const totalAmountPerPerson = MoneyHelper.mul(ratePerNight, nights);
+
+    for (const assignmentId of dto.crewAssignmentIds) {
+      const assignment = spj.crewAssignments?.find(
+        (c) => c.id === assignmentId,
+      );
+      if (!assignment || !assignment.crewId) continue;
+
+      const hotelPayment = this.paymentRepo.create({
+        companyId: spj.companyId,
+        spjId,
+        crewAssignmentId: assignment.id,
+        crewId: assignment.crewId,
+        paymentCategory: CrewMealPaymentCategory.HOTEL_ALLOWANCE,
+        amount: totalAmountPerPerson,
+        payoutTiming: dto.payoutTiming || CrewPayoutTiming.AT_SETTLEMENT,
+        status: CrewMealPaymentStatus.PENDING,
+        notes: `Uang Hotel (${nights} Malam di ${dto.hotelLocation || 'Hotel'})${dto.notes ? ' - ' + dto.notes : ''}`,
+      });
+
+      await this.paymentRepo.save(hotelPayment);
     }
 
     return this.findBySpjId(spjId);

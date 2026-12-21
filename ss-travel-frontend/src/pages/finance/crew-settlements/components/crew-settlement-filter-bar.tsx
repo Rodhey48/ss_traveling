@@ -169,7 +169,10 @@ export const CrewSettlementFilterBar: React.FC<
                   ⚡ Premi Ritase (53102)
                 </SelectItem>
                 <SelectItem value="PERPAL_ALLOWANCE" className="text-xs">
-                  🏨 Uang Perpal (53101)
+                  🚌 Uang Perpal (52106)
+                </SelectItem>
+                <SelectItem value="HOTEL_ALLOWANCE" className="text-xs">
+                  🏨 Uang Hotel Kru (52106)
                 </SelectItem>
                 <SelectItem value="CARGO_COMMISSION" className="text-xs">
                   📦 Komisi Kargo (53104)

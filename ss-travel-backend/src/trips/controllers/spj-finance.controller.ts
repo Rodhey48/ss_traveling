@@ -40,6 +40,7 @@ import {
   DisburseEarlyMealPaymentDto,
   AddPerpalPaymentDto,
   ClaimFullSeatBonusDto,
+  AddHotelPaymentDto,
 } from '../../@dto/trips/crew-meal-payment.dto';
 
 @ApiTags('SPJ Finance (UJ, Expenses, Revenues, Crew Payments)')
@@ -420,7 +421,7 @@ export class SpjFinanceController {
   @RequirePermissions('SPJ:update')
   @ApiOperation({
     summary:
-      'Tambah Uang Perpal Kru (Uang Makan Tambahan Menginap di Terminal / Luar Kota)',
+      'Tambah Uang Perpal Kru (Uang Makan Tambahan Menginap di Terminal - Khusus AKAP)',
   })
   async addPerpalPayment(
     @Param('id') id: string,
@@ -435,6 +436,29 @@ export class SpjFinanceController {
     return {
       status: true,
       message: 'Uang perpal kru berhasil dicatat',
+      data,
+    };
+  }
+
+  @Post(':id/crew-payments/hotel')
+  @RequirePermissions('SPJ:update')
+  @ApiOperation({
+    summary:
+      'Tambah Hak Uang Hotel Kru (Akomodasi Khusus Layanan Wisata / Charter)',
+  })
+  async addHotelPayment(
+    @Param('id') id: string,
+    @Body() dto: AddHotelPaymentDto,
+    @Req() req: RequestInterface,
+  ): Promise<ResponseInterface> {
+    const data = await this.crewMealPaymentsService.addHotelPayment(
+      id,
+      dto,
+      req.user.id,
+    );
+    return {
+      status: true,
+      message: 'Hak uang hotel kru pariwisata berhasil dicatat',
       data,
     };
   }

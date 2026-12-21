@@ -24,6 +24,7 @@ import {
   CreateCoordinationFeeBatchDto,
   CoordinationFeeFilterDto,
   UpdateCoordinatorFeeRuleDto,
+  UpdateSpjCoordinationFeeDto,
 } from '../../@dto/finance/coordination-fee.dto';
 
 @ApiTags('Finance - Coordination Fees (Uang Koordinasi Lapangan)')
@@ -141,6 +142,29 @@ export class CoordinationFeesController {
     return {
       status: true,
       message: 'Tarif koordinasi berhasil diperbarui',
+      data,
+    };
+  }
+
+  @Put(':id')
+  @RequireAnyPermissions('Finance:update', 'SPJ:update')
+  @ApiOperation({
+    summary:
+      'Perbarui kewajiban uang koordinasi SPJ (koordinator, tarif, jumlah tiket, catatan)',
+  })
+  async updateCoordinationFee(
+    @Param('id') id: string,
+    @Body() dto: UpdateSpjCoordinationFeeDto,
+    @Req() req: RequestInterface,
+  ) {
+    const data = await this.coordinationFeesService.updateCoordinationFee(
+      id,
+      dto,
+      req.user.id,
+    );
+    return {
+      status: true,
+      message: 'Data uang koordinasi SPJ berhasil diperbarui',
       data,
     };
   }

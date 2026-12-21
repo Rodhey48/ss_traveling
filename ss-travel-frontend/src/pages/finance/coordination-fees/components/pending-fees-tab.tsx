@@ -243,7 +243,8 @@ export const PendingFeesTab: React.FC<PendingFeesTabProps> = ({
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground">
               Centang beberapa SPJ untuk digabungkan ke dalam satu kali transfer
-              bank gelondongan.
+              bank gelondongan. Hanya SPJ yang telah selesai direkonsiliasi Kasir
+              Pool (SETTLED) yang siap diproses pelunasan.
             </CardDescription>
           </div>
 

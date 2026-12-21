@@ -195,6 +195,24 @@ export const SpjFinanceService = {
     return response.data.data;
   },
 
+  addHotelPayment: async (
+    spjId: string,
+    data: {
+      crewAssignmentIds: string[];
+      hotelLocation?: string;
+      nightsCount?: number;
+      amountPerPersonPerNight: string;
+      payoutTiming?: 'AT_SETTLEMENT' | 'EARLY_DISBURSEMENT';
+      notes?: string;
+    },
+  ): Promise<CrewMealPayment[]> => {
+    const response = await api.post(
+      `api/v1/spjs/${spjId}/crew-payments/hotel`,
+      data,
+    );
+    return response.data.data;
+  },
+
   claimFullSeatBonus: async (
     spjId: string,
     data: {

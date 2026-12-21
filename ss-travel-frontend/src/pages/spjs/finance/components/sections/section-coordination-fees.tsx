@@ -9,7 +9,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { SpjCoordinationFee, SpjRevenueDeclaration } from '@/types';
-import { CheckCircle2, Coins, Info, RefreshCw, Trash2 } from 'lucide-react';
+import { CheckCircle2, Coins, Edit2, Info, RefreshCw, Trash2 } from 'lucide-react';
 import { formatRupiah } from '../../utils';
 
 interface SectionCoordinationFeesProps {
@@ -23,6 +23,7 @@ interface SectionCoordinationFeesProps {
   onSyncCoordination: () => void;
   onManageCoordinationFees: () => void;
   onDeleteCoordinationFee: (id: string) => void;
+  onEditCoordinationFee?: (fee: SpjCoordinationFee) => void;
 }
 
 export default function SectionCoordinationFees({
@@ -36,6 +37,7 @@ export default function SectionCoordinationFees({
   onSyncCoordination,
   onManageCoordinationFees,
   onDeleteCoordinationFee,
+  onEditCoordinationFee,
 }: SectionCoordinationFeesProps) {
   const isSettled = financialStatus === 'SETTLED';
   return (
@@ -241,28 +243,55 @@ export default function SectionCoordinationFees({
                           </span>
                         ) : null}
                       </div>
+                    ) : isSettled || cf.journalId ? (
+                      <div className="flex flex-col items-center gap-1">
+                        <Badge variant="outline" className="text-[10px] border-amber-400 text-amber-700 dark:text-amber-300 bg-amber-50/50">
+                          🟡 Terakrual (Siap Ditransfer Kantor)
+                        </Badge>
+                        {cf.journal?.journalNo && (
+                          <span className="font-mono text-[10px] text-muted-foreground flex items-center gap-1">
+                            GL: <span className="font-bold text-foreground">{cf.journal.journalNo}</span>
+                          </span>
+                        )}
+                      </div>
                     ) : (
-                      <Badge variant="outline" className="text-[10px] border-amber-400 text-amber-700 dark:text-amber-300 bg-amber-50/50">
-                        🟡 Menunggu Transfer Kantor
+                      <Badge variant="outline" className="text-[10px] border-slate-300 dark:border-zinc-700 text-slate-600 dark:text-zinc-400 bg-slate-50 dark:bg-zinc-850/50 font-normal">
+                        ⏳ Draf (Menunggu Rekonsiliasi Kasir)
                       </Badge>
                     )}
                   </TableCell>
                   <TableCell className="text-right">
                     {!isSettled && cf.status !== 'PAID' && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={isWisata}
-                        onClick={() => onDeleteCoordinationFee(cf.id)}
-                        className={`h-7 w-7 p-0 ${isWisata
-                          ? 'text-muted-foreground opacity-40 cursor-not-allowed'
-                          : 'text-muted-foreground hover:text-destructive hover:bg-destructive/10'
-                          }`}
-                        title={isWisata ? 'Khusus Layanan AKAP' : 'Hapus Kewajiban Koordinasi'}
-                        aria-label="Hapus Kewajiban Koordinasi"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={isWisata}
+                          onClick={() => onEditCoordinationFee?.(cf)}
+                          className={`h-7 w-7 p-0 ${isWisata
+                            ? 'text-muted-foreground opacity-40 cursor-not-allowed'
+                            : 'text-muted-foreground hover:text-amber-600 hover:bg-amber-500/10'
+                            }`}
+                          title={isWisata ? 'Khusus Layanan AKAP' : 'Sesuaikan Uang Koordinasi'}
+                          aria-label="Sesuaikan Uang Koordinasi"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={isWisata}
+                          onClick={() => onDeleteCoordinationFee(cf.id)}
+                          className={`h-7 w-7 p-0 ${isWisata
+                            ? 'text-muted-foreground opacity-40 cursor-not-allowed'
+                            : 'text-muted-foreground hover:text-destructive hover:bg-destructive/10'
+                            }`}
+                          title={isWisata ? 'Khusus Layanan AKAP' : 'Hapus Kewajiban Koordinasi'}
+                          aria-label="Hapus Kewajiban Koordinasi"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
                     )}
                   </TableCell>
                 </TableRow>

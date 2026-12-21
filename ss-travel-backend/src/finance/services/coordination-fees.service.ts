@@ -35,6 +35,7 @@ import {
   CreateCoordinationFeeBatchDto,
   CoordinationFeeFilterDto,
   UpdateCoordinatorFeeRuleDto,
+  UpdateSpjCoordinationFeeDto,
 } from '../../@dto/finance/coordination-fee.dto';
 
 @Injectable()
@@ -137,54 +138,79 @@ export class CoordinationFeesService {
           ? new Date(spj.issuedAt).toISOString().split('T')[0]
           : new Date().toISOString().split('T')[0]);
 
+    const isCityMatch = (ruleCity: string, legCity: string): boolean => {
+      const rc = (ruleCity || '').toUpperCase().trim();
+      const lc = (legCity || '').toUpperCase().trim();
+      if (!rc || !lc) return false;
+      if (rc === lc || lc.includes(rc) || rc.includes(lc)) return true;
+
+      // Koridor Barat (Jabodetabek / Banten / Tol Cipali / Pantura Barat)
+      if (rc === 'JAKARTA') {
+        return (
+          lc.includes('CIPUTAT') ||
+          lc.includes('TANGERANG') ||
+          lc.includes('BEKASI') ||
+          lc.includes('DEPOK') ||
+          lc.includes('BOGOR') ||
+          lc.includes('PULO GEBANG') ||
+          lc.includes('KALIDERES') ||
+          lc.includes('GROGOL') ||
+          lc.includes('RAMBUTAN') ||
+          lc.includes('CIPALI')
+        );
+      }
+
+      // Koridor Timur (DIY / Jateng Selatan / Solo Raya)
+      if (rc === 'YOGYAKARTA' || rc === 'JOGJA') {
+        return (
+          lc.includes('GIWANGAN') ||
+          lc.includes('JOMBOR') ||
+          lc.includes('JOGJA') ||
+          lc.includes('MAGELANG') ||
+          lc.includes('KLATEN') ||
+          lc.includes('SOLO') ||
+          lc.includes('TIRTONADI') ||
+          lc.includes('WONOSARI') ||
+          lc.includes('BANTUL') ||
+          lc.includes('SLEMAN')
+        );
+      }
+
+      return false;
+    };
+
     const result: SpjCoordinationFeeEntity[] = [];
 
     for (const leg of spj.legs) {
-      let rule = spj.routeId
-        ? rules.find((r) => r.routeId === spj.routeId)
-        : null;
+      const legOrig = (leg.origin || '').trim();
+      const legDest = (leg.destination || '').trim();
+
+      // 1. Prioritas 1: Kecocokan persis origin & destination pada leg ini
+      let rule = rules.find(
+        (r) =>
+          r.origin.toUpperCase() === legOrig.toUpperCase() &&
+          r.destination.toUpperCase() === legDest.toUpperCase(),
+      );
+
+      // 2. Prioritas 2: Kecocokan koridor wilayah / kota dua arah (isCityMatch)
       if (!rule) {
         rule = rules.find(
           (r) =>
-            r.origin.toUpperCase() === leg.origin.toUpperCase() &&
-            r.destination.toUpperCase() === leg.destination.toUpperCase(),
+            isCityMatch(r.origin, legOrig) &&
+            isCityMatch(r.destination, legDest),
         );
       }
-      // Fallback 1: Pencocokan parsial / koridor kota (misal 'KM 214 Tol Cipali' / 'Ciputat' -> JAKARTA, 'Terminal Giwangan' -> YOGYAKARTA)
-      if (!rule) {
-        const legOrig = (leg.origin || '').toUpperCase();
-        const legDest = (leg.destination || '').toUpperCase();
-        rule = rules.find((r) => {
-          const rOrig = r.origin.toUpperCase();
-          const rDest = r.destination.toUpperCase();
-          const origMatches =
-            legOrig.includes(rOrig) ||
-            rOrig.includes(legOrig) ||
-            (rOrig === 'JAKARTA' &&
-              (legOrig.includes('CIPALI') ||
-                legOrig.includes('CIPUTAT') ||
-                legOrig.includes('TANGERANG') ||
-                legOrig.includes('BEKASI')));
-          const destMatches =
-            legDest.includes(rDest) ||
-            rDest.includes(legDest) ||
-            (rDest === 'YOGYAKARTA' &&
-              (legDest.includes('GIWANGAN') ||
-                legDest.includes('JOGJA') ||
-                legDest.includes('MAGELANG')));
-          return origMatches && destMatches;
-        });
-      }
-      // Fallback 2: Pencocokan rute induk SPJ
-      if (!rule && spj.route) {
-        const rOrig = (spj.route.origin || '').toUpperCase();
-        const rDest = (spj.route.destination || '').toUpperCase();
+
+      // 3. Prioritas 3: Kecocokan routeId jika origin rule cocok dengan leg
+      if (!rule && spj.routeId) {
         rule = rules.find(
           (r) =>
-            rOrig.includes(r.origin.toUpperCase()) &&
-            rDest.includes(r.destination.toUpperCase()),
+            r.routeId === spj.routeId &&
+            isCityMatch(r.origin, legOrig),
         );
       }
+
+      // 4. Fallback default jika tidak ada kecocokan spesifik
       if (!rule) {
         rule = ruleFallback;
       }
@@ -199,8 +225,12 @@ export class CoordinationFeesService {
         },
       });
 
-      // Update coordinator jika sebelumnya belum terisi
-      if (feeEntity && !feeEntity.coordinatorId && rule?.coordinatorId) {
+      // Update coordinator jika masih UNPAID dan rule memiliki koordinator
+      if (
+        feeEntity &&
+        feeEntity.status === SpjCoordinationFeeStatus.UNPAID &&
+        rule?.coordinatorId
+      ) {
         feeEntity.coordinatorId = rule.coordinatorId;
         feeEntity.coordinatorUserId = rule.coordinatorUserId;
       }
@@ -308,10 +338,11 @@ export class CoordinationFeesService {
       const notes = `Dasar Hitung: ${ticketCount} Pax (${breakdownText}) × Rp ${feePerPax.toLocaleString('id-ID')} = Rp ${totalFee.toLocaleString('id-ID')} | Rute ${leg.origin} ➔ ${leg.destination}`;
 
       // Titik Beku (Freeze Point) Jurnal GL:
-      // Hanya diposting ke Buku Besar jika perjalanan sudah selesai (COMPLETED).
+      // Hanya diposting ke Buku Besar jika perjalanan sudah selesai (COMPLETED) atau SETTLED.
       // Selama IN_PROGRESS, tagihan dihitung dinamis di tabel tanpa mempolusi GL dengan multi-reversal.
       const isTripFinalized =
-        spj.operationalStatus === SpjOperationalStatus.COMPLETED;
+        spj.operationalStatus === SpjOperationalStatus.COMPLETED ||
+        spj.financialStatus === SpjFinancialStatus.SETTLED;
 
       if (!feeEntity) {
         feeEntity = this.spjFeeRepo.create({
@@ -528,6 +559,7 @@ export class CoordinationFeesService {
 
   /**
    * Mengambil daftar seluruh SPJ yang belum dibayar koordinasinya (Siap Bayar Gelondongan)
+   * Hanya menampilkan SPJ yang telah selesai direkonsiliasi Kasir Pool (SETTLED) dan memiliki akrual resmi
    */
   async getPendingCoordinationFees(
     query?: CoordinationFeeFilterDto,
@@ -546,7 +578,10 @@ export class CoordinationFeesService {
       .where('fee.status = :status', {
         status: SpjCoordinationFeeStatus.UNPAID,
       })
-      .andWhere('fee.total_fee > 0');
+      .andWhere('fee.total_fee > 0')
+      .andWhere('spj.financialStatus = :settledStatus', {
+        settledStatus: SpjFinancialStatus.SETTLED,
+      });
 
     if (query?.routeId) {
       qb.andWhere('spj.routeId = :routeId', { routeId: query.routeId });
@@ -621,6 +656,15 @@ export class CoordinationFeesService {
     if (fees.length === 0) {
       throw new BadRequestException(
         'Tidak ada kewajiban koordinasi valid yang siap dibayar.',
+      );
+    }
+
+    const hasUnsettledSpj = fees.some(
+      (f) => f.spj?.financialStatus !== SpjFinancialStatus.SETTLED,
+    );
+    if (hasUnsettledSpj) {
+      throw new BadRequestException(
+        'Terdapat SPJ yang belum selesai direkonsiliasi kasir pool (SETTLED). Pelunasan transfer bank koordinasi hanya dapat dilakukan setelah SPJ selesai dan jurnal akrual utang 22102 resmi terbentuk.',
       );
     }
 
@@ -983,5 +1027,173 @@ export class CoordinationFeesService {
 
     await this.batchRepo.save(batch);
     return this.getBatchDetail(batchId);
+  }
+
+  /**
+   * Memperbarui detail kewajiban uang koordinasi SPJ secara fleksibel dari UI
+   * (Koordinator lapangan, tarif per pax, jumlah tiket, catatan)
+   */
+  async updateCoordinationFee(
+    id: string,
+    dto: UpdateSpjCoordinationFeeDto,
+    userId: string,
+  ): Promise<SpjCoordinationFeeEntity> {
+    const fee = await this.spjFeeRepo.findOne({
+      where: { id },
+      relations: ['spj', 'spj.legs', 'coordinator'],
+    });
+
+    if (!fee) {
+      throw new NotFoundException(
+        `Kewajiban uang koordinasi ID '${id}' tidak ditemukan.`,
+      );
+    }
+
+    if (fee.status !== SpjCoordinationFeeStatus.UNPAID) {
+      throw new BadRequestException(
+        `Tidak dapat mengubah uang koordinasi yang sedang atau sudah diproses pembayaran (Status: ${fee.status}).`,
+      );
+    }
+
+    if (fee.spj?.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException(
+        'Tidak dapat mengubah uang koordinasi pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
+    }
+
+    if (dto.coordinatorId) {
+      const coordinator = await this.coordinatorRepo.findOne({
+        where: { id: dto.coordinatorId },
+      });
+      if (!coordinator) {
+        throw new NotFoundException(
+          `Koordinator ID '${dto.coordinatorId}' tidak ditemukan.`,
+        );
+      }
+      fee.coordinatorId = coordinator.id;
+      fee.coordinator = coordinator;
+      fee.coordinatorUserId = undefined;
+    }
+
+    if (dto.feePerPax !== undefined && dto.feePerPax >= 0) {
+      fee.feePerPax = dto.feePerPax;
+    }
+
+    if (dto.ticketCount !== undefined && dto.ticketCount >= 0) {
+      fee.ticketCount = dto.ticketCount;
+    }
+
+    if (dto.notes !== undefined) {
+      fee.notes = dto.notes;
+    }
+
+    const calculatedTotal = Number(
+      MoneyHelper.mul(MoneyHelper.toAmount(fee.feePerPax), fee.ticketCount),
+    );
+
+    const isTripFinalized =
+      fee.spj?.operationalStatus === SpjOperationalStatus.COMPLETED;
+
+    // Jika SPJ sudah COMPLETED dan ada jurnal akrual lama yang nominalnya berubah:
+    if (
+      isTripFinalized &&
+      fee.journalId &&
+      Number(fee.totalFee) !== calculatedTotal
+    ) {
+      try {
+        await this.journalReversalService.reverseJournal(
+          fee.journalId,
+          {
+            reason: `Revisi Manual Uang Koordinasi SPJ ${fee.spj?.spjNo || ''} dari Rp ${Number(fee.totalFee).toLocaleString('id-ID')} ke Rp ${calculatedTotal.toLocaleString('id-ID')}`,
+          },
+          userId,
+          undefined,
+          true,
+        );
+        fee.journalId = undefined;
+      } catch (revErr) {
+        console.error(
+          'Error reversing journal on coordination fee edit:',
+          revErr,
+        );
+      }
+    }
+
+    fee.totalFee = calculatedTotal;
+
+    // Jika SPJ COMPLETED, posting jurnal baru jika belum ada
+    if (isTripFinalized && calculatedTotal > 0 && !fee.journalId && fee.spj) {
+      const accounts = await this.accountRepo.find({
+        where: { code: In(['52105', '22102']) },
+      });
+      const expenseAcc = accounts.find((a) => a.code === '52105');
+      const payableAcc = accounts.find((a) => a.code === '22102');
+
+      if (expenseAcc && payableAcc) {
+        const effectiveJournalDate = fee.spj.operationallyCompletedAt
+          ? new Date(fee.spj.operationallyCompletedAt)
+              .toISOString()
+              .split('T')[0]
+          : fee.spj.issuedAt
+            ? new Date(fee.spj.issuedAt).toISOString().split('T')[0]
+            : new Date().toISOString().split('T')[0];
+
+        try {
+          const jv = await this.accountingPostingService.postJournal(
+            {
+              journalDate: effectiveJournalDate,
+              sourceType: JournalSourceType.SPJ,
+              sourceId: fee.spj.id,
+              description: `Akrual Beban Koordinasi Lapangan (${fee.ticketCount} Pax @ Rp ${fee.feePerPax.toLocaleString('id-ID')}) SPJ ${fee.spj.spjNo}`,
+              lines: [
+                {
+                  accountId: expenseAcc.id,
+                  debit: calculatedTotal,
+                  credit: 0,
+                  description: `Beban Koordinasi Lapangan Rute ${fee.origin}-${fee.destination} SPJ ${fee.spj.spjNo}`,
+                  tripId: fee.spj.id,
+                  vehicleId: fee.spj.vehicleId,
+                  businessUnitId: fee.spj.businessUnitId,
+                  profitCenterId: fee.spj.profitCenterId,
+                  costCenterId: fee.spj.costCenterId,
+                },
+                {
+                  accountId: payableAcc.id,
+                  debit: 0,
+                  credit: calculatedTotal,
+                  description: `Utang Koordinasi Lapangan Rute ${fee.origin}-${fee.destination} SPJ ${fee.spj.spjNo}`,
+                  tripId: fee.spj.id,
+                  vehicleId: fee.spj.vehicleId,
+                  businessUnitId: fee.spj.businessUnitId,
+                  profitCenterId: fee.spj.profitCenterId,
+                  costCenterId: fee.spj.costCenterId,
+                },
+              ],
+              idempotencyKey: `SPJ-KOR-ACCRUAL-${fee.spj.id}-${fee.id}-${Date.now()}`,
+            },
+            userId,
+          );
+          fee.journalId = jv.id;
+        } catch (err) {
+          console.error(
+            'Error posting accrual journal on manual fee update:',
+            err,
+          );
+        }
+      }
+    }
+
+    const saved = await this.spjFeeRepo.save(fee);
+    return (await this.spjFeeRepo.findOne({
+      where: { id: saved.id },
+      relations: [
+        'coordinator',
+        'coordinatorUser',
+        'spj',
+        'spjLeg',
+        'journal',
+        'settlementBatch',
+      ],
+    })) as SpjCoordinationFeeEntity;
   }
 }

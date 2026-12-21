@@ -255,11 +255,13 @@ export default function CrewSettlementsPage() {
           ? 'Premi Ritase'
           : item.paymentCategory === 'PERPAL_ALLOWANCE'
             ? 'Uang Perpal'
-            : item.paymentCategory === 'CARGO_COMMISSION'
-              ? 'Komisi Kargo'
-              : item.paymentCategory === 'FULL_SEAT_BONUS'
-                ? 'Bonus Full Seat'
-                : 'Uang Makan';
+            : item.paymentCategory === 'HOTEL_ALLOWANCE'
+              ? 'Uang Hotel Kru'
+              : item.paymentCategory === 'CARGO_COMMISSION'
+                ? 'Komisi Kargo'
+                : item.paymentCategory === 'FULL_SEAT_BONUS'
+                  ? 'Bonus Full Seat'
+                  : 'Uang Makan';
 
       if (!map.has(cId)) {
         map.set(cId, {

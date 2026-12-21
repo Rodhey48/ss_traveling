@@ -2,6 +2,67 @@
 
 ## Phase 10: Production Cloud Infrastructure — GCP Cloud Run & Cloud SQL Deployment (Completed — 2026-12-14)
 
+### 2026-12-21: Standardisasi COA Akomodasi Kru (52106), Penguncian Uang Perpal Khusus AKAP, dan Penambahan Hak Uang Hotel Kru Wisata
+- **Arsitektur Akun COA & Klasifikasi Hak Kru**:
+  - **Penyelarasan Akun COA Perpal (`52106`)**: Memindahkan pemetaan beban Uang Perpal Kru (`PERPAL_ALLOWANCE`) dari `53101` ke **`52106` (`Beban Akomodasi & Penginapan Kru Bus`)** di seluruh 3 touchpoint akuntansi:
+    1. Early Payout Mid-Trip via Bank (`disburseEarly` di `CrewMealPaymentsService`).
+    2. Rekonsiliasi Kasir Pool (baik saat dibayar tunai `totalCashPaid` maupun saat diakrualkan `unpaidCrewPayments` di `CashierSettlementService`).
+    3. Pelunasan Payroll Kantor (`createBatchSettlement` di `CrewSettlementsService`).
+  - **Penambahan Hak Uang Hotel Kru Wisata (`HOTEL_ALLOWANCE`)**:
+    * Menambahkan nilai enum baru `HOTEL_ALLOWANCE` pada enum PostgreSQL `crew_meal_payment_category_enum` via migrasi TypeORM `1794530000000-AddHotelAllowanceToCrewMealPaymentCategory.ts`.
+    * Memetakan `HOTEL_ALLOWANCE` ke akun COA yang sama: **`52106` (`Beban Akomodasi & Penginapan Kru Bus`)**.
+- **Backend Service & Controller Layer**:
+  - `CrewMealPaymentsService`:
+    * Memvalidasi guard `addPerpalPayment`: Khusus layanan AKAP. Melempar `BadRequestException` jika dicoba pada SPJ Wisata.
+    * Menambahkan method `addHotelPayment`: Khusus layanan Wisata (`TripServiceType.WISATA`). Melempar `BadRequestException` jika dicoba pada SPJ non-Wisata.
+    * Memperbarui `disburseEarly` agar mendebit akun `52106` untuk kategori `PERPAL_ALLOWANCE` maupun `HOTEL_ALLOWANCE`.
+  - `SpjFinanceController`:
+    * Menambahkan endpoint baru `POST /api/v1/spjs/:id/crew-payments/hotel` dengan DTO `AddHotelPaymentDto`.
+  - `CashierSettlementService`:
+    * Mendukung pemetaan debit otomatis `52106` untuk `PERPAL_ALLOWANCE` dan `HOTEL_ALLOWANCE` saat settlement kasir pool.
+  - `CrewSettlementsService`:
+    * Mendukung pemetaan debit `52106` dan deskripsi `Uang Hotel Kru` pada saat batch payroll dieksekusi.
+  - **Unit Testing**: 11 unit tests di `crew-meal-payments.service.spec.ts` dan 3 unit tests di `crew-settlements.service.spec.ts` lulus 100%.
+- **Frontend UI & Interaksi Komponen (`/spjs/:id/finance` & `/finance/crew-settlements`)**:
+  - `SectionCrewCompensations`:
+    * **Lock Tombol Uang Perpal**: Khusus AKAP. Terkunci/disabled dengan tooltip informatif jika SPJ adalah `isWisata`.
+    * **Tombol Baru Hak Uang Hotel Kru**: Khusus Wisata. Terkunci/disabled dengan tooltip informatif jika SPJ adalah AKAP. Berwarna teal modern (`bg-teal-600`) saat aktif pada SPJ Wisata.
+    * **Badge Kategori**: Menampilkan badge `🚌 Uang Perpal Terminal (AKAP)` dan `🏨 Uang Hotel Kru (Wisata)` dengan tooltip COA `52106`.
+  - `HotelModal`: Komponen dialog modal baru untuk menginput nama hotel/kota penginapan, jumlah malam, nominal per orang per malam, pilihan kru, dan jadwal pencairan (Rekonsiliasi Kasir vs Transfer Bank Segera).
+  - `/finance/crew-settlements`: Menambahkan opsi filter dan badge `🏨 Uang Hotel Kru (52106)` pada tab tagihan siap bayar dan riwayat transfer.
+- **Verifikasi Kualitas Penuh**:
+  - Backend NestJS build (`yarn build`): Sukses 100% tanpa error.
+  - Frontend TypeScript & Vite build (`yarn build`): Sukses 100% tanpa error.
+  - Test suites (`crew` & `cashier`): 5 suites, 33 tests lulus 100%.
+
+### 2026-12-21: Presisi Alur Beban Koordinasi Lapangan (Korlap), Fitur Edit Fleksibel UI & Proteksi Antrean Transfer Bank (Anti-Negative Liability)
+- **Koreksi Presisi Penentuan Koordinator Lapangan Per-Leg Perjalanan PP**:
+  - Mengeliminasi bug di mana leg kepulangan (Yogyakarta ➔ Jakarta) keliru dipetakan ke Koordinator Barat (`KOR-BRT-01`), karena pengecekan `spj.routeId` master trip menimpa arah leg.
+  - Mengembangkan helper `isCityMatch` dua arah untuk mengenali koridor Barat (Jakarta, Tangerang, Ciputat, Pulo Gebang, dll.) dan koridor Timur (Yogyakarta, Giwangan, Jombor, Magelang, Solo, dll.) secara akurat.
+  - Memperbarui data SPJ `SPJ/AKP/2612/0002` di database sehingga Leg 1 otomatis memegang `KOR-BRT-01` (H. Ahmad Sodik) dan Leg 2 memegang `KOR-TMR-01` (Bambang Triyono).
+- **Fitur Penyesuaian Fleksibel (Edit) Uang Koordinasi dari UI**:
+  - Menyediakan endpoint backend baru `PUT /api/v1/finance/coordination-fees/:id` dengan DTO `UpdateSpjCoordinationFeeDto` (koordinator, tarif pax, jumlah tiket, catatan) dan proteksi status `UNPAID` serta non-`SETTLED`.
+  - Memperbaiki validasi query `CoordinatorFilterDto.isActive` dengan `@Transform` boolean parsing dan memperluas izin endpoint `GET /api/v1/partners/coordinators` mencakup `SPJ:read`.
+  - Mengembangkan komponen dialog `EditCoordinationFeeModal` di frontend dan menambahkan tombol aksi `[✏️ Sesuaikan Uang Koordinasi]` di tabel Bagian 5 SPJ Finance.
+- **Proteksi Akuntansi Antrean Transfer Bank Koordinasi (Anti-Negative Liability)**:
+  - Selaras dengan modul Servis Makan Restoran, antrean transfer gelondongan di `CoordinationFeesService.getPendingCoordinationFees` kini **mewajibkan `spj.financialStatus = 'SETTLED'`**.
+  - SPJ yang masih draf operasional (`IN_PROGRESS` / belum rekonsiliasi kasir) tidak akan muncul di antrean transfer `/finance/coordination-fees`, mencegah pembayaran prematur sebelum hutang diakui di Buku Besar.
+  - Ditambahkan validasi penolakan di `createBatchSettlement` jika ada SPJ yang belum `SETTLED`.
+  - **Siklus Status 3-Tahap pada Tabel Bagian 5 SPJ Finance**:
+    * `⏳ Draf (Menunggu Rekonsiliasi Kasir)`: Saat SPJ masih dalam perjalanan / belum ditutup kasir pool.
+    * `🟡 Terakrual (Siap Ditransfer Kantor)`: Setelah kasir pool menyelesaikan SPJ dan jurnal akrual GL terbit.
+    * `✓ Lunas`: Setelah kantor pusat mentransfer dana via batch transfer bank (`/finance/coordination-fees`).
+- **Pemisahan Alur Payroll Kompensasi Kru (Anti-Double Payout & Separation of Concerns)**:
+  - Membedakan tegas antara transfer darurat di jalan (Early Payout perorangan via tombol `[💸 Transfer Bank]` di Bagian 6 SPJ) dengan antrean payroll gelondongan di `/finance/crew-settlements`.
+  - Memperketat `CrewSettlementsService.getPendingPayments` agar kompensasi reguler (`AT_SETTLEMENT`) **hanya muncul setelah SPJ berstatus `SETTLED`** (kecuali kompensasi insidental yang spesifik bertipe `EARLY_DISBURSEMENT`).
+  - Menambahkan validasi penolakan pada `createBatchSettlement` jika ada hak kru reguler pada SPJ yang belum `SETTLED`.
+  - Menulis test suite komprehensif `crew-settlements.service.spec.ts` (3 tests passed 100%).
+- **Verifikasi Kualitas Penuh**:
+  - Backend NestJS build (`yarn build`): sukses 100% tanpa error.
+  - Unit test `crew-settlements.service.spec.ts`, `coordination-fees.service.spec.ts`, `restaurant-settlements.service.spec.ts`, dan `partners.service.spec.ts`: lulus 100% (27/27 unit tests passed).
+  - E2E test `coordinators.e2e-spec.ts`: lulus 100% (6/6 e2e tests passed).
+  - Frontend TypeScript & Vite build (`yarn build`): sukses 100% (0 error TypeScript).
+
 ### 2026-12-18: Perbaikan Pemetaan COA Beban SPJ, Penyempurnaan Modul Servis Makan Restoran & Proteksi Antrean Transfer Bank
 - **Perbaikan Presisi Pemetaan Akun COA Beban Operasional di Meja Kasir Pool (`CashierSettlementService`)**:
   - Mengeliminasi bug kritis di mana pengeluaran operasional non-tol/parkir secara keliru jatuh ke akun default Beban BBM (`51101`).

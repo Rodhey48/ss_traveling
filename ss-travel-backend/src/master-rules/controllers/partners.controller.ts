@@ -133,7 +133,7 @@ export class PartnersController {
   // ==========================================
 
   @Get('coordinators')
-  @RequireAnyPermissions('Partners:read', 'Finance:read')
+  @RequireAnyPermissions('Partners:read', 'Finance:read', 'SPJ:read')
   @ApiOperation({
     summary: 'Mendapatkan seluruh daftar master koordinator lapangan eksternal',
   })

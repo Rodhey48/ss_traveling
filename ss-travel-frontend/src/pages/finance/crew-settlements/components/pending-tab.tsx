@@ -122,7 +122,7 @@ export const PendingTab: React.FC<PendingTabProps> = ({
                 <p className="text-[11px] text-muted-foreground mt-0.5">
                   {isFilterActive
                     ? 'Coba atur ulang kata kunci atau filter kategori hak kru Anda.'
-                    : 'Tidak ada tagihan kompensasi kru yang menggantung.'}
+                    : 'Tidak ada tagihan kompensasi kru yang menggantung atau SPJ yang berjalan masih menunggu penyelesaian rekonsiliasi Kasir Pool (SETTLED).'}
                 </p>
                 {isFilterActive && (
                   <Button

@@ -10,7 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { CrewMealPayment } from '@/types';
-import { CreditCard, Hotel, Lock, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { CreditCard, Hotel, Building2, Lock, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { formatRupiah } from '../../utils';
 
 interface SectionCrewCompensationsProps {
@@ -29,6 +29,7 @@ interface SectionCrewCompensationsProps {
   isFullSeatEligible?: boolean;
   fullSeatEligibleLegsCount?: number;
   onOpenPerpal: () => void;
+  onOpenHotel: () => void;
   onOpenFullSeat: () => void;
   onSyncCrewPayments: () => void;
   onOpenEarlyPayout: (payment: CrewMealPayment) => void;
@@ -51,6 +52,7 @@ export default function SectionCrewCompensations({
   isFullSeatEligible: propIsFullSeatEligible,
   fullSeatEligibleLegsCount = 0,
   onOpenPerpal,
+  onOpenHotel,
   onOpenFullSeat,
   onSyncCrewPayments,
   onOpenEarlyPayout,
@@ -123,25 +125,72 @@ export default function SectionCrewCompensations({
           </Button>
           {canManageComp && (
             <>
+              {/* Tombol Uang Perpal Kru: Terkunci khusus untuk Layanan AKAP */}
               <Button
                 size="sm"
-                disabled={isSettled || (!isTripInProgress && !isTripCompleted)}
+                disabled={isWisata || isSettled || (!isTripInProgress && !isTripCompleted)}
                 onClick={onOpenPerpal}
-                className={`h-8 text-xs font-semibold gap-1.5 ${
-                  isSettled || (!isTripInProgress && !isTripCompleted)
-                    ? 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed hover:bg-muted'
+                className={`h-8 text-xs font-semibold gap-1.5 transition-all ${
+                  isWisata || isSettled || (!isTripInProgress && !isTripCompleted)
+                    ? 'border border-slate-200 dark:border-zinc-800 bg-slate-100/80 text-slate-400 dark:bg-zinc-800/60 dark:text-zinc-500 opacity-60 cursor-not-allowed hover:bg-slate-100/80 dark:hover:bg-zinc-800/60 shadow-none'
                     : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
                 }`}
                 title={
-                  isSettled
-                    ? 'SPJ telah selesai direkonsiliasi (SETTLED). Penambahan uang perpal dikunci.'
-                    : !isTripInProgress && !isTripCompleted
-                      ? 'Uang perpal kru (menginap di terminal) dicatat saat armada bus sedang beroperasi (IN_PROGRESS) atau setelah tiba'
-                      : 'Tambah uang perpal kru menginap di terminal'
+                  isWisata
+                    ? 'Khusus Layanan AKAP (Untuk wisata gunakan Hak Uang Hotel Kru)'
+                    : isSettled
+                      ? 'SPJ telah selesai direkonsiliasi (SETTLED). Penambahan uang perpal dikunci.'
+                      : !isTripInProgress && !isTripCompleted
+                        ? 'Uang perpal kru (menginap di terminal) dicatat saat armada bus sedang beroperasi (IN_PROGRESS) atau setelah tiba'
+                        : 'Tambah uang perpal kru menginap di terminal (COA 52106)'
                 }
               >
-                <Hotel className="w-3.5 h-3.5" /> + Uang Perpal Kru (Menginap)
+                {isWisata ? (
+                  <>
+                    <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
+                    <span>Uang Perpal (Khusus AKAP)</span>
+                  </>
+                ) : (
+                  <>
+                    <Hotel className="w-3.5 h-3.5" />
+                    <span>+ Uang Perpal Kru (Menginap)</span>
+                  </>
+                )}
               </Button>
+
+              {/* Tombol Hak Uang Hotel Kru: Terkunci khusus untuk Layanan Wisata */}
+              <Button
+                size="sm"
+                disabled={!isWisata || isSettled || (!isTripInProgress && !isTripCompleted)}
+                onClick={onOpenHotel}
+                className={`h-8 text-xs font-semibold gap-1.5 transition-all ${
+                  !isWisata || isSettled || (!isTripInProgress && !isTripCompleted)
+                    ? 'border border-slate-200 dark:border-zinc-800 bg-slate-100/80 text-slate-400 dark:bg-zinc-800/60 dark:text-zinc-500 opacity-60 cursor-not-allowed hover:bg-slate-100/80 dark:hover:bg-zinc-800/60 shadow-none'
+                    : 'bg-teal-600 hover:bg-teal-700 text-white shadow-xs'
+                }`}
+                title={
+                  !isWisata
+                    ? 'Khusus Layanan Wisata (Untuk AKAP gunakan Uang Perpal Terminal)'
+                    : isSettled
+                      ? 'SPJ telah selesai direkonsiliasi (SETTLED). Penambahan uang hotel dikunci.'
+                      : !isTripInProgress && !isTripCompleted
+                        ? 'Uang hotel kru dicatat saat armada bus wisata sedang beroperasi (IN_PROGRESS) atau setelah tiba'
+                        : 'Tambah hak uang hotel kru pariwisata (COA 52106)'
+                }
+              >
+                {!isWisata ? (
+                  <>
+                    <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
+                    <span>Uang Hotel (Khusus Wisata)</span>
+                  </>
+                ) : (
+                  <>
+                    <Building2 className="w-3.5 h-3.5" />
+                    <span>+ Uang Hotel Kru (Wisata)</span>
+                  </>
+                )}
+              </Button>
+
               <Button
                 size="sm"
                 disabled={isSettled || isWisata || (!isTripInProgress && !isTripCompleted) || !isFullSeatEligible}
@@ -226,8 +275,12 @@ export default function SectionCrewCompensations({
                   <TableCell className="text-xs font-semibold text-foreground">👤 {pay.crew?.name || 'Kru SPJ'}</TableCell>
                   <TableCell>
                     {pay.paymentCategory === 'PERPAL_ALLOWANCE' ? (
-                      <Badge variant="outline" className="text-[10px] font-mono border-indigo-400 text-indigo-700 dark:text-indigo-300 bg-indigo-50/60 dark:bg-indigo-950/20 font-semibold">
-                        🏨 Uang Perpal (Menginap)
+                      <Badge variant="outline" className="text-[10px] font-mono border-indigo-400 text-indigo-700 dark:text-indigo-300 bg-indigo-50/60 dark:bg-indigo-950/20 font-semibold" title="COA: 52106 - Beban Akomodasi & Penginapan Kru Bus">
+                        🚌 Uang Perpal Terminal (AKAP)
+                      </Badge>
+                    ) : pay.paymentCategory === 'HOTEL_ALLOWANCE' ? (
+                      <Badge variant="outline" className="text-[10px] font-mono border-teal-400 text-teal-700 dark:text-teal-300 bg-teal-50/60 dark:bg-teal-950/20 font-semibold" title="COA: 52106 - Beban Akomodasi & Penginapan Kru Bus">
+                        🏨 Uang Hotel Kru (Wisata)
                       </Badge>
                     ) : pay.paymentCategory === 'FULL_SEAT_BONUS' ? (
                       <Badge variant="outline" className="text-[10px] font-mono border-emerald-400 text-emerald-700 dark:text-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/20 font-bold">
@@ -298,7 +351,7 @@ export default function SectionCrewCompensations({
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1.5">
-                      {pay.status === 'PENDING' && canDisburseUj && isWisata && (
+                      {pay.status === 'PENDING' && canDisburseUj && !isSettled && (
                         <Button
                           size="sm"
                           onClick={() => onOpenEarlyPayout(pay)}

@@ -137,10 +137,11 @@ describe('CrewMealPaymentsService', () => {
   });
 
   describe('addPerpalPayment', () => {
-    it('harus menambahkan uang perpal untuk personil kru yang menginap di terminal', async () => {
+    it('harus menambahkan uang perpal untuk personil kru yang menginap di terminal (khusus AKAP)', async () => {
       spjRepo.findOne.mockResolvedValue({
         id: 'spj-1',
         companyId: 'comp-1',
+        serviceType: TripServiceType.AKAP,
         crewAssignments: [
           { id: 'assign-1', crewId: 'driver-1' },
           { id: 'assign-2', crewId: 'driver-2' },
@@ -166,6 +167,78 @@ describe('CrewMealPaymentsService', () => {
       expect(paymentRepo.create).toHaveBeenCalledTimes(2);
       expect(paymentRepo.save).toHaveBeenCalled();
       expect(result.length).toBe(2);
+    });
+
+    it('harus menolak penambahan uang perpal jika layanan SPJ adalah WISATA', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-1',
+        companyId: 'comp-1',
+        serviceType: TripServiceType.WISATA,
+      });
+
+      await expect(
+        service.addPerpalPayment(
+          'spj-1',
+          {
+            crewAssignmentIds: ['assign-1'],
+            amountPerPersonPerDay: '100000.00',
+          },
+          'user-1',
+        ),
+      ).rejects.toThrow('Uang perpal menginap di terminal hanya berlaku untuk layanan AKAP');
+    });
+  });
+
+  describe('addHotelPayment', () => {
+    it('harus menambahkan uang hotel untuk personil kru pariwisata', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-wisata',
+        companyId: 'comp-1',
+        serviceType: TripServiceType.WISATA,
+        crewAssignments: [
+          { id: 'assign-1', crewId: 'driver-1' },
+          { id: 'assign-2', crewId: 'driver-2' },
+        ],
+      });
+
+      paymentRepo.find.mockResolvedValue([
+        { id: 'p1', amount: '150000.00' },
+        { id: 'p2', amount: '150000.00' },
+      ]);
+
+      const result = await service.addHotelPayment(
+        'spj-wisata',
+        {
+          crewAssignmentIds: ['assign-1', 'assign-2'],
+          hotelLocation: 'Hotel Grand Mercure Solo',
+          nightsCount: 2,
+          amountPerPersonPerNight: '150000.00',
+        },
+        'user-1',
+      );
+
+      expect(paymentRepo.create).toHaveBeenCalledTimes(2);
+      expect(paymentRepo.save).toHaveBeenCalled();
+      expect(result.length).toBe(2);
+    });
+
+    it('harus menolak penambahan uang hotel jika layanan SPJ bukan WISATA', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-akap',
+        companyId: 'comp-1',
+        serviceType: TripServiceType.AKAP,
+      });
+
+      await expect(
+        service.addHotelPayment(
+          'spj-akap',
+          {
+            crewAssignmentIds: ['assign-1'],
+            amountPerPersonPerNight: '150000.00',
+          },
+          'user-1',
+        ),
+      ).rejects.toThrow('Hak uang hotel kru hanya berlaku untuk layanan sewa bus Pariwisata / Charter');
     });
   });
 

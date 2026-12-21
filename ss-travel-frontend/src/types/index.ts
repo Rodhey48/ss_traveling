@@ -1269,7 +1269,8 @@ export type CrewMealPaymentCategory =
   | 'TRIP_INCENTIVE'
   | 'FULL_SEAT_BONUS'
   | 'CARGO_COMMISSION'
-  | 'PERPAL_ALLOWANCE';
+  | 'PERPAL_ALLOWANCE'
+  | 'HOTEL_ALLOWANCE';
 
 export type CrewMealPaymentStatus = 'PENDING' | 'PAID' | 'CANCELLED';
 

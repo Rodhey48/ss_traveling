@@ -10,7 +10,7 @@ import {
   IsUUID,
   Min,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import { RestaurantSettlementType } from '../../@models/master-rules/restaurant.entity';
 import { CoordinatorType } from '../../@models/master-rules/coordinator.entity';
 
@@ -295,7 +295,12 @@ export class CoordinatorFilterDto {
   @IsOptional()
   type?: CoordinatorType;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: Boolean, example: true })
+  @Transform(({ value }) => {
+    if (value === 'true' || value === true || value === '1' || value === 1) return true;
+    if (value === 'false' || value === false || value === '0' || value === 0) return false;
+    return value;
+  })
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;

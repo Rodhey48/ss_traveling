@@ -13,6 +13,7 @@ import { usePermission } from '@/hooks/use-permission';
 import { AgentService } from '@/services/agent.service';
 import { CashBankService } from '@/services/cash-bank.service';
 import { CoordinationFeeService } from '@/services/coordination-fee.service';
+import { PartnerService } from '@/services/partner.service';
 import { RestaurantSettlementService } from '@/services/restaurant-settlement.service';
 import { SpjFinanceService } from '@/services/spj-finance.service';
 import { SpjService } from '@/services/spj.service';
@@ -21,6 +22,7 @@ import type {
   Agent,
   BankAccount,
   CashAccount,
+  Coordinator,
   CrewMealPayment,
   Restaurant,
   SeatClass,
@@ -44,10 +46,12 @@ import ApproveAdditionalUjModal from './components/dialogs/approve-additional-uj
 import AgentTicketModal from './components/dialogs/agent-ticket-modal';
 import DisburseUjModal from './components/dialogs/disburse-uj-modal';
 import EarlyPayoutModal from './components/dialogs/early-payout-modal';
+import EditCoordinationFeeModal from './components/dialogs/edit-coordination-fee-modal';
 import ExpenseFormModal from './components/dialogs/expense-form-modal';
 import FullSeatModal from './components/dialogs/full-seat-modal';
 import MealCouponModal from './components/dialogs/meal-coupon-modal';
 import PerpalModal from './components/dialogs/perpal-modal';
+import HotelModal from './components/dialogs/hotel-modal';
 import ReturnUjModal from './components/dialogs/return-uj-modal';
 import RevenueFormModal from './components/dialogs/revenue-form-modal';
 import RolloverUjModal from './components/dialogs/rollover-uj-modal';
@@ -120,6 +124,7 @@ export default function SpjFinancePage() {
   const [selectedLegForMeal, setSelectedLegForMeal] = useState<any>(null);
   const [selectedMealRecord, setSelectedMealRecord] = useState<SpjMealRecord | null>(null);
   const [perpalModalOpen, setPerpalModalOpen] = useState(false);
+  const [hotelModalOpen, setHotelModalOpen] = useState(false);
   const [fullSeatModalOpen, setFullSeatModalOpen] = useState(false);
   const [editingRevenue, setEditingRevenue] = useState<SpjRevenueDeclaration | null>(null);
 
@@ -138,6 +143,9 @@ export default function SpjFinancePage() {
   const [spjMealRecords, setSpjMealRecords] = useState<SpjMealRecord[]>([]);
   const [restaurantsList, setRestaurantsList] = useState<Restaurant[]>([]);
   const [coordinationFees, setCoordinationFees] = useState<SpjCoordinationFee[]>([]);
+  const [coordinatorsList, setCoordinatorsList] = useState<Coordinator[]>([]);
+  const [selectedFeeForEdit, setSelectedFeeForEdit] = useState<SpjCoordinationFee | null>(null);
+  const [editCoordinationFeeModalOpen, setEditCoordinationFeeModalOpen] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -188,6 +196,7 @@ export default function SpjFinancePage() {
         coorData,
         mealRecordsData,
         restsData,
+        coordsRes,
       ] = await Promise.all([
         SpjService.getSpj(targetId).catch(() => null),
         SpjFinanceService.getUj(targetId).catch(() => null),
@@ -198,6 +207,7 @@ export default function SpjFinancePage() {
         CoordinationFeeService.getSpjFees(targetId).catch(() => []),
         RestaurantSettlementService.getSpjMealRecords(targetId).catch(() => []),
         RestaurantSettlementService.getRestaurants().catch(() => []),
+        PartnerService.findAllCoordinators({ isActive: true }).catch(() => ({ data: [] })),
       ]);
       if (freshSpj) setSpj(freshSpj);
       setUj(ujData);
@@ -207,6 +217,7 @@ export default function SpjFinancePage() {
       setCoordinationFees(coorData || []);
       setSpjMealRecords(mealRecordsData || []);
       setRestaurantsList(restsData || []);
+      setCoordinatorsList(coordsRes.data || []);
     } catch {
       toast.error('Gagal memuat pembukuan keuangan SPJ.');
     }
@@ -765,6 +776,14 @@ export default function SpjFinancePage() {
               navigate(`/finance/coordination-fees${isSettled ? '?tab=batches' : ''}`)
             }
             onDeleteCoordinationFee={handleDeleteCoordinationFee}
+            onEditCoordinationFee={(fee) => {
+              if (spj?.financialStatus === 'SETTLED') {
+                toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penyesuaian uang koordinasi dikunci.');
+                return;
+              }
+              setSelectedFeeForEdit(fee);
+              setEditCoordinationFeeModalOpen(true);
+            }}
           />
 
           {/* Bagian 6: Hak Kompensasi Kru */}
@@ -788,11 +807,30 @@ export default function SpjFinancePage() {
                 toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penambahan uang perpal dikunci.');
                 return;
               }
+              if (isWisata) {
+                toast.info('Uang perpal menginap di terminal hanya berlaku untuk layanan AKAP. Untuk wisata gunakan Hak Uang Hotel Kru.');
+                return;
+              }
               if (!isTripInProgress && !isTripCompleted) {
                 toast.info('Uang perpal kru (menginap di terminal) dicatat saat bus sedang beroperasi (IN_PROGRESS) atau setelah tiba.');
                 return;
               }
               setPerpalModalOpen(true);
+            }}
+            onOpenHotel={() => {
+              if (spj?.financialStatus === 'SETTLED') {
+                toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penambahan uang hotel dikunci.');
+                return;
+              }
+              if (!isWisata) {
+                toast.info('Hak uang hotel hanya berlaku untuk layanan bus pariwisata/charter. Untuk AKAP gunakan Uang Perpal Terminal.');
+                return;
+              }
+              if (!isTripInProgress && !isTripCompleted) {
+                toast.info('Uang hotel kru dicatat saat armada bus wisata sedang beroperasi (IN_PROGRESS) atau setelah tiba.');
+                return;
+              }
+              setHotelModalOpen(true);
             }}
             onOpenFullSeat={() => {
               if (spj?.financialStatus === 'SETTLED') {
@@ -948,9 +986,32 @@ export default function SpjFinancePage() {
         }}
       />
 
+      <EditCoordinationFeeModal
+        open={editCoordinationFeeModalOpen}
+        onOpenChange={(open) => {
+          setEditCoordinationFeeModalOpen(open);
+          if (!open) setSelectedFeeForEdit(null);
+        }}
+        fee={selectedFeeForEdit}
+        coordinatorsList={coordinatorsList}
+        onSuccess={() => {
+          if (id) loadFinanceData(id);
+        }}
+      />
+
       <PerpalModal
         open={perpalModalOpen}
         onOpenChange={setPerpalModalOpen}
+        spjId={id}
+        crewAssignments={spj.crewAssignments}
+        onSuccess={() => {
+          if (id) loadFinanceData(id);
+        }}
+      />
+
+      <HotelModal
+        open={hotelModalOpen}
+        onOpenChange={setHotelModalOpen}
         spjId={id}
         crewAssignments={spj.crewAssignments}
         onSuccess={() => {

@@ -148,3 +148,50 @@ export class ClaimFullSeatBonusDto {
   @IsString()
   notes?: string;
 }
+
+export class AddHotelPaymentDto {
+  @ApiProperty({
+    description:
+      'Daftar ID penugasan kru yang berhak menerima uang hotel akomodasi wisata',
+    type: [String],
+  })
+  @IsNotEmpty()
+  crewAssignmentIds!: string[];
+
+  @ApiPropertyOptional({
+    description: 'Nama hotel atau kota penginapan kru wisata',
+    example: 'Hotel Grand Mercure Solo',
+  })
+  @IsOptional()
+  @IsString()
+  hotelLocation?: string;
+
+  @ApiPropertyOptional({
+    description: 'Jumlah malam menginap di hotel',
+    example: 1,
+    default: 1,
+  })
+  @IsOptional()
+  nightsCount?: number;
+
+  @ApiProperty({
+    description: 'Nominal hak uang hotel per orang per malam',
+    example: '150000.00',
+  })
+  @IsNotEmpty()
+  @IsNumberString()
+  amountPerPersonPerNight!: string;
+
+  @ApiPropertyOptional({
+    enum: CrewPayoutTiming,
+    default: CrewPayoutTiming.AT_SETTLEMENT,
+  })
+  @IsOptional()
+  @IsEnum(CrewPayoutTiming)
+  payoutTiming?: CrewPayoutTiming;
+
+  @ApiPropertyOptional({ description: 'Catatan tambahan akomodasi hotel kru' })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}

@@ -1118,7 +1118,7 @@ export class CashierSettlementService {
       summary.cashDesk.pendingMealPayments
     ) {
       for (const pay of summary.cashDesk.pendingMealPayments) {
-        let acc = accountMap.get('53101'); // Default Uang Makan & Perpal Kru
+        let acc = accountMap.get('53101'); // Default Uang Makan Kru
         if (pay.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE) {
           acc = accountMap.get('53102') || acc;
         } else if (
@@ -1130,9 +1130,10 @@ export class CashierSettlementService {
         ) {
           acc = accountMap.get('53104') || acc;
         } else if (
-          pay.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE
+          pay.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE ||
+          pay.paymentCategory === CrewMealPaymentCategory.HOTEL_ALLOWANCE
         ) {
-          acc = accountMap.get('53101') || acc;
+          acc = accountMap.get('52106') || acc;
         }
 
         if (acc && MoneyHelper.isGreaterThan(pay.amount, 0)) {
@@ -1169,7 +1170,7 @@ export class CashierSettlementService {
     for (const pay of unpaidCrewPayments) {
       const pAmt = Number(pay.amount);
       if (pAmt > 0) {
-        let acc = accountMap.get('53101'); // Default Uang Makan & Perpal Kru
+        let acc = accountMap.get('53101'); // Default Uang Makan Kru
         if (pay.paymentCategory === CrewMealPaymentCategory.TRIP_INCENTIVE) {
           acc = accountMap.get('53102') || acc;
         } else if (
@@ -1180,6 +1181,11 @@ export class CashierSettlementService {
           pay.paymentCategory === CrewMealPaymentCategory.CARGO_COMMISSION
         ) {
           acc = accountMap.get('53104') || acc;
+        } else if (
+          pay.paymentCategory === CrewMealPaymentCategory.PERPAL_ALLOWANCE ||
+          pay.paymentCategory === CrewMealPaymentCategory.HOTEL_ALLOWANCE
+        ) {
+          acc = accountMap.get('52106') || acc;
         }
 
         if (acc) {

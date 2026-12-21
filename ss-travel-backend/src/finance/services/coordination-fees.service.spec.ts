@@ -8,6 +8,7 @@ import {
   AccountEntity,
   CashAccountEntity,
   SpjOperationalStatus,
+  SpjFinancialStatus,
 } from '../../@models';
 import {
   CoordinatorFeeRuleEntity,
@@ -285,7 +286,7 @@ describe('CoordinationFeesService', () => {
   });
 
   describe('createBatchSettlement', () => {
-    it('harus memproses pembayaran transfer bank gelondongan atas beberapa SPJ', async () => {
+    it('harus memproses pembayaran transfer bank gelondongan atas beberapa SPJ yang sudah SETTLED', async () => {
       spjFeeRepo.find.mockResolvedValue([
         {
           id: 'fee-1',
@@ -293,6 +294,7 @@ describe('CoordinationFeesService', () => {
           totalFee: 200000,
           ticketCount: 20,
           status: SpjCoordinationFeeStatus.UNPAID,
+          spj: { financialStatus: SpjFinancialStatus.SETTLED },
         },
         {
           id: 'fee-2',
@@ -300,6 +302,7 @@ describe('CoordinationFeesService', () => {
           totalFee: 150000,
           ticketCount: 15,
           status: SpjCoordinationFeeStatus.UNPAID,
+          spj: { financialStatus: SpjFinancialStatus.SETTLED },
         },
       ]);
 
@@ -345,6 +348,32 @@ describe('CoordinationFeesService', () => {
       expect(mockManager.save).toHaveBeenCalled();
       expect(result).toBeDefined();
     });
+
+    it('harus menolak pembayaran jika ada SPJ yang belum selesai direkonsiliasi Kasir Pool (belum SETTLED)', async () => {
+      spjFeeRepo.find.mockResolvedValue([
+        {
+          id: 'fee-1',
+          spjId: 'spj-1',
+          totalFee: 200000,
+          ticketCount: 20,
+          status: SpjCoordinationFeeStatus.UNPAID,
+          spj: { financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT },
+        },
+      ]);
+
+      await expect(
+        service.createBatchSettlement(
+          {
+            origin: 'JAKARTA',
+            destination: 'YOGYAKARTA',
+            spjCoordinationFeeIds: ['fee-1'],
+            paymentDate: '2026-11-07',
+            bankAccountId: 'bank-bca',
+          } as any,
+          'user-1',
+        ),
+      ).rejects.toThrow('Terdapat SPJ yang belum selesai direkonsiliasi kasir pool (SETTLED)');
+    });
   });
 
   describe('getBatchDetail', () => {
@@ -375,6 +404,172 @@ describe('CoordinationFeesService', () => {
       expect(result.whatsappRemittanceText).toContain('REKAPITULASI PEMBAYARAN UANG KOORDINASI LAPANGAN');
       expect(result.whatsappRemittanceText).toContain('SPJ-001 (B 7701 SS)');
       expect(result.whatsappRemittanceText).toContain('Rp 200.000');
+    });
+  });
+
+  describe('Multi-leg PP Coordination Rules & Manual Update', () => {
+    it('harus mencocokkan koordinator barat untuk leg keberangkatan dan koordinator timur untuk leg kepulangan pada rute PP', async () => {
+      const coordWest = { id: 'coord-west-id', code: 'KOR-BRT-01', name: 'H. Ahmad Sodik' };
+      const coordEast = { id: 'coord-east-id', code: 'KOR-TMR-01', name: 'Bambang Triyono' };
+
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-pp-1',
+        spjNo: 'SPJ/AKP/2612/0002',
+        companyId: 'comp-1',
+        routeId: 'route-master-jkt-yog',
+        operationalStatus: SpjOperationalStatus.IN_PROGRESS,
+        legs: [
+          {
+            id: 'leg-dep-1',
+            sequenceNo: 1,
+            origin: 'JAKARTA',
+            destination: 'YOGYAKARTA',
+            passengerCount: 7,
+          },
+          {
+            id: 'leg-ret-2',
+            sequenceNo: 2,
+            origin: 'YOGYAKARTA',
+            destination: 'JAKARTA',
+            passengerCount: 14,
+          },
+        ],
+        revenueDeclarations: [
+          { spjLegId: 'leg-dep-1', ticketCount: 7, settlementType: 'CASH_TO_CREW' },
+          { spjLegId: 'leg-ret-2', ticketCount: 14, settlementType: 'CASH_TO_CREW' },
+        ],
+      });
+
+      ruleRepo.find.mockResolvedValue([
+        {
+          id: 'rule-west',
+          routeId: 'route-master-jkt-yog',
+          origin: 'JAKARTA',
+          destination: 'YOGYAKARTA',
+          coordinatorId: coordWest.id,
+          feePerPax: 10000,
+          isActive: true,
+        },
+        {
+          id: 'rule-east',
+          routeId: 'route-ret-yog-jkt',
+          origin: 'YOGYAKARTA',
+          destination: 'JAKARTA',
+          coordinatorId: coordEast.id,
+          feePerPax: 10000,
+          isActive: true,
+        },
+      ]);
+
+      accountRepo.find.mockResolvedValue([
+        { id: 'acc-exp', code: '52105', name: 'Beban Koordinasi' },
+        { id: 'acc-pay', code: '22102', name: 'Utang Koordinasi' },
+      ]);
+
+      spjFeeRepo.findOne.mockResolvedValue(null);
+      spjFeeRepo.find.mockResolvedValue([
+        {
+          id: 'fee-leg-1',
+          spjId: 'spj-pp-1',
+          spjLegId: 'leg-dep-1',
+          origin: 'JAKARTA',
+          destination: 'YOGYAKARTA',
+          ticketCount: 7,
+          feePerPax: 10000,
+          totalFee: 70000,
+          coordinatorId: coordWest.id,
+          status: SpjCoordinationFeeStatus.UNPAID,
+        },
+        {
+          id: 'fee-leg-2',
+          spjId: 'spj-pp-1',
+          spjLegId: 'leg-ret-2',
+          origin: 'YOGYAKARTA',
+          destination: 'JAKARTA',
+          ticketCount: 14,
+          feePerPax: 10000,
+          totalFee: 140000,
+          coordinatorId: coordEast.id,
+          status: SpjCoordinationFeeStatus.UNPAID,
+        },
+      ]);
+
+      const result = await service.syncSpjCoordinationFees('spj-pp-1', 'user-1');
+
+      expect(spjFeeRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          spjLegId: 'leg-dep-1',
+          coordinatorId: coordWest.id,
+        }),
+      );
+      expect(spjFeeRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          spjLegId: 'leg-ret-2',
+          coordinatorId: coordEast.id,
+        }),
+      );
+      expect(result.length).toBe(2);
+    });
+
+    it('harus memperbarui koordinator, tarif per pax, jumlah tiket, dan catatan via updateCoordinationFee', async () => {
+      const mockFee = {
+        id: 'fee-to-edit',
+        spjId: 'spj-1',
+        origin: 'YOGYAKARTA',
+        destination: 'JAKARTA',
+        ticketCount: 10,
+        feePerPax: 10000,
+        totalFee: 100000,
+        coordinatorId: 'old-coord-id',
+        status: SpjCoordinationFeeStatus.UNPAID,
+        notes: 'Lama',
+        spj: {
+          id: 'spj-1',
+          spjNo: 'SPJ/AKP/2612/0002',
+          operationalStatus: SpjOperationalStatus.IN_PROGRESS,
+          financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT,
+        },
+      };
+
+      const newCoord = { id: 'new-coord-id', name: 'Bambang Triyono', code: 'KOR-TMR-01' };
+
+      spjFeeRepo.findOne
+        .mockResolvedValueOnce(mockFee)
+        .mockResolvedValueOnce({
+          ...mockFee,
+          coordinatorId: newCoord.id,
+          coordinator: newCoord,
+          ticketCount: 14,
+          feePerPax: 12000,
+          totalFee: 168000,
+          notes: 'Catatan disesuaikan',
+        });
+
+      coordinatorRepo.findOne.mockResolvedValue(newCoord);
+      spjFeeRepo.save.mockImplementation(async (f) => f);
+
+      const updated = await service.updateCoordinationFee(
+        'fee-to-edit',
+        {
+          coordinatorId: newCoord.id,
+          ticketCount: 14,
+          feePerPax: 12000,
+          notes: 'Catatan disesuaikan',
+        },
+        'user-1',
+      );
+
+      expect(coordinatorRepo.findOne).toHaveBeenCalledWith({ where: { id: newCoord.id } });
+      expect(spjFeeRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          coordinatorId: newCoord.id,
+          ticketCount: 14,
+          feePerPax: 12000,
+          totalFee: 168000,
+          notes: 'Catatan disesuaikan',
+        }),
+      );
+      expect(updated.totalFee).toBe(168000);
     });
   });
 });
