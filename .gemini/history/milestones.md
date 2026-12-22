@@ -24,12 +24,25 @@
 - **Pembersihan Teks Deskripsi Komisi Kargo (Zero UUID Noise)**:
   - Mengembangkan helper `formatCrewPaymentNotes` di `utils.ts` untuk membersihkan tag teknis `[DeclID: ...]` dari antarmuka pengguna.
   - Menerjemahkan enum mentah `CARGO_MOTORCYCLE` menjadi label ramah pengguna: **`Komisi Kargo: Paket Sepeda Motor (40%)`** tanpa merusak relasi internal database.
+- **Penyelarasan Beban Koordinasi Lapangan ke Deferred Settlement Posting (`SETTLED` Only)**:
+  - Mengubah `coordination-fees.service.ts` agar jurnal akrual GL (`52105` Beban Koordinasi vs `22102` Utang Koordinasi) **HANYA** diposting saat SPJ berstatus **`SETTLED`** di meja kasir pool, seragam dengan BBM, Tol, Tiket, Kargo, dan Servis Makan.
+  - Menambahkan *self-healing reversal* otomatis yang membalikkan jurnal prematur yang sempat terbit sebelum `SETTLED`, sehingga Buku Besar GL tetap bersih dan bebas dari utang akrual palsu.
+  - Unit test `coordination-fees.service.spec.ts` (8 passed 100%) memverifikasi bahwa jurnal tidak terbit selama SPJ masih `IN_PROGRESS` maupun `COMPLETED` (sebelum kasir pool).
+- **Proteksi Immutability Transaksi Berjurnal di Seluruh Bagian SPJ**:
+  - Menerapkan aturan integritas akuntansi mutlak: setiap baris transaksi yang telah memiliki jurnal GL (`journalId`) atau berstatus `VERIFIED`/`PAID` tidak dapat diedit atau dihapus.
+  - Tombol aksi Edit dan Hapus di frontend otomatis disembunyikan dan digantikan dengan label **`🔒 Terkunci (GL)`** pada:
+    1. Bagian 5: Beban Koordinasi Lapangan (jika ber-GL).
+    2. Bagian 3: Deklarasi Tiket Agen & Kargo (jika ber-GL / verified).
+    3. Bagian 4: Kupon Servis Makan Restoran Mitra (jika ber-GL).
+    4. Bagian 2: Biaya Operasional BBM & Tol (jika approved / ber-GL).
+    5. Bagian 6: Hak Kompensasi Kru (jika status `PAID` / early payout).
+  - Guard di backend service (`coordination-fees`, `spj-revenue`, `restaurant-settlements`, `crew-meal-payments`) secara ketat melempar `BadRequestException` jika ada upaya modifikasi data yang sudah terikat jurnal GL.
 - **Penyempurnaan Alur Operasional Daftar SPJ (`/spjs`)**:
   - Menghapus tombol ambigu *"Selesai"* dari tabel daftar SPJ untuk mencegah salah klik penutupan perjalanan.
   - Menambahkan tombol **`[📍 Tiba di Pool]`** berwarna sky-blue dengan modal konfirmasi edukatif yang menjelaskan bahwa aksi tersebut murni mencatat kepulangan fisik armada bus dan belum mengunci keuangan.
 - **Verifikasi Kualitas Penuh**:
   - Backend NestJS build (`yarn build`): Sukses 100% tanpa error.
-  - Backend unit tests (`spj.service` & `spj-revenue.service`): Sukses 100%.
+  - Backend unit tests (`spj.service`, `spj-revenue.service`, `coordination-fees.service`): Sukses 100%.
   - Frontend TypeScript & Vite build (`yarn build`): Sukses 100% tanpa error.
 
 ### 2026-12-21: Standardisasi COA Akomodasi Kru (52106), Penguncian Uang Perpal Khusus AKAP, dan Penambahan Hak Uang Hotel Kru Wisata
