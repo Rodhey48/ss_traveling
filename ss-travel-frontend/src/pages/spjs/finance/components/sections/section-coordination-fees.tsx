@@ -9,7 +9,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { SpjCoordinationFee, SpjRevenueDeclaration } from '@/types';
-import { CheckCircle2, Coins, Edit2, Info, RefreshCw, Trash2 } from 'lucide-react';
+import { CheckCircle2, Coins, Edit2, Info, Lock, RefreshCw, Trash2 } from 'lucide-react';
 import { formatRupiah } from '../../utils';
 
 interface SectionCoordinationFeesProps {
@@ -264,7 +264,7 @@ export default function SectionCoordinationFees({
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    {!isSettled && cf.status !== 'PAID' && (
+                    {!isSettled && cf.status !== 'PAID' && !cf.journalId && !cf.settlementBatchId ? (
                       <div className="flex items-center justify-end gap-1">
                         <Button
                           size="sm"
@@ -295,6 +295,17 @@ export default function SectionCoordinationFees({
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
                       </div>
+                    ) : (
+                      <span
+                        className="text-[11px] font-mono text-muted-foreground inline-flex items-center gap-1 justify-end font-medium"
+                        title={
+                          cf.journalId
+                            ? `Terkunci: Jurnal Akrual GL (${cf.journal?.journalNo || 'JV'}) telah terbentuk dan tidak dapat diubah/dihapus.`
+                            : 'Terkunci'
+                        }
+                      >
+                        <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> Terkunci (GL)
+                      </span>
                     )}
                   </TableCell>
                 </TableRow>

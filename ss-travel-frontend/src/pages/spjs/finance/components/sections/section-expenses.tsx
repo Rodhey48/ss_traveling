@@ -9,7 +9,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { SpjExpense } from '@/types';
-import { Fuel, PlusCircle, Receipt, Trash2 } from 'lucide-react';
+import { Fuel, Lock, PlusCircle, Receipt, Trash2 } from 'lucide-react';
 import { formatRupiah } from '../../utils';
 
 interface SectionExpensesProps {
@@ -165,7 +165,7 @@ export default function SectionExpenses({
                   </TableCell>
                   {canDisburseUj && (
                     <TableCell className="text-right space-x-1">
-                      {exp.status === 'PENDING' && !isSettled && (
+                      {exp.status === 'PENDING' && !isLocked && (
                         <Button
                           size="sm"
                           onClick={() => onVerifyExpense(exp.id, 'APPROVED')}
@@ -176,7 +176,7 @@ export default function SectionExpenses({
                           Verifikasi
                         </Button>
                       )}
-                      {!isSettled && (
+                      {!isLocked && exp.status !== 'APPROVED' && !(exp as any).journalId ? (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -187,7 +187,18 @@ export default function SectionExpenses({
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
-                      )}
+                      ) : (exp as any).journalId || exp.status === 'APPROVED' ? (
+                        <span
+                          className="text-[11px] font-mono text-muted-foreground inline-flex items-center gap-1 justify-end font-medium"
+                          title={
+                            (exp as any).journalId
+                              ? 'Terkunci: Jurnal GL telah terbentuk.'
+                              : 'Terkunci: Pengeluaran telah diverifikasi.'
+                          }
+                        >
+                          <Lock className="w-3.5 h-3.5 text-muted-foreground" /> Terkunci
+                        </span>
+                      ) : null}
                     </TableCell>
                   )}
                 </TableRow>

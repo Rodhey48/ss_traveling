@@ -514,20 +514,9 @@ export class CoordinationFeesService {
     }
 
     if (fee.journalId) {
-      try {
-        await this.journalReversalService.reverseJournal(
-          fee.journalId,
-          {
-            reason: `Penghapusan Manual Uang Koordinasi Rute ${fee.origin}-${fee.destination} SPJ ${fee.spj?.spjNo || '-'}`,
-          },
-          userId,
-        );
-      } catch (err) {
-        console.error(
-          'Error reversing coordination fee journal on manual delete:',
-          err,
-        );
-      }
+      throw new BadRequestException(
+        'Kewajiban koordinasi ini telah dibukukan ke Jurnal Umum GL dan tidak dapat dihapus.',
+      );
     }
 
     await this.spjFeeRepo.remove(fee);
@@ -1052,6 +1041,12 @@ export class CoordinationFeesService {
     if (fee.status !== SpjCoordinationFeeStatus.UNPAID) {
       throw new BadRequestException(
         `Tidak dapat mengubah uang koordinasi yang sedang atau sudah diproses pembayaran (Status: ${fee.status}).`,
+      );
+    }
+
+    if (fee.journalId) {
+      throw new BadRequestException(
+        'Kewajiban uang koordinasi ini telah dibukukan ke Jurnal Umum GL dan tidak dapat diedit.',
       );
     }
 

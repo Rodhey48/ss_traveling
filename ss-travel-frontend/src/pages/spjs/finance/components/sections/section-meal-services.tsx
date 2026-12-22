@@ -9,7 +9,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { SpjLeg, SpjMealRecord } from '@/types';
-import { CheckCircle2, Info, Pencil, Plus, Trash2, UtensilsCrossed } from 'lucide-react';
+import { CheckCircle2, Info, Lock, Pencil, Plus, Trash2, UtensilsCrossed } from 'lucide-react';
 import { formatRupiah } from '../../utils';
 
 interface SectionMealServicesProps {
@@ -233,10 +233,10 @@ export default function SectionMealServices({
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={isLocked}
+                        disabled={isLocked || Boolean(mealRec?.journalId)}
                         onClick={() => onOpenMealCoupon(leg, mealRec || null)}
                         className={`h-7 text-[11px] font-medium gap-1 ${
-                          isLocked
+                          isLocked || Boolean(mealRec?.journalId)
                             ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
                             : hasRecord
                               ? 'border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
@@ -245,13 +245,15 @@ export default function SectionMealServices({
                         title={
                           isWisata
                             ? 'Khusus Layanan AKAP (Konsumsi wisata dikelola panitia rombongan)'
-                            : isLocked
-                              ? financialStatus === 'UNDER_REVIEW'
-                                ? 'Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW)'
-                                : 'SPJ telah selesai direkonsiliasi (SETTLED). Kupon makan dikunci.'
-                              : hasRecord
-                                ? 'Edit kupon servis makan penumpang'
-                                : 'Catat kupon servis makan penumpang di restoran mitra'
+                            : mealRec?.journalId
+                              ? 'Kupon makan telah dibukukan ke Jurnal Umum GL dan tidak dapat diedit.'
+                              : isLocked
+                                ? financialStatus === 'UNDER_REVIEW'
+                                  ? 'Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW)'
+                                  : 'SPJ telah selesai direkonsiliasi (SETTLED). Kupon makan dikunci.'
+                                : hasRecord
+                                  ? 'Edit kupon servis makan penumpang'
+                                  : 'Catat kupon servis makan penumpang di restoran mitra'
                         }
                       >
                         {hasRecord ? (
@@ -264,7 +266,7 @@ export default function SectionMealServices({
                           </>
                         )}
                       </Button>
-                      {!isSettled && mealRec && mealRec.status !== 'PAID' && (
+                      {!isSettled && mealRec && mealRec.status !== 'PAID' && !mealRec.journalId && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -279,6 +281,14 @@ export default function SectionMealServices({
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
+                      )}
+                      {mealRec?.journalId && (
+                        <span
+                          className="text-[11px] font-mono text-muted-foreground inline-flex items-center gap-1 justify-end font-medium"
+                          title="Kupon makan telah dibukukan ke Jurnal Umum GL dan tidak dapat dihapus/diubah."
+                        >
+                          <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> Terkunci (GL)
+                        </span>
                       )}
                     </TableCell>
                   </TableRow>

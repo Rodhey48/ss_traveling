@@ -349,6 +349,12 @@ export class SpjRevenueService {
       );
     }
 
+    if (declaration.journalId) {
+      throw new BadRequestException(
+        'Tidak dapat mengubah penerimaan yang telah dibukukan ke Jurnal Umum GL.',
+      );
+    }
+
     // 1. Sinkronisasi kuota penumpang pada Leg jika spjLegId atau ticketCount berubah
     const oldLegId = declaration.spjLegId;
     const oldTicketCount = Number(declaration.ticketCount || 0);
@@ -995,6 +1001,12 @@ export class SpjRevenueService {
       );
     }
 
+    if (declaration.journalId) {
+      throw new BadRequestException(
+        'Deklarasi penerimaan ini telah dibukukan ke Jurnal Umum GL dan tidak dapat dihapus.',
+      );
+    }
+
     if (linkedAr) {
       await this.arLineRepo.delete({ invoiceId: linkedAr.id });
       await this.arInvoiceRepo.delete({ id: linkedAr.id });
@@ -1002,23 +1014,6 @@ export class SpjRevenueService {
     if (linkedAp) {
       await this.apLineRepo.delete({ invoiceId: linkedAp.id });
       await this.apInvoiceRepo.delete({ id: linkedAp.id });
-    }
-
-    // Pembalikan Jurnal Akrual Penjualan Tiket Agen (jika ada) agar Buku Besar GL seimbang
-    if (declaration.journalId) {
-      try {
-        await this.journalReversalService.reverseJournal(
-          declaration.journalId,
-          {
-            reason: `Penghapusan Deklarasi Tiket Agen SPJ ${declaration.spj?.spjNo || '-'}`,
-          },
-          userId,
-          undefined,
-          true,
-        );
-      } catch (err) {
-        console.error('Error reversing agent ticket journal on delete:', err);
-      }
     }
 
     // Jika deklarasi kargo, bersihkan hak komisi kargo kru di crew_meal_payments (Anti-Phantom Payout)

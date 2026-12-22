@@ -14,6 +14,7 @@ import {
   Building2,
   Coins,
   Info,
+  Lock,
   Pencil,
   Trash2,
 } from 'lucide-react';
@@ -409,7 +410,7 @@ export default function SectionRevenues({
                   </TableCell>
                   {canDisburseUj && (
                     <TableCell className="text-right">
-                      {!isLocked && rev.status !== 'VERIFIED' && financialStatus !== 'SETTLED' ? (
+                      {!isLocked && rev.status !== 'VERIFIED' && financialStatus !== 'SETTLED' && !rev.journalId ? (
                         <div className="flex items-center justify-end gap-1">
                           {onEditRevenue && (
                             <Button
@@ -434,6 +435,17 @@ export default function SectionRevenues({
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
                         </div>
+                      ) : rev.journalId || rev.status === 'VERIFIED' ? (
+                        <span
+                          className="text-[11px] font-mono text-muted-foreground inline-flex items-center gap-1 justify-end font-medium"
+                          title={
+                            rev.journalId
+                              ? `Terkunci: Jurnal GL (${rev.journal?.journalNo || 'GL'}) telah terbentuk.`
+                              : 'Terkunci: Sudah diverifikasi kasir.'
+                          }
+                        >
+                          <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Terkunci (GL)
+                        </span>
                       ) : null}
                     </TableCell>
                   )}

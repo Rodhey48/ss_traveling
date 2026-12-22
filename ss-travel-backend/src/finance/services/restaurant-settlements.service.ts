@@ -152,6 +152,16 @@ export class RestaurantSettlementsService {
         discrepancyNotes: dto.discrepancyNotes,
       });
     } else {
+      if (record.journalId) {
+        throw new BadRequestException(
+          'Catatan kupon servis makan ini telah dibukukan ke Jurnal Umum GL dan tidak dapat diubah.',
+        );
+      }
+      if (record.status === SpjMealRecordStatus.PAID) {
+        throw new BadRequestException(
+          'Kupon makan yang sudah lunas ditransfer tidak dapat diubah.',
+        );
+      }
       record.restaurantId = restaurant.id;
       record.manifestPax = manifestPax;
       record.actualPax = actualPax;
@@ -300,19 +310,9 @@ export class RestaurantSettlementsService {
     }
 
     if (record.journalId) {
-      try {
-        await this.journalReversalService.reverseJournal(
-          record.journalId,
-          {
-            reason: `Penghapusan Manual Kupon Makan SPJ ${record.spj?.spjNo || '-'}`,
-          },
-          userId,
-          undefined,
-          true,
-        );
-      } catch (err) {
-        console.error('Error reversing meal accrual journal:', err);
-      }
+      throw new BadRequestException(
+        'Kupon servis makan ini telah dibukukan ke Jurnal Umum GL dan tidak dapat dihapus.',
+      );
     }
 
     // Bersihkan juga cache mealPaxCount pada leg SPJ
