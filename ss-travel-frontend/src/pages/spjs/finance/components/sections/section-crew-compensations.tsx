@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/table';
 import type { CrewMealPayment } from '@/types';
 import { CreditCard, Hotel, Building2, Lock, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
-import { formatRupiah } from '../../utils';
+import { formatRupiah, formatCrewPaymentNotes } from '../../utils';
 
 interface SectionCrewCompensationsProps {
   crewPayments: CrewMealPayment[];
@@ -60,193 +60,182 @@ export default function SectionCrewCompensations({
 }: SectionCrewCompensationsProps) {
   const navigate = useNavigate();
   const canManageComp = canDisburseUj || canUpdateSpj;
-  const isSettled = financialStatus === 'SETTLED';
+  const isLocked = financialStatus === 'UNDER_REVIEW' || financialStatus === 'SETTLED';
   const isFullSeatEligible =
     propIsFullSeatEligible !== undefined
       ? propIsFullSeatEligible
       : !isWisata && vehicleCapacity > 0 && maxOccupancyPax >= vehicleCapacity;
 
   return (
-    <div className="space-y-4 pt-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
-                <CreditCard className="w-4 h-4" />
-              </span>
-              6. Hak Kompensasi Kru
-            </h3>
-            <div className="flex items-center gap-1.5">
-              <Badge variant="outline" className="font-mono text-[11px] bg-purple-50/70 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-800 font-bold">
-                Total Hak: {formatRupiah(totalCrewComp)}
-              </Badge>
-              <Badge variant="outline" className="font-mono text-[11px] bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800">
-                Terbayar: {formatRupiah(totalCrewPaid)}
-              </Badge>
-              {totalCrewPending > 0 && (
-                <Badge variant="outline" className="font-mono text-[11px] bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800">
-                  Belum Cair: {formatRupiah(totalCrewPending)}
-                </Badge>
-              )}
-              {isWisata ? (
-                <Badge variant="outline" className="text-[10px] font-mono border-purple-400 text-purple-700 dark:text-purple-300 bg-purple-50/50">
-                  🌴 Wisata: Tarif Harian (PER_DAY)
-                </Badge>
-              ) : (
-                <Badge variant="outline" className="text-[10px] font-mono border-border text-muted-foreground">
-                  🚌 AKAP: Tarif Ritase PP (PER_TRIP)
-                </Badge>
-              )}
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Uang makan jalan, uang perpal menginap di terminal, premi ritase supir, bonus full-seat 100%, komisi kargo, serta fasilitas transfer nafkah supir di jalan (Early Payout Skenario 2).
-          </p>
+    <div className="space-y-3 pt-6">
+      {/* Header Utama & Toolbar Tombol Aksi */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-1 border-b border-border/40">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
+              <CreditCard className="w-4 h-4" />
+            </span>
+            6. Hak Kompensasi Kru
+          </h3>
+          {isWisata ? (
+            <Badge variant="outline" className="text-[10px] font-mono border-teal-400 text-teal-700 dark:text-teal-300 bg-teal-50/50">
+              🌴 Wisata: Tarif Harian (PER_DAY)
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="text-[10px] font-mono border-purple-300 text-purple-700 dark:text-purple-300 bg-purple-50/50">
+              🚌 AKAP: Tarif Ritase PP (PER_TRIP)
+            </Badge>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+
+        {/* Action Buttons Toolbar Bagian 6 - Tersusun Rapi & Simetris */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           <Button
             size="sm"
             variant="outline"
             onClick={() => navigate(`/finance/crew-settlements${totalCrewPending > 0 ? '?tab=pending' : '?tab=batches'}`)}
-            className="h-8 text-xs font-semibold gap-1.5 border-purple-300 text-purple-700 bg-purple-50/50 hover:bg-purple-100 dark:border-purple-800 dark:text-purple-300 dark:bg-purple-950/30"
+            className="h-8.5 text-xs font-semibold gap-1.5 border-purple-300 text-purple-700 bg-purple-50/50 hover:bg-purple-100 dark:border-purple-800 dark:text-purple-300 dark:bg-purple-950/30 justify-center"
             title={
               totalCrewPending > 0
                 ? `Terdapat ${formatRupiah(totalCrewPending)} hak kru belum dicairkan. Buka menu Pembayaran Kompensasi Kru`
                 : 'Buka menu Pembayaran Kompensasi Kru'
             }
           >
-            <CreditCard className="w-3.5 h-3.5 text-purple-600" />
+            <CreditCard className="w-3.5 h-3.5 shrink-0 text-purple-600" />
             <span>
               {totalCrewPending > 0
                 ? `Bayar Hak Kru (${formatRupiah(totalCrewPending)}) ➔`
-                : 'Lihat Riwayat Pembayaran ➔'}
+                : 'Riwayat Pembayaran ➔'}
             </span>
           </Button>
+
           {canManageComp && (
             <>
-              {/* Tombol Uang Perpal Kru: Terkunci khusus untuk Layanan AKAP */}
-              <Button
-                size="sm"
-                disabled={isWisata || isSettled || (!isTripInProgress && !isTripCompleted)}
-                onClick={onOpenPerpal}
-                className={`h-8 text-xs font-semibold gap-1.5 transition-all ${
-                  isWisata || isSettled || (!isTripInProgress && !isTripCompleted)
-                    ? 'border border-slate-200 dark:border-zinc-800 bg-slate-100/80 text-slate-400 dark:bg-zinc-800/60 dark:text-zinc-500 opacity-60 cursor-not-allowed hover:bg-slate-100/80 dark:hover:bg-zinc-800/60 shadow-none'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
-                }`}
-                title={
-                  isWisata
-                    ? 'Khusus Layanan AKAP (Untuk wisata gunakan Hak Uang Hotel Kru)'
-                    : isSettled
-                      ? 'SPJ telah selesai direkonsiliasi (SETTLED). Penambahan uang perpal dikunci.'
+              {/* Tombol Akomodasi Kru: Kontekstual sesuai Jenis Layanan SPJ */}
+              {!isWisata ? (
+                <Button
+                  size="sm"
+                  disabled={isLocked || (!isTripInProgress && !isTripCompleted)}
+                  onClick={onOpenPerpal}
+                  className={`h-8.5 text-xs font-semibold gap-1.5 transition-all justify-center ${
+                    isLocked || (!isTripInProgress && !isTripCompleted)
+                      ? 'border border-slate-200 dark:border-zinc-800 bg-slate-100/80 text-slate-400 dark:bg-zinc-800/60 dark:text-zinc-500 opacity-60 cursor-not-allowed hover:bg-slate-100/80 dark:hover:bg-zinc-800/60 shadow-none'
+                      : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
+                  }`}
+                  title={
+                    isLocked
+                      ? 'Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW)'
                       : !isTripInProgress && !isTripCompleted
                         ? 'Uang perpal kru (menginap di terminal) dicatat saat armada bus sedang beroperasi (IN_PROGRESS) atau setelah tiba'
                         : 'Tambah uang perpal kru menginap di terminal (COA 52106)'
-                }
-              >
-                {isWisata ? (
-                  <>
-                    <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
-                    <span>Uang Perpal (Khusus AKAP)</span>
-                  </>
-                ) : (
-                  <>
-                    <Hotel className="w-3.5 h-3.5" />
-                    <span>+ Uang Perpal Kru (Menginap)</span>
-                  </>
-                )}
-              </Button>
-
-              {/* Tombol Hak Uang Hotel Kru: Terkunci khusus untuk Layanan Wisata */}
-              <Button
-                size="sm"
-                disabled={!isWisata || isSettled || (!isTripInProgress && !isTripCompleted)}
-                onClick={onOpenHotel}
-                className={`h-8 text-xs font-semibold gap-1.5 transition-all ${
-                  !isWisata || isSettled || (!isTripInProgress && !isTripCompleted)
-                    ? 'border border-slate-200 dark:border-zinc-800 bg-slate-100/80 text-slate-400 dark:bg-zinc-800/60 dark:text-zinc-500 opacity-60 cursor-not-allowed hover:bg-slate-100/80 dark:hover:bg-zinc-800/60 shadow-none'
-                    : 'bg-teal-600 hover:bg-teal-700 text-white shadow-xs'
-                }`}
-                title={
-                  !isWisata
-                    ? 'Khusus Layanan Wisata (Untuk AKAP gunakan Uang Perpal Terminal)'
-                    : isSettled
-                      ? 'SPJ telah selesai direkonsiliasi (SETTLED). Penambahan uang hotel dikunci.'
+                  }
+                >
+                  <Hotel className="w-3.5 h-3.5 shrink-0" />
+                  <span>+ Uang Perpal Kru</span>
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  disabled={isLocked || (!isTripInProgress && !isTripCompleted)}
+                  onClick={onOpenHotel}
+                  className={`h-8.5 text-xs font-semibold gap-1.5 transition-all justify-center ${
+                    isLocked || (!isTripInProgress && !isTripCompleted)
+                      ? 'border border-slate-200 dark:border-zinc-800 bg-slate-100/80 text-slate-400 dark:bg-zinc-800/60 dark:text-zinc-500 opacity-60 cursor-not-allowed hover:bg-slate-100/80 dark:hover:bg-zinc-800/60 shadow-none'
+                      : 'bg-teal-600 hover:bg-teal-700 text-white shadow-xs'
+                  }`}
+                  title={
+                    isLocked
+                      ? 'Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW)'
                       : !isTripInProgress && !isTripCompleted
                         ? 'Uang hotel kru dicatat saat armada bus wisata sedang beroperasi (IN_PROGRESS) atau setelah tiba'
                         : 'Tambah hak uang hotel kru pariwisata (COA 52106)'
-                }
-              >
-                {!isWisata ? (
-                  <>
-                    <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
-                    <span>Uang Hotel (Khusus Wisata)</span>
-                  </>
-                ) : (
-                  <>
-                    <Building2 className="w-3.5 h-3.5" />
-                    <span>+ Uang Hotel Kru (Wisata)</span>
-                  </>
-                )}
-              </Button>
+                  }
+                >
+                  <Building2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>+ Uang Hotel Kru</span>
+                </Button>
+              )}
 
-              <Button
-                size="sm"
-                disabled={isSettled || isWisata || (!isTripInProgress && !isTripCompleted) || !isFullSeatEligible}
-                onClick={onOpenFullSeat}
-                className={`h-8 text-xs font-semibold gap-1.5 transition-all ${
-                  isSettled || isWisata || (!isTripInProgress && !isTripCompleted) || !isFullSeatEligible
-                    ? 'border border-slate-200 dark:border-zinc-800 bg-slate-100/80 text-slate-400 dark:bg-zinc-800/60 dark:text-zinc-500 opacity-60 cursor-not-allowed hover:bg-slate-100/80 dark:hover:bg-zinc-800/60 shadow-none'
-                    : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                }`}
-                title={
-                  isSettled
-                    ? 'SPJ telah selesai direkonsiliasi (SETTLED). Klaim bonus full seat dikunci.'
-                    : isWisata
-                      ? 'Khusus Layanan AKAP (Bonus Full Seat tidak berlaku untuk charter wisata)'
+              {/* Bonus Full Seat (Khusus AKAP) */}
+              {!isWisata && (
+                <Button
+                  size="sm"
+                  disabled={isLocked || (!isTripInProgress && !isTripCompleted) || !isFullSeatEligible}
+                  onClick={onOpenFullSeat}
+                  className={`h-8.5 text-xs font-semibold gap-1.5 transition-all justify-center ${
+                    isLocked || (!isTripInProgress && !isTripCompleted) || !isFullSeatEligible
+                      ? 'border border-slate-200 dark:border-zinc-800 bg-slate-100/80 text-slate-400 dark:bg-zinc-800/60 dark:text-zinc-500 opacity-60 cursor-not-allowed hover:bg-slate-100/80 dark:hover:bg-zinc-800/60 shadow-none'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                  }`}
+                  title={
+                    isLocked
+                      ? 'Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW)'
                       : !isTripInProgress && !isTripCompleted
                         ? 'Klaim bonus full seat dilakukan saat armada bus sedang beroperasi (IN_PROGRESS) atau setelah tiba'
                         : !isFullSeatEligible
                           ? `Terkunci: Bonus Full Seat membutuhkan okupansi 100% (${vehicleCapacity} kursi). Manifes tertinggi saat ini baru ${maxOccupancyPax} pax.`
                           : 'Klaim bonus full seat kru (okupansi 100% terpenuhi)'
-                }
-              >
-                {!isFullSeatEligible ? (
-                  <>
-                    <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
-                    <span>Bonus Full Seat ({maxOccupancyPax}/{vehicleCapacity})</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>
-                      + Klaim Bonus Full Seat{fullSeatEligibleLegsCount > 0 ? ` (${fullSeatEligibleLegsCount} Leg)` : ''}
-                    </span>
-                  </>
-                )}
-              </Button>
+                  }
+                >
+                  {!isFullSeatEligible ? (
+                    <>
+                      <Lock className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-zinc-500" />
+                      <span>Bonus Full Seat ({maxOccupancyPax}/{vehicleCapacity})</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        + Klaim Bonus Full Seat{fullSeatEligibleLegsCount > 0 ? ` (${fullSeatEligibleLegsCount} Leg)` : ''}
+                      </span>
+                    </>
+                  )}
+                </Button>
+              )}
+
               <Button
                 size="sm"
                 variant="outline"
-                disabled={isSettled}
+                disabled={isLocked}
                 onClick={onSyncCrewPayments}
                 title={
-                  isSettled
-                    ? 'SPJ telah selesai direkonsiliasi (SETTLED). Sinkronisasi hak kru dikunci.'
+                  isLocked
+                    ? 'Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW).'
                     : 'Sinkronkan hak kru dari penugasan SPJ'
                 }
-                className={`h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5 ${
-                  isSettled
+                className={`h-8.5 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5 justify-center ${
+                  isLocked
                     ? 'opacity-50 cursor-not-allowed hover:bg-transparent'
                     : 'hover:bg-slate-100 dark:hover:bg-zinc-800'
                 }`}
               >
-                <RefreshCw className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" /> Sinkronkan Hak Kru
+                <RefreshCw className="w-3.5 h-3.5 shrink-0 text-purple-600 dark:text-purple-400" />
+                <span>Sinkronkan Hak Kru</span>
               </Button>
             </>
           )}
         </div>
+      </div>
+
+      {/* Sub-bar Ringkasan Nilai Kompensasi & Penjelasan */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 rounded-lg bg-slate-50/80 dark:bg-zinc-900/50 border border-slate-200/60 dark:border-white/5">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Badge variant="outline" className="font-mono text-[11px] bg-purple-50/70 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-800 font-bold">
+            Total Hak: {formatRupiah(totalCrewComp)}
+          </Badge>
+          <Badge variant="outline" className="font-mono text-[11px] bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800">
+            Terbayar: {formatRupiah(totalCrewPaid)}
+          </Badge>
+          {totalCrewPending > 0 && (
+            <Badge variant="outline" className="font-mono text-[11px] bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 font-semibold">
+              Belum Cair: {formatRupiah(totalCrewPending)}
+            </Badge>
+          )}
+        </div>
+
+        <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
+          <span>Uang makan jalan, uang perpal terminal, premi ritase, bonus full-seat &amp; komisi kargo.</span>
+        </p>
       </div>
 
       <div className="border border-slate-200/80 dark:border-white/10 rounded-xl overflow-hidden bg-background">
@@ -343,15 +332,19 @@ export default function SectionCrewCompensations({
                         <span className="font-mono text-[11px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/50 px-1.5 py-0.5 rounded border border-purple-200 dark:border-purple-800">
                           {pay.receiptRef}
                         </span>
-                        {pay.notes && <div className="text-[11px] text-muted-foreground mt-0.5">{pay.notes}</div>}
+                        {pay.notes && (
+                          <div className="text-[11px] text-muted-foreground mt-0.5">
+                            {formatCrewPaymentNotes(pay.notes)}
+                          </div>
+                        )}
                       </div>
                     ) : (
-                      <span>{pay.notes || '-'}</span>
+                      <span>{formatCrewPaymentNotes(pay.notes)}</span>
                     )}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1.5">
-                      {pay.status === 'PENDING' && canDisburseUj && !isSettled && (
+                      {pay.status === 'PENDING' && canDisburseUj && !isLocked && (
                         <Button
                           size="sm"
                           onClick={() => onOpenEarlyPayout(pay)}
@@ -361,7 +354,7 @@ export default function SectionCrewCompensations({
                           💸 Transfer Bank
                         </Button>
                       )}
-                      {pay.status === 'PENDING' && !isSettled && canManageComp && onDeleteCrewPayment && (
+                      {pay.status === 'PENDING' && !isLocked && canManageComp && onDeleteCrewPayment && (
                         <Button
                           size="icon"
                           variant="ghost"

@@ -39,6 +39,7 @@ export default function SectionCoordinationFees({
   onDeleteCoordinationFee,
   onEditCoordinationFee,
 }: SectionCoordinationFeesProps) {
+  const isFinLocked = financialStatus === 'UNDER_REVIEW' || financialStatus === 'SETTLED';
   const isSettled = financialStatus === 'SETTLED';
   return (
     <div className="space-y-4 pt-6">
@@ -72,24 +73,26 @@ export default function SectionCoordinationFees({
           <Button
             size="sm"
             variant="outline"
-            disabled={isWisata || isSettled || (!isTripInProgress && !isTripCompleted)}
+            disabled={isWisata || isFinLocked || (!isTripInProgress && !isTripCompleted)}
             onClick={onSyncCoordination}
             className={`h-8 text-xs font-medium gap-1.5 ${
-              isWisata || isSettled || (!isTripInProgress && !isTripCompleted)
+              isWisata || isFinLocked || (!isTripInProgress && !isTripCompleted)
                 ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
                 : 'border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
             }`}
             title={
               isWisata
                 ? 'Khusus Layanan AKAP (Tidak ada biaya koordinasi pengurus jalur terminal pada bus pariwisata)'
-                : isSettled
-                  ? 'SPJ telah selesai direkonsiliasi (SETTLED). Sinkronisasi kewajiban koordinasi telah dikunci.'
+                : isFinLocked
+                  ? financialStatus === 'UNDER_REVIEW'
+                    ? 'Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW)'
+                    : 'SPJ telah selesai direkonsiliasi (SETTLED). Sinkronisasi kewajiban koordinasi telah dikunci.'
                   : !isTripInProgress && !isTripCompleted
                     ? 'Uang koordinasi pengurus jalur dihitung proporsional dari tiket penumpang saat bus beroperasi (IN_PROGRESS)'
                     : 'Sinkronkan kalkulasi uang koordinasi SPJ'
             }
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isWisata || isSettled ? 'text-muted-foreground' : 'text-amber-600'}`} /> Sinkronkan Koordinasi
+            <RefreshCw className={`w-3.5 h-3.5 ${isWisata || isFinLocked ? 'text-muted-foreground' : 'text-amber-600'}`} /> Sinkronkan Koordinasi
           </Button>
           <Button
             size="sm"

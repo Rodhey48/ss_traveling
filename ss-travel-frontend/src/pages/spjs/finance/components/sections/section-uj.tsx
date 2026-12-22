@@ -50,67 +50,42 @@ export default function SectionUj({
   onOpenApproveAddReq,
 }: SectionUjProps) {
   return (
-    <div className="space-y-4 pt-1 first:pt-0">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                <Wallet className="w-4 h-4" />
-              </span>
-              1. Amplop Uang Jalan (UJ) &amp; Pengembalian Kasir
-            </h3>
-            {uj?.status && (
-              <Badge
-                variant="outline"
-                className={`font-mono text-[10px] font-bold ${
-                  uj.status === 'DISBURSED'
-                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : uj.status === 'BALANCED'
-                      ? 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/60 dark:text-blue-300'
-                      : uj.status === 'DISCREPANCY'
-                        ? 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950/60 dark:text-red-300'
-                        : 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300'
-                }`}
-              >
-                {uj.status === 'DISBURSED'
-                  ? 'DISBURSED (Tercairkan)'
+    <div className="space-y-3 pt-1 first:pt-0">
+      {/* Header Utama & Toolbar Tombol Aksi */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-1 border-b border-border/40">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <Wallet className="w-4 h-4" />
+            </span>
+            1. Amplop Uang Jalan (UJ) &amp; Pengembalian Kasir
+          </h3>
+          {uj?.status && (
+            <Badge
+              variant="outline"
+              className={`font-mono text-[10px] font-bold ${
+                uj.status === 'DISBURSED'
+                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300'
                   : uj.status === 'BALANCED'
-                    ? 'BALANCED (Selesai Kasir)'
+                    ? 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/60 dark:text-blue-300'
                     : uj.status === 'DISCREPANCY'
-                      ? 'DISCREPANCY (Selisih)'
-                      : uj.status}
-              </Badge>
-            )}
-            <div className="flex items-center gap-1.5">
-              <Badge variant="outline" className="font-mono text-[11px] bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800">
-                Dicairkan: {formatRupiah(uj?.totalDisbursed)}
-              </Badge>
-              <Badge variant="outline" className="font-mono text-[11px] bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800">
-                Terpakai: {formatRupiah(uj?.totalSpent)}
-              </Badge>
-              {Number(uj?.totalReturned || 0) > 0 && (
-                <Badge variant="outline" className="font-mono text-[11px] bg-teal-50/70 dark:bg-teal-950/30 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-800 font-semibold">
-                  Pengembalian Fisik: {formatRupiah(uj?.totalReturned)}
-                </Badge>
-              )}
-              <Badge variant="outline" className="font-mono text-[11px] bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-800 font-bold">
-                Sisa Saldo: {formatRupiah(uj?.balance)}
-              </Badge>
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
-            <span>Pencairan kasir garasi, pengembalian fisik sisa supir, permintaan tambahan di tol, dan estafet rollover armada bus.</span>
-            {uj?.crew && (
-              <span className="text-foreground font-medium">
-                • Penerima Fisik: <strong className="text-emerald-700 dark:text-emerald-400">{uj.crew.name}</strong>
-              </span>
-            )}
-          </p>
+                      ? 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950/60 dark:text-red-300'
+                      : 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300'
+              }`}
+            >
+              {uj.status === 'DISBURSED'
+                ? 'DISBURSED (Tercairkan)'
+                : uj.status === 'BALANCED'
+                  ? 'BALANCED (Selesai Kasir)'
+                  : uj.status === 'DISCREPANCY'
+                    ? 'DISCREPANCY (Selisih)'
+                    : uj.status}
+            </Badge>
+          )}
         </div>
 
-        {/* Action Buttons Bagian 1 */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* 4 Action Buttons Bagian 1 - Tersusun Rapi & Responsif */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           <Button
             size="sm"
             onClick={onOpenDisburse}
@@ -126,10 +101,11 @@ export default function SectionUj({
                       ? 'SPJ telah dibatalkan'
                       : 'Cairkan uang jalan operasional'
             }
-            className="h-8 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-8.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed justify-center"
           >
-            <PlusCircle className="w-3.5 h-3.5" /> Cairkan UJ
+            <PlusCircle className="w-3.5 h-3.5 shrink-0" /> Cairkan UJ
           </Button>
+
           {canDisburseUj && (
             <Button
               size="sm"
@@ -143,11 +119,12 @@ export default function SectionUj({
                     ? 'Pengembalian sisa UJ dilakukan setelah perjalanan selesai (COMPLETED) dan bus tiba kembali di pool'
                     : 'Kembalikan sisa uang jalan fisik ke kasir pool'
               }
-              className="h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="h-8.5 text-xs font-medium border-slate-300 dark:border-zinc-700 hover:bg-muted/60 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed justify-center"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-muted-foreground" /> Kembalikan Sisa
+              <RotateCcw className="w-3.5 h-3.5 shrink-0 text-muted-foreground" /> Kembalikan Sisa
             </Button>
           )}
+
           <Button
             size="sm"
             variant="outline"
@@ -158,10 +135,11 @@ export default function SectionUj({
                 ? 'Permintaan tambahan UJ hanya aktif saat armada bus sedang dalam perjalanan (IN_PROGRESS)'
                 : 'Kru mengajukan transfer tambahan dana operasional di jalan akibat keperluan darurat'
             }
-            className="h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-8.5 text-xs font-medium border-slate-300 dark:border-zinc-700 hover:bg-muted/60 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed justify-center"
           >
-            <Send className="w-3.5 h-3.5 text-muted-foreground" /> Minta Tambahan UJ
+            <Send className="w-3.5 h-3.5 shrink-0 text-muted-foreground" /> Minta Tambahan UJ
           </Button>
+
           {(canDisburseUj || canManageSpj) && (
             <Button
               size="sm"
@@ -175,12 +153,41 @@ export default function SectionUj({
                     ? 'Tidak ada saldo UJ yang dapat diestafetkan'
                     : 'Estafet UJ saat penggantian armada bus di tol (Skenario 3)'
               }
-              className="h-8 text-xs font-medium text-destructive border-destructive/30 hover:bg-destructive/10 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="h-8.5 text-xs font-medium text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800/70 hover:bg-amber-50 dark:hover:bg-amber-950/30 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed justify-center"
             >
-              <ArrowRightLeft className="w-3.5 h-3.5" /> Estafet Rollover
+              <ArrowRightLeft className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" /> Estafet Rollover
             </Button>
           )}
         </div>
+      </div>
+
+      {/* Sub-bar Ringkasan Nilai UJ & Kru Penerima */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 rounded-lg bg-slate-50/80 dark:bg-zinc-900/50 border border-slate-200/60 dark:border-white/5">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Badge variant="outline" className="font-mono text-[11px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800">
+            Dicairkan: {formatRupiah(uj?.totalDisbursed)}
+          </Badge>
+          <Badge variant="outline" className="font-mono text-[11px] bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800">
+            Terpakai: {formatRupiah(uj?.totalSpent)}
+          </Badge>
+          {Number(uj?.totalReturned || 0) > 0 && (
+            <Badge variant="outline" className="font-mono text-[11px] bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-800 font-semibold">
+              Pengembalian Fisik: {formatRupiah(uj?.totalReturned)}
+            </Badge>
+          )}
+          <Badge variant="outline" className="font-mono text-[11px] bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-800 font-bold">
+            Sisa Saldo: {formatRupiah(uj?.balance)}
+          </Badge>
+        </div>
+
+        <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
+          <span>Pencairan kasir garasi &amp; estafet armada bus.</span>
+          {uj?.crew && (
+            <span className="text-foreground font-medium">
+              • Penerima Fisik: <strong className="text-emerald-700 dark:text-emerald-400">{uj.crew.name}</strong>
+            </span>
+          )}
+        </p>
       </div>
 
       {/* Riwayat Pencairan Bertahap & Pengembalian */}

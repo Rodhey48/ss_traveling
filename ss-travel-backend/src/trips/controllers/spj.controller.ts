@@ -156,6 +156,47 @@ export class SpjController {
     };
   }
 
+  @Post(':id/finance/lock')
+  @RequirePermissions('SPJ:update')
+  @ApiOperation({
+    summary:
+      'Kunci keuangan SPJ dan ajukan ke Meja Kasir Pool (PENDING_SETTLEMENT -> UNDER_REVIEW)',
+  })
+  async lockFinancialReview(
+    @Param('id') id: string,
+    @Request() req: any,
+  ): Promise<ResponseInterface> {
+    const data = await this.spjService.lockFinancialReview(id, req.user?.id);
+    return {
+      status: true,
+      message: `Keuangan SPJ '${data.spjNo}' berhasil dikunci dan siap diproses Kasir Pool`,
+      data,
+    };
+  }
+
+  @Post(':id/finance/unlock')
+  @RequirePermissions('SPJ:update')
+  @ApiOperation({
+    summary:
+      'Buka kunci keuangan SPJ untuk revisi admin (UNDER_REVIEW / DISCREPANCY -> PENDING_SETTLEMENT)',
+  })
+  async unlockFinancialReview(
+    @Param('id') id: string,
+    @Body() dto: { reason?: string },
+    @Request() req: any,
+  ): Promise<ResponseInterface> {
+    const data = await this.spjService.unlockFinancialReview(
+      id,
+      dto?.reason,
+      req.user?.id,
+    );
+    return {
+      status: true,
+      message: `Kunci keuangan SPJ '${data.spjNo}' berhasil dibuka untuk revisi`,
+      data,
+    };
+  }
+
   @Post(':id/cancel')
   @RequirePermissions('SPJ:update')
   @ApiOperation({ summary: 'Batalkan penugasan SPJ' })

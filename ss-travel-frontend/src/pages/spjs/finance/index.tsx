@@ -136,6 +136,22 @@ export default function SpjFinancePage() {
   const [paymentToDelete, setPaymentToDelete] = useState<CrewMealPayment | null>(null);
   const [isDeletingPayment, setIsDeletingPayment] = useState(false);
 
+  // Dialog Konfirmasi Kunci / Buka Kunci Keuangan SPJ
+  const [genericConfirmDialog, setGenericConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    description: string;
+    variant?: 'danger' | 'warning' | 'info';
+    confirmText?: string;
+    onConfirm: () => Promise<void>;
+  }>({
+    open: false,
+    title: '',
+    description: '',
+    onConfirm: async () => {},
+  });
+  const [isGenericConfirmLoading, setIsGenericConfirmLoading] = useState(false);
+
   // Modal Buku Pembukuan Keuangan Eksekutif
   const [bookkeepingModalOpen, setBookkeepingModalOpen] = useState(false);
 
@@ -332,11 +348,59 @@ export default function SpjFinancePage() {
     if (!id || !spj) return;
     try {
       await SpjService.completeSpj(id);
-      toast.success(`Operasional SPJ '${spj.spjNo}' tuntas. Status kini COMPLETED & siap rekonsiliasi kasir pool.`);
+      toast.success(`Operasional bus '${spj.vehicle?.code}' selesai (COMPLETED).`);
       handleRefresh();
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Gagal menyelesaikan operasional SPJ.');
     }
+  };
+
+  const handleLockFinancial = () => {
+    if (!id || !spj) return;
+    setGenericConfirmDialog({
+      open: true,
+      title: 'Kunci Seluruh Form Keuangan & Ajukan ke Kasir',
+      description: `Kunci seluruh pengeluaran, penerimaan tiket, dan kompensasi SPJ '${spj.spjNo}'?\n\nStatus finansial akan beralih ke UNDER_REVIEW dan seluruh input dikunci agar Kasir Pool dapat melakukan rekonsiliasi fisik kas tanpa perubahan data.`,
+      variant: 'info',
+      confirmText: 'Kunci & Ajukan ke Kasir',
+      onConfirm: async () => {
+        setIsGenericConfirmLoading(true);
+        try {
+          await SpjService.lockFinancialReview(id);
+          toast.success(`Keuangan SPJ '${spj.spjNo}' berhasil dikunci (UNDER_REVIEW). Siap untuk Kasir Pool!`);
+          setGenericConfirmDialog((prev) => ({ ...prev, open: false }));
+          handleRefresh();
+        } catch (err: any) {
+          toast.error(err.response?.data?.message || 'Gagal mengunci keuangan SPJ.');
+        } finally {
+          setIsGenericConfirmLoading(false);
+        }
+      },
+    });
+  };
+
+  const handleUnlockFinancial = () => {
+    if (!id || !spj) return;
+    setGenericConfirmDialog({
+      open: true,
+      title: 'Buka Kembali Kunci Keuangan SPJ',
+      description: `Buka kembali kunci keuangan SPJ '${spj.spjNo}' ke status PENDING_SETTLEMENT?\n\nTim staf admin/finance akan dapat menginput nota susulan atau mengoreksi data sebelum diajukan kembali ke Kasir Pool.`,
+      variant: 'warning',
+      confirmText: 'Buka Kunci untuk Revisi',
+      onConfirm: async () => {
+        setIsGenericConfirmLoading(true);
+        try {
+          await SpjService.unlockFinancialReview(id, 'Koreksi nota / tiket oleh admin');
+          toast.success(`Kunci keuangan SPJ '${spj.spjNo}' berhasil dibuka (PENDING_SETTLEMENT).`);
+          setGenericConfirmDialog((prev) => ({ ...prev, open: false }));
+          handleRefresh();
+        } catch (err: any) {
+          toast.error(err.response?.data?.message || 'Gagal membuka kunci keuangan.');
+        } finally {
+          setIsGenericConfirmLoading(false);
+        }
+      },
+    });
   };
 
   // -------------------------------------------------------------
@@ -552,6 +616,8 @@ export default function SpjFinancePage() {
         onBack={() => navigate('/spjs')}
         onCompleteSpj={handleCompleteSpj}
         onStartSpj={canManageSpj ? handleStartSpj : undefined}
+        onLockFinance={canManageSpj ? handleLockFinancial : undefined}
+        onUnlockFinance={canManageSpj ? handleUnlockFinancial : undefined}
       />
 
       {/* 2. Executive KPI Summary Cards */}
@@ -656,7 +722,6 @@ export default function SpjFinancePage() {
           <SectionExpenses
             expenses={expenses}
             canDisburseUj={canManageSpj}
-            isTripInProgress={isTripInProgress}
             financialStatus={spj?.financialStatus}
             totalExpensesAmount={totalExpensesAmount}
             totalFuelLiters={totalFuelLiters}
@@ -667,8 +732,8 @@ export default function SpjFinancePage() {
                 toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Pencatatan nota ditutup.');
                 return;
               }
-              if (!isTripInProgress) {
-                toast.info('Pencatatan nota pengeluaran (BBM/tol) hanya aktif saat armada bus sedang dalam perjalanan (status: IN_PROGRESS).');
+              if (spj?.financialStatus === 'UNDER_REVIEW') {
+                toast.error('Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW). Silakan klik [Buka Kunci untuk Koreksi] di header.');
                 return;
               }
               setExpenseFormOpen(true);
@@ -703,8 +768,8 @@ export default function SpjFinancePage() {
                   toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penjualan tiket agen dikunci.');
                   return;
                 }
-                if (!isTripInProgress && !isTripCompleted) {
-                  toast.info('Tiket agen dicatat saat bus jalan (IN_PROGRESS) atau tiba di tujuan.');
+                if (spj?.financialStatus === 'UNDER_REVIEW') {
+                  toast.error('Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW). Silakan klik [Buka Kunci untuk Koreksi] di header.');
                   return;
                 }
                 setEditingRevenue(null);
@@ -713,6 +778,10 @@ export default function SpjFinancePage() {
               onOpenRevenueForm={() => {
                 if (spj?.financialStatus === 'SETTLED') {
                   toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Penambahan penerimaan dikunci.');
+                  return;
+                }
+                if (spj?.financialStatus === 'UNDER_REVIEW') {
+                  toast.error('Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW). Silakan klik [Buka Kunci untuk Koreksi] di header.');
                   return;
                 }
                 setEditingRevenue(null);
@@ -731,7 +800,6 @@ export default function SpjFinancePage() {
             totalManifestPax={totalManifestPax}
             totalEstimatedMealCost={totalEstimatedMealCost}
             isWisata={isWisata}
-            isTripInProgress={isTripInProgress}
             financialStatus={spj?.financialStatus}
             onManageSettlements={() =>
               navigate(`/finance/restaurant-settlements${isSettled ? '?tab=batches' : ''}`)
@@ -741,8 +809,8 @@ export default function SpjFinancePage() {
                 toast.error('SPJ telah selesai direkonsiliasi (SETTLED). Kupon makan dikunci.');
                 return;
               }
-              if (!isTripInProgress) {
-                toast.info('Kupon servis makan restoran mitra hanya dapat dicatat saat bus sedang dalam perjalanan (status: IN_PROGRESS).');
+              if (spj?.financialStatus === 'UNDER_REVIEW') {
+                toast.error('Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW). Silakan buka kunci terlebih dahulu.');
                 return;
               }
               setSelectedLegForMeal(leg);
@@ -1077,6 +1145,21 @@ export default function SpjFinancePage() {
         cancelText="Batal"
         isLoading={isDeletingPayment}
         onConfirm={executeDeleteCrewPayment}
+      />
+
+      {/* ConfirmDialog Konfirmasi Kunci / Buka Kunci Keuangan SPJ */}
+      <ConfirmDialog
+        open={genericConfirmDialog.open}
+        onOpenChange={(open) => {
+          if (!open) setGenericConfirmDialog((prev) => ({ ...prev, open: false }));
+        }}
+        title={genericConfirmDialog.title}
+        description={genericConfirmDialog.description}
+        variant={genericConfirmDialog.variant || 'info'}
+        confirmText={genericConfirmDialog.confirmText || 'Konfirmasi'}
+        cancelText="Batal"
+        isLoading={isGenericConfirmLoading}
+        onConfirm={genericConfirmDialog.onConfirm}
       />
 
       {/* Modal Buku Pembukuan Keuangan Perjalanan (Eksekutif) */}

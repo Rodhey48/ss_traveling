@@ -22,7 +22,7 @@ import { CreditCard } from 'lucide-react';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { preventEnterSubmit } from '@/lib/utils';
-import { formatRupiah } from '../../utils';
+import { formatRupiah, formatCrewPaymentNotes } from '../../utils';
 
 interface EarlyPayoutModalProps {
   open: boolean;
@@ -95,6 +95,12 @@ export default function EarlyPayoutModal({
               <strong className="text-foreground">Kategori:</strong>{' '}
               <span className="text-muted-foreground">{payment?.paymentCategory}</span>
             </div>
+            {payment?.notes && (
+              <div>
+                <strong className="text-foreground">Keterangan:</strong>{' '}
+                <span className="text-muted-foreground">{formatCrewPaymentNotes(payment.notes)}</span>
+              </div>
+            )}
             <div className="font-mono font-bold text-sm text-foreground pt-0.5">
               Nominal: {formatRupiah(payment?.amount)}
             </div>

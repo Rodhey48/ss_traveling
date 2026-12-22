@@ -6,8 +6,10 @@ import {
   ArrowLeft,
   CheckCircle2,
   Info,
+  Lock,
   Play,
   RefreshCw,
+  Unlock,
   Wallet,
   Wrench,
 } from 'lucide-react';
@@ -21,6 +23,8 @@ interface FinanceHeaderBannersProps {
   onBack: () => void;
   onCompleteSpj?: () => void;
   onStartSpj?: () => void;
+  onLockFinance?: () => void;
+  onUnlockFinance?: () => void;
 }
 
 export default function FinanceHeaderBanners({
@@ -32,6 +36,8 @@ export default function FinanceHeaderBanners({
   onBack,
   onCompleteSpj,
   onStartSpj,
+  onLockFinance,
+  onUnlockFinance,
 }: FinanceHeaderBannersProps) {
   const navigate = useNavigate();
   const isIssued = spj.operationalStatus === 'ISSUED';
@@ -130,16 +136,43 @@ export default function FinanceHeaderBanners({
         </div>
 
         {/* Top Header Actions */}
-        <div className="flex items-center gap-2 self-stretch sm:self-auto">
+        <div className="flex items-center gap-2 self-stretch sm:self-auto flex-wrap sm:flex-nowrap">
           {isTripInProgress && onCompleteSpj && (
             <Button
               size="sm"
               onClick={onCompleteSpj}
               className="h-9 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white gap-1.5 shadow-xs"
+              title="Konfirmasi kedatangan fisik armada di pool garasi (Status Ops -> COMPLETED)"
             >
               <CheckCircle2 className="w-3.5 h-3.5" /> Konfirmasi Tiba di Pool
             </Button>
           )}
+
+          {/* Tombol Kunci Keuangan: Muncul saat PENDING_SETTLEMENT */}
+          {spj.financialStatus === 'PENDING_SETTLEMENT' && onLockFinance && canDisburseUj && (
+            <Button
+              size="sm"
+              onClick={onLockFinance}
+              className="h-9 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white gap-1.5 shadow-xs"
+              title="Kunci seluruh pengeluaran/pendapatan SPJ ini dan ajukan ke Meja Kasir Pool untuk dihitung & direkonsiliasi"
+            >
+              <Lock className="w-3.5 h-3.5" /> Kunci Keuangan &amp; Siapkan Kasir
+            </Button>
+          )}
+
+          {/* Tombol Buka Kunci: Muncul saat UNDER_REVIEW / DISCREPANCY */}
+          {(spj.financialStatus === 'UNDER_REVIEW' || spj.financialStatus === 'DISCREPANCY') && onUnlockFinance && canDisburseUj && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onUnlockFinance}
+              className="h-9 text-xs font-semibold border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 dark:border-amber-800 dark:text-amber-300 dark:bg-amber-950/40 gap-1.5 shadow-xs"
+              title="Buka kembali kunci keuangan agar admin dapat mengoreksi atau menambah nota pengeluaran/tiket"
+            >
+              <Unlock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> Buka Kunci (Revisi Admin)
+            </Button>
+          )}
+
           <Button
             size="sm"
             variant="outline"
@@ -190,6 +223,49 @@ export default function FinanceHeaderBanners({
                   Dokumen SPJ telah resmi terbit (Armada Standby di Garasi). Silakan kasir pool mencairkan amplop modal Uang Jalan (UJ) pada <strong>Bagian 1: Modal Uang Jalan</strong> di bawah ini sebelum memberangkatkan bus.
                 </>
               )}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Banner Status Finansial: UNDER_REVIEW (Keuangan Terkunci untuk Meja Kasir) */}
+      {spj.financialStatus === 'UNDER_REVIEW' && (
+        <div className="p-3.5 rounded-xl border border-purple-200/80 bg-purple-50/60 dark:border-purple-900/40 dark:bg-purple-950/20 text-xs text-purple-950 dark:text-purple-200 flex items-start gap-3 shadow-2xs">
+          <Lock className="w-5 h-5 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
+          <div className="space-y-1 flex-1">
+            <div className="flex items-center gap-2 flex-wrap justify-between">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-xs text-purple-900 dark:text-purple-200">
+                  Status Finansial: UNDER_REVIEW (Keuangan Terkunci di Meja Kasir Pool)
+                </span>
+                <Badge variant="outline" className="text-[10px] h-4 bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-200 border-purple-300 font-bold">
+                  🔒 Siap Rekonsiliasi Kasir
+                </Badge>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {onUnlockFinance && canDisburseUj && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={onUnlockFinance}
+                    className="h-6 text-[11px] gap-1 px-2 border-purple-300 text-purple-700 bg-white/60 hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-900/40 dark:text-purple-300"
+                  >
+                    <Unlock className="w-3 h-3" />
+                    <span>Buka Kunci untuk Koreksi</span>
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => navigate('/cashier')}
+                  className="h-6 text-[11px] gap-1 px-2 border-purple-300 text-purple-700 bg-white/60 hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-900/40 dark:text-purple-300"
+                >
+                  <span>Meja Kasir Pool ➔</span>
+                </Button>
+              </div>
+            </div>
+            <p className="text-[11px] leading-relaxed text-purple-900/80 dark:text-purple-300/80">
+              Seluruh pengeluaran dan pendapatan saat ini terkunci demi keamanan perhitungan fisik di Meja Kasir Pool. Jika ada nota atau tiket susulan yang perlu disesuaikan staf finance/admin, klik <strong>[Buka Kunci untuk Koreksi]</strong>.
             </p>
           </div>
         </div>

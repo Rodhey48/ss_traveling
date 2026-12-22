@@ -19,7 +19,7 @@ interface SectionMealServicesProps {
   totalManifestPax: number;
   totalEstimatedMealCost: number;
   isWisata: boolean;
-  isTripInProgress: boolean;
+  isTripInProgress?: boolean;
   financialStatus?: string;
   onManageSettlements: () => void;
   onOpenMealCoupon: (leg: SpjLeg, existingRecord?: SpjMealRecord | null) => void;
@@ -33,13 +33,13 @@ export default function SectionMealServices({
   totalManifestPax,
   totalEstimatedMealCost,
   isWisata,
-  isTripInProgress,
   financialStatus,
   onManageSettlements,
   onOpenMealCoupon,
   onDeleteMealRecord,
 }: SectionMealServicesProps) {
   const isSettled = financialStatus === 'SETTLED';
+  const isLocked = isWisata || financialStatus === 'UNDER_REVIEW' || isSettled;
 
   return (
     <div className="space-y-4 pt-6">
@@ -233,10 +233,10 @@ export default function SectionMealServices({
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={isWisata || !isTripInProgress || isSettled}
+                        disabled={isLocked}
                         onClick={() => onOpenMealCoupon(leg, mealRec || null)}
                         className={`h-7 text-[11px] font-medium gap-1 ${
-                          isWisata || !isTripInProgress || isSettled
+                          isLocked
                             ? 'border-border text-muted-foreground opacity-60 cursor-not-allowed hover:bg-transparent'
                             : hasRecord
                               ? 'border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
@@ -245,13 +245,13 @@ export default function SectionMealServices({
                         title={
                           isWisata
                             ? 'Khusus Layanan AKAP (Konsumsi wisata dikelola panitia rombongan)'
-                            : isSettled
-                              ? 'SPJ telah selesai direkonsiliasi (SETTLED). Kupon makan dikunci.'
-                              : !isTripInProgress
-                                ? 'Kupon servis makan restoran mitra hanya dapat dicatat saat bus sedang dalam perjalanan (IN_PROGRESS)'
-                                : hasRecord
-                                  ? 'Edit kupon servis makan penumpang'
-                                  : 'Catat kupon servis makan penumpang di restoran mitra'
+                            : isLocked
+                              ? financialStatus === 'UNDER_REVIEW'
+                                ? 'Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW)'
+                                : 'SPJ telah selesai direkonsiliasi (SETTLED). Kupon makan dikunci.'
+                              : hasRecord
+                                ? 'Edit kupon servis makan penumpang'
+                                : 'Catat kupon servis makan penumpang di restoran mitra'
                         }
                       >
                         {hasRecord ? (

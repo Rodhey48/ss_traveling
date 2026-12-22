@@ -2,6 +2,36 @@
 
 ## Phase 10: Production Cloud Infrastructure — GCP Cloud Run & Cloud SQL Deployment (Completed — 2026-12-14)
 
+### 2026-12-22: Pemisahan Siklus Operasional vs Finansial SPJ (Maker-Checker), Fitur Kunci/Buka Kunci Keuangan, & Restrukturisasi Toolbar SPJ Finance
+- **Arsitektur Pemisahan Siklus Operasional & Finansial (Maker-Checker)**:
+  - **Kepulangan Armada Bus Tanpa Penguncian Keuangan Prematur**:
+    * Mengubah `SpjService.complete` agar murni memperbarui `operationalStatus` menjadi `COMPLETED` dan mencatat `operationallyCompletedAt`, tanpa mengubah `financialStatus`.
+    * Status finansial tetap berada pada **`PENDING_SETTLEMENT`** saat armada tiba di pool garasi, sehingga tim admin/finance tetap memiliki hak akses penuh untuk menginput nota fisik susulan (BBM, Tol, Cuci, Parkir), kupon makan, dan tiket/kargo.
+  - **Mekanisme Penguncian Keuangan Terpisah (`POST /api/v1/spjs/:id/finance/lock`)**:
+    * Menambahkan method `lockFinancialReview` di `SpjService` dan endpoint di `SpjController`.
+    * Mengubah status finansial dari `PENDING_SETTLEMENT` menjadi **`UNDER_REVIEW`** saat staf admin/finance selesai menginput nota dan siap mengajukan rekonsiliasi ke Meja Kasir Pool.
+    * Seluruh form biaya, tiket, kupon, dan kompensasi otomatis dibekukan (*Freeze*) saat `UNDER_REVIEW` untuk mencegah perubahan angka di belakang layar saat kasir sedang menghitung fisik kas.
+  - **Mekanisme Buka Kunci untuk Koreksi (`POST /api/v1/spjs/:id/finance/unlock`)**:
+    * Menambahkan method `unlockFinancialReview` di `SpjService` dan endpoint di `SpjController`.
+    * Memungkinkan staf admin atau kasir pool membuka kembali kunci keuangan (`UNDER_REVIEW` ➔ `PENDING_SETTLEMENT`) jika ditemukan nota tertinggal atau selisih yang harus direvisi sebelum closing akuntansi (`SETTLED`).
+  - **Unit Testing**: Menambahkan unit test `lockFinancialReview` dan `unlockFinancialReview` di `spj.service.spec.ts` (17 tests passed 100%).
+- **Restrukturisasi & Standardisasi Toolbar UI SPJ Finance (`/spjs/:id/finance`)**:
+  - **Bagian 1 (Amplop Uang Jalan)**: Menata 4 tombol aksi (`Cairkan UJ`, `Kembalikan Sisa`, `Minta Tambahan UJ`, `Estafet Rollover`) sejajar di sisi kanan atas dengan grid 2x2 responsif di mobile, serta memindahkan 4 indikator saldo ke kartu sub-bar ringkas berlatar lembut.
+  - **Bagian 2 (Biaya Operasional)**: Membuka tombol `+ Catat Pengeluaran` selama status `PENDING_SETTLEMENT`, dan menguncinya hanya saat status `UNDER_REVIEW` atau `SETTLED`.
+  - **Bagian 3 (Deklarasi Kas & Tiket Agen)**: Merapikan tombol aksi `+ Input Tiket Agen` dan `+ Tiket Langsung / Kargo`, memindahkan metrik omzet bruto ke kartu sub-bar terpisah, dan mengunci form saat `UNDER_REVIEW` atau `SETTLED`.
+  - **Bagian 6 (Hak Kompensasi Kru)**: Menampilkan tombol hak akomodasi secara kontekstual (`+ Uang Perpal Kru` untuk AKAP, `+ Uang Hotel Kru` untuk Wisata), menghilangkan tombol mati yang tidak relevan, dan memindahkan ringkasan kompensasi ke kartu sub-bar.
+  - **Header & Banners**: Menambahkan tombol `[🔒 Kunci Keuangan & Siapkan Kasir]` dan `[🔓 Buka Kunci (Revisi Admin)]` serta banner informatif `UNDER_REVIEW`.
+- **Pembersihan Teks Deskripsi Komisi Kargo (Zero UUID Noise)**:
+  - Mengembangkan helper `formatCrewPaymentNotes` di `utils.ts` untuk membersihkan tag teknis `[DeclID: ...]` dari antarmuka pengguna.
+  - Menerjemahkan enum mentah `CARGO_MOTORCYCLE` menjadi label ramah pengguna: **`Komisi Kargo: Paket Sepeda Motor (40%)`** tanpa merusak relasi internal database.
+- **Penyempurnaan Alur Operasional Daftar SPJ (`/spjs`)**:
+  - Menghapus tombol ambigu *"Selesai"* dari tabel daftar SPJ untuk mencegah salah klik penutupan perjalanan.
+  - Menambahkan tombol **`[📍 Tiba di Pool]`** berwarna sky-blue dengan modal konfirmasi edukatif yang menjelaskan bahwa aksi tersebut murni mencatat kepulangan fisik armada bus dan belum mengunci keuangan.
+- **Verifikasi Kualitas Penuh**:
+  - Backend NestJS build (`yarn build`): Sukses 100% tanpa error.
+  - Backend unit tests (`spj.service` & `spj-revenue.service`): Sukses 100%.
+  - Frontend TypeScript & Vite build (`yarn build`): Sukses 100% tanpa error.
+
 ### 2026-12-21: Standardisasi COA Akomodasi Kru (52106), Penguncian Uang Perpal Khusus AKAP, dan Penambahan Hak Uang Hotel Kru Wisata
 - **Arsitektur Akun COA & Klasifikasi Hak Kru**:
   - **Penyelarasan Akun COA Perpal (`52106`)**: Memindahkan pemetaan beban Uang Perpal Kru (`PERPAL_ALLOWANCE`) dari `53101` ke **`52106` (`Beban Akomodasi & Penginapan Kru Bus`)** di seluruh 3 touchpoint akuntansi:

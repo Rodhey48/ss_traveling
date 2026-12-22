@@ -294,6 +294,31 @@ describe('SpjService', () => {
         service.reopen('spj-settled', 'Koreksi setelah tutup buku'),
       ).rejects.toThrow('SPJ telah ditutup rekonsiliasi kasirnya (SETTLED)');
     });
+
+    it('harus mengunci status keuangan ke UNDER_REVIEW (lockFinancialReview)', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-lock',
+        operationalStatus: SpjOperationalStatus.COMPLETED,
+        financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT,
+      });
+
+      const result = await service.lockFinancialReview('spj-lock', 'user-admin');
+      expect(result.financialStatus).toBe(SpjFinancialStatus.UNDER_REVIEW);
+      expect(spjRepo.save).toHaveBeenCalled();
+    });
+
+    it('harus membuka kembali kunci keuangan ke PENDING_SETTLEMENT (unlockFinancialReview)', async () => {
+      spjRepo.findOne.mockResolvedValue({
+        id: 'spj-unlock',
+        operationalStatus: SpjOperationalStatus.COMPLETED,
+        financialStatus: SpjFinancialStatus.UNDER_REVIEW,
+      });
+
+      const result = await service.unlockFinancialReview('spj-unlock', 'Ada nota BBM susulan', 'user-kasir');
+      expect(result.financialStatus).toBe(SpjFinancialStatus.PENDING_SETTLEMENT);
+      expect(result.notes).toContain('Ada nota BBM susulan');
+      expect(spjRepo.save).toHaveBeenCalled();
+    });
   });
 
   describe('replaceCrew', () => {

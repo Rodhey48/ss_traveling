@@ -23,7 +23,7 @@ interface SectionRevenuesProps {
   revenues: SpjRevenueDeclaration[];
   isWisata: boolean;
   isDraft: boolean;
-  isTripCompleted: boolean;
+  isTripCompleted?: boolean;
   financialStatus?: string;
   isCancelled: boolean;
   canDisburseUj: boolean;
@@ -43,7 +43,6 @@ export default function SectionRevenues({
   revenues,
   isWisata,
   isDraft,
-  isTripCompleted,
   financialStatus,
   isCancelled,
   canDisburseUj,
@@ -57,8 +56,9 @@ export default function SectionRevenues({
   onEditRevenue,
   onDeleteRevenue,
 }: SectionRevenuesProps) {
-  const isLocked = isWisata || isDraft || isCancelled || (isTripCompleted && financialStatus !== 'UNDER_REVIEW');
-  const isRevenueFormLocked = isDraft || isCancelled || (isTripCompleted && financialStatus !== 'UNDER_REVIEW');
+  const isFinLocked = financialStatus === 'UNDER_REVIEW' || financialStatus === 'SETTLED';
+  const isLocked = isWisata || isDraft || isCancelled || isFinLocked;
+  const isRevenueFormLocked = isDraft || isCancelled || isFinLocked;
 
   const totalCashHeldByCrew = revenues
     .filter((r) => !r.settlementType || r.settlementType === 'CASH_TO_CREW')
@@ -66,62 +66,40 @@ export default function SectionRevenues({
   const totalNonCrew = totalRevenuesGross - totalCashHeldByCrew;
 
   return (
-    <div className="space-y-4 pt-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                <Coins className="w-4 h-4" />
-              </span>
-              3. Deklarasi Kas &amp; Penjualan Tiket Mitra Agen
-            </h3>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <Badge variant="default" className="font-mono text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
-                🎟️ Terjual: {totalTicketsSold} Pax
-              </Badge>
-              <Badge variant="outline" className="font-mono text-[11px] bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800 font-bold" title="Total omzet bruto seluruh tiket dan kargo">
-                Total Bruto: {formatRupiah(totalRevenuesGross)}
-              </Badge>
-              <Badge variant="outline" className="font-mono text-[11px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-semibold" title="Total fisik kas yang dipegang supir dan wajib disetor ke kasir pool (Kantong 2)">
-                💵 Setoran Fisik Kru: {formatRupiah(totalCashHeldByCrew)}
-              </Badge>
-              {totalNonCrew > 0 && (
-                <Badge variant="outline" className="font-mono text-[11px] bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-800 font-semibold" title="Pendapatan transfer bank langsung ke rekening kantor (tidak ditagihkan kasir ke supir)">
-                  🏦 Transfer Bank: {formatRupiah(totalNonCrew)}
-                </Badge>
-              )}
-              {totalAgentCommissions > 0 && (
-                <Badge variant="outline" className="font-mono text-[11px] bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800">
-                  Komisi: {formatRupiah(totalAgentCommissions)}
-                </Badge>
-              )}
-              {cargoDeclarationsCount > 0 && (
-                <Badge variant="outline" className="font-mono text-[11px] text-muted-foreground">
-                  📦 {cargoDeclarationsCount} Kargo ({formatRupiah(totalCargoAmount)})
-                </Badge>
-              )}
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Pencatatan pendapatan tiket agen terminal, online OTA, tiket langsung, serta kargo motor/kardus dengan kepatuhan 100% Bruto.
-          </p>
+    <div className="space-y-3 pt-6">
+      {/* Header Utama & Toolbar Tombol Aksi */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-1 border-b border-border/40">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+              <Coins className="w-4 h-4" />
+            </span>
+            3. Deklarasi Kas &amp; Penjualan Tiket Mitra Agen
+          </h3>
+          <Badge variant="default" className="font-mono text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+            🎟️ Terjual: {totalTicketsSold} Pax
+          </Badge>
         </div>
+
+        {/* Action Buttons Toolbar Bagian 3 - Tersusun Rapi & Simetris */}
         {canDisburseUj && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
             <Button
               size="sm"
               disabled={isLocked}
               onClick={onOpenAgentTicket}
-              className={`h-8 text-xs font-semibold gap-1.5 ${isLocked
-                  ? 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed hover:bg-muted'
+              className={`h-8.5 text-xs font-semibold gap-1.5 justify-center transition-all ${
+                isLocked
+                  ? 'border border-slate-200 dark:border-zinc-800 bg-slate-100/80 text-slate-400 dark:bg-zinc-800/60 dark:text-zinc-500 opacity-60 cursor-not-allowed hover:bg-slate-100/80 dark:hover:bg-zinc-800/60 shadow-none'
                   : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
-                }`}
+              }`}
               title={
                 isWisata
                   ? 'Khusus Layanan AKAP (Layanan Wisata berbasis kontrak charter rombongan)'
-                  : isTripCompleted && financialStatus !== 'UNDER_REVIEW'
-                    ? 'Rekonsiliasi kasir telah ditutup (penjualan tiket agen dikunci)'
+                  : isFinLocked
+                    ? financialStatus === 'UNDER_REVIEW'
+                      ? 'Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW)'
+                      : 'Rekonsiliasi kasir telah ditutup (SETTLED)'
                     : isDraft
                       ? 'SPJ masih berstatus DRAFT'
                       : isCancelled
@@ -129,16 +107,20 @@ export default function SectionRevenues({
                         : 'Input penjualan tiket agen'
               }
             >
-              <Building2 className="w-3.5 h-3.5" /> + Input Tiket Agen
+              <Building2 className="w-3.5 h-3.5 shrink-0" />
+              <span>+ Input Tiket Agen</span>
             </Button>
+
             <Button
               size="sm"
               variant="outline"
               disabled={isRevenueFormLocked}
               onClick={onOpenRevenueForm}
               title={
-                isTripCompleted && financialStatus !== 'UNDER_REVIEW'
-                  ? 'Rekonsiliasi kasir telah ditutup (penerimaan kas dikunci)'
+                isFinLocked
+                  ? financialStatus === 'UNDER_REVIEW'
+                    ? 'Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW)'
+                    : 'Rekonsiliasi kasir telah ditutup (SETTLED)'
                   : isDraft
                     ? 'SPJ masih berstatus DRAFT'
                     : isCancelled
@@ -147,13 +129,44 @@ export default function SectionRevenues({
                         ? 'Terima Pelunasan Tunai (Charter)'
                         : 'Input Tiket Langsung / Kargo Motor'
               }
-              className="h-8 text-xs font-medium border-slate-300 dark:border-zinc-700 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="h-8.5 text-xs font-medium border-slate-300 dark:border-zinc-700 hover:bg-muted/60 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed justify-center"
             >
-              <Coins className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />{' '}
-              {isWisata ? '+ Terima Pelunasan Tunai (Charter)' : '+ Tiket Langsung / Kargo'}
+              <Coins className="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+              <span>{isWisata ? '+ Terima Pelunasan Tunai' : '+ Tiket Langsung / Kargo'}</span>
             </Button>
           </div>
         )}
+      </div>
+
+      {/* Sub-bar Ringkasan Nilai Omzet & Penjelasan */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 rounded-lg bg-slate-50/80 dark:bg-zinc-900/50 border border-slate-200/60 dark:border-white/5">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Badge variant="outline" className="font-mono text-[11px] bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800 font-bold" title="Total omzet bruto seluruh tiket dan kargo">
+            Total Bruto: {formatRupiah(totalRevenuesGross)}
+          </Badge>
+          <Badge variant="outline" className="font-mono text-[11px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-semibold" title="Total fisik kas yang dipegang supir dan wajib disetor ke kasir pool (Kantong 2)">
+            💵 Setoran Fisik Kru: {formatRupiah(totalCashHeldByCrew)}
+          </Badge>
+          {totalNonCrew > 0 && (
+            <Badge variant="outline" className="font-mono text-[11px] bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-800 font-semibold" title="Pendapatan transfer bank langsung ke rekening kantor (tidak ditagihkan kasir ke supir)">
+              🏦 Transfer Bank: {formatRupiah(totalNonCrew)}
+            </Badge>
+          )}
+          {totalAgentCommissions > 0 && (
+            <Badge variant="outline" className="font-mono text-[11px] bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800">
+              Komisi: {formatRupiah(totalAgentCommissions)}
+            </Badge>
+          )}
+          {cargoDeclarationsCount > 0 && (
+            <Badge variant="outline" className="font-mono text-[11px] text-muted-foreground">
+              📦 {cargoDeclarationsCount} Kargo ({formatRupiah(totalCargoAmount)})
+            </Badge>
+          )}
+        </div>
+
+        <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
+          <span>Pencatatan pendapatan tiket agen terminal, OTA, tiket supir, dan kargo motor/kardus 100% Bruto.</span>
+        </p>
       </div>
 
       {/* Info Anti-Netting & Otomasi Tiket Agen */}

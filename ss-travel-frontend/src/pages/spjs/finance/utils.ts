@@ -28,6 +28,38 @@ export const formatRupiah = (val: string | number | undefined | null) => {
   }).format(Number(val || 0));
 };
 
+export const formatCrewPaymentNotes = (notes?: string | null): string => {
+  if (!notes) return '-';
+
+  // 1. Bersihkan internal UUID tag seperti [DeclID: xxxxx]
+  let cleaned = notes.replace(/\s*\[DeclID:\s*[^\]]+\]/gi, '').trim();
+
+  // 2. Format label kargo jika masih berupa enum teknis backend
+  cleaned = cleaned.replace(/CARGO_MOTORCYCLE/g, 'Paket Sepeda Motor');
+  cleaned = cleaned.replace(/CARGO_BOX/g, 'Paket Kardus / Box');
+
+  // 3. Bersihkan "Resi -" atau "- Resi -" jika nomor resi kosong / tanda strip
+  cleaned = cleaned.replace(/\s*-\s*Resi\s*-\s*/gi, ' ');
+  cleaned = cleaned.replace(/Resi\s*:\s*-\s*/gi, '');
+  cleaned = cleaned.replace(/Resi\s*-\s*/gi, '');
+
+  // 4. Jika ada nomor resi valid dengan awalan "- Resi ...", ubah ke format "• No. Resi: ..."
+  cleaned = cleaned.replace(/\s*-\s*Resi\s+([^\s•]+)/gi, ' • No. Resi: $1');
+
+  // 5. Bersihkan persentase desimal berlebih (misal "(40.00%)" -> "(40%)")
+  cleaned = cleaned.replace(/\((\d+)\.00%\)/g, '($1%)');
+
+  // 6. Standarkan awalan teks "Komisi kargo" -> "Komisi Kargo:" jika belum ada titik dua
+  if (/^Komisi kargo\s+/i.test(cleaned) && !cleaned.includes('Komisi Kargo:')) {
+    cleaned = cleaned.replace(/^Komisi kargo\s*/i, 'Komisi Kargo: ');
+  }
+
+  // 7. Bersihkan spasi ganda
+  cleaned = cleaned.replace(/\s{2,}/g, ' ').trim();
+
+  return cleaned || '-';
+};
+
 export const formatIndonesianDate = (dateStr?: string | Date | null) => {
   if (!dateStr) return '-';
   try {
@@ -59,4 +91,5 @@ export const formatIndonesianDate = (dateStr?: string | Date | null) => {
     return String(dateStr);
   }
 };
+
 

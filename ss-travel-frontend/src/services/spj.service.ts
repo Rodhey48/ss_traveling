@@ -52,6 +52,16 @@ export const SpjService = {
     return response.data.data;
   },
 
+  lockFinancialReview: async (id: string): Promise<Spj> => {
+    const response = await api.post(`api/v1/spjs/${id}/finance/lock`);
+    return response.data.data;
+  },
+
+  unlockFinancialReview: async (id: string, reason?: string): Promise<Spj> => {
+    const response = await api.post(`api/v1/spjs/${id}/finance/unlock`, { reason });
+    return response.data.data;
+  },
+
   reopenSpj: async (id: string, reason: string): Promise<Spj> => {
     const response = await api.post(`api/v1/spjs/${id}/reopen`, { reason });
     return response.data.data;

@@ -270,6 +270,18 @@ export class SpjRevenueService {
       }
 
       if (recipientCrew?.crewId) {
+        const cargoTypeName =
+          dto.declarationType === SpjRevenueDeclarationType.CARGO_MOTORCYCLE
+            ? 'Paket Sepeda Motor'
+            : dto.declarationType === SpjRevenueDeclarationType.CARGO_BOX
+              ? 'Paket Kardus'
+              : dto.declarationType;
+        const resiText =
+          dto.sourceReference && dto.sourceReference !== '-'
+            ? ` • No. Resi: ${dto.sourceReference}`
+            : '';
+        const pctFormatted = `${Number(commissionPercentage)}%`;
+
         const mealPayment = this.mealPaymentRepo.create({
           companyId: spj.companyId,
           spjId,
@@ -279,7 +291,7 @@ export class SpjRevenueService {
           amount: commissionAmount,
           payoutTiming: CrewPayoutTiming.AT_SETTLEMENT,
           status: CrewMealPaymentStatus.PENDING,
-          notes: `Komisi kargo ${dto.declarationType} (${commissionPercentage}%) - Resi ${dto.sourceReference || '-'} [DeclID: ${savedDeclaration.id}]`,
+          notes: `Komisi Kargo: ${cargoTypeName} (${pctFormatted})${resiText} [DeclID: ${savedDeclaration.id}]`,
         });
         await this.mealPaymentRepo.save(mealPayment);
       }

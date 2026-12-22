@@ -15,7 +15,7 @@ import { formatRupiah } from '../../utils';
 interface SectionExpensesProps {
   expenses: SpjExpense[];
   canDisburseUj: boolean;
-  isTripInProgress: boolean;
+  isTripInProgress?: boolean;
   financialStatus?: string;
   totalExpensesAmount: number;
   totalFuelLiters: number;
@@ -29,7 +29,6 @@ interface SectionExpensesProps {
 export default function SectionExpenses({
   expenses,
   canDisburseUj,
-  isTripInProgress,
   financialStatus,
   totalExpensesAmount,
   totalFuelLiters,
@@ -40,55 +39,65 @@ export default function SectionExpenses({
   onDeleteExpense,
 }: SectionExpensesProps) {
   const isSettled = financialStatus === 'SETTLED';
+  const isLocked = financialStatus === 'UNDER_REVIEW' || isSettled;
   return (
-    <div className="space-y-4 pt-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                <Receipt className="w-4 h-4" />
-              </span>
-              2. Biaya Operasional SPJ
-            </h3>
-            <div className="flex items-center gap-1.5">
-              <Badge variant="outline" className="font-mono text-[11px] bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 font-bold">
-                Total Biaya: {formatRupiah(totalExpensesAmount)}
-              </Badge>
-              <Badge variant="outline" className="text-[11px] text-muted-foreground">
-                {expenses.length} Nota
-              </Badge>
-              {totalFuelLiters > 0 && (
-                <Badge variant="outline" className="font-mono text-[11px] bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-800">
-                  ⛽ Solar: {totalFuelLiters} L
-                </Badge>
-              )}
-              {totalCoordinationFee > 0 && (
-                <Badge variant="outline" className="font-mono text-[11px] bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800 font-semibold">
-                  🤝 Koordinasi: {formatRupiah(totalCoordinationFee)} ({totalCoordinationTickets} Pax)
-                </Badge>
-              )}
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Seluruh bukti sah nota fisik BBM solar (liter + odometer), tol Trans-Jawa, retribusi terminal, dan servis makan.
-          </p>
+    <div className="space-y-3 pt-6">
+      {/* Header Utama & Toolbar Tombol Aksi */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-1 border-b border-border/40">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <Receipt className="w-4 h-4" />
+            </span>
+            2. Biaya Operasional SPJ
+          </h3>
+          <Badge variant="outline" className="text-[11px] text-muted-foreground font-semibold">
+            {expenses.length} Nota Tercatat
+          </Badge>
         </div>
+
         {canDisburseUj && (
-          <Button
-            size="sm"
-            disabled={!isTripInProgress}
-            onClick={onOpenExpenseForm}
-            title={
-              !isTripInProgress
-                ? 'Pencatatan nota pengeluaran (BBM/tol/retribusi) hanya aktif saat armada bus sedang dalam perjalanan (IN_PROGRESS)'
-                : 'Catat nota fisik pengeluaran operasional di jalan'
-            }
-            className="h-8 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-xs gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <PlusCircle className="w-3.5 h-3.5" /> Catat Pengeluaran
-          </Button>
+          <div className="w-full sm:w-auto shrink-0">
+            <Button
+              size="sm"
+              disabled={isLocked}
+              onClick={onOpenExpenseForm}
+              title={
+                isLocked
+                  ? financialStatus === 'UNDER_REVIEW'
+                    ? 'Keuangan SPJ sedang dikunci untuk pemeriksaan Kasir Pool (UNDER_REVIEW). Buka kunci untuk revisi.'
+                    : 'SPJ telah selesai direkonsiliasi (SETTLED). Pencatatan biaya operasional dikunci.'
+                  : 'Catat nota fisik pengeluaran operasional (BBM, Tol, Retribusi, dll)'
+              }
+              className="h-8.5 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-xs gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed justify-center w-full sm:w-auto"
+            >
+              <PlusCircle className="w-3.5 h-3.5 shrink-0" /> + Catat Pengeluaran
+            </Button>
+          </div>
         )}
+      </div>
+
+      {/* Sub-bar Ringkasan Nilai Biaya & Solar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 rounded-lg bg-slate-50/80 dark:bg-zinc-900/50 border border-slate-200/60 dark:border-white/5">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Badge variant="outline" className="font-mono text-[11px] bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 font-bold">
+            Total Biaya: {formatRupiah(totalExpensesAmount)}
+          </Badge>
+          {totalFuelLiters > 0 && (
+            <Badge variant="outline" className="font-mono text-[11px] bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-800 font-semibold">
+              ⛽ Solar: {totalFuelLiters} L
+            </Badge>
+          )}
+          {totalCoordinationFee > 0 && (
+            <Badge variant="outline" className="font-mono text-[11px] bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800 font-semibold">
+              🤝 Koordinasi: {formatRupiah(totalCoordinationFee)} ({totalCoordinationTickets} Pax)
+            </Badge>
+          )}
+        </div>
+
+        <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
+          <span>Seluruh bukti sah nota fisik BBM solar (liter + odometer), tol Trans-Jawa, dan retribusi.</span>
+        </p>
       </div>
 
       <div className="border border-slate-200/80 dark:border-white/10 rounded-xl overflow-hidden bg-background">

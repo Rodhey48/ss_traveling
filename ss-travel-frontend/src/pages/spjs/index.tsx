@@ -57,6 +57,7 @@ import {
   Eye,
   FileText,
   Info,
+  MapPin,
   MoreHorizontal,
   Play,
   RotateCcw,
@@ -233,22 +234,22 @@ export default function SpjsPage() {
     });
   };
 
-  const handleComplete = (spj: Spj) => {
+  const handleArrivalAtPool = (spj: Spj) => {
     setConfirmDialog({
       open: true,
-      title: 'Konfirmasi Kepulangan di Pool Garasi',
-      description: `Konfirmasi kedatangan armada '${spj.vehicle?.code}' di pool garasi? Status operasional SPJ akan selesai (COMPLETED), dan status finansial otomatis beralih ke UNDER_REVIEW untuk rekonsiliasi kasir pool.`,
+      title: 'Konfirmasi Kepulangan Armada di Pool',
+      description: `Konfirmasi kedatangan armada '${spj.vehicle?.code}' di pool garasi? Tindakan ini hanya mencatat kepulangan fisik bus (Status Ops: COMPLETED). Keuangan BELUM di-closing dan akan diteruskan ke antrean Meja Kasir Pool untuk dihitung & direkonsiliasi.`,
       variant: 'info',
-      confirmText: 'Konfirmasi Tiba Pool',
+      confirmText: 'Konfirmasi Tiba di Pool',
       onConfirm: async () => {
         setIsConfirmLoading(true);
         try {
           await SpjService.completeSpj(spj.id);
-          toast.success(`Operasional SPJ '${spj.spjNo}' tuntas.`);
+          toast.success(`Kedatangan bus '${spj.vehicle?.code}' dikonfirmasi. SPJ siap direkonsiliasi kasir pool.`);
           setConfirmDialog((prev) => ({ ...prev, open: false }));
           loadSpjs();
         } catch (err: any) {
-          toast.error(err.response?.data?.message || 'Gagal menyelesaikan SPJ.');
+          toast.error(err.response?.data?.message || 'Gagal mencatat kedatangan bus di pool.');
         } finally {
           setIsConfirmLoading(false);
         }
@@ -733,7 +734,7 @@ export default function SpjsPage() {
 
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {/* Tombol State Utama: Jalan / Selesai */}
+                          {/* Tombol State Utama: Jalan / Tiba di Pool */}
                           {s.operationalStatus === 'ISSUED' && isUpdate && (
                             <Button
                               size="sm"
@@ -748,11 +749,11 @@ export default function SpjsPage() {
                           {s.operationalStatus === 'IN_PROGRESS' && isUpdate && (
                             <Button
                               size="sm"
-                              onClick={() => handleComplete(s)}
-                              className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-2xs px-2 gap-1"
-                              title="Tiba di Pool / Selesai Operasional"
+                              onClick={() => handleArrivalAtPool(s)}
+                              className="h-7 text-xs bg-sky-600 hover:bg-sky-700 text-white font-semibold shadow-2xs px-2 gap-1"
+                              title="Konfirmasi kedatangan fisik armada di pool (Belum closing keuangan)"
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Selesai
+                              <MapPin className="w-3.5 h-3.5" /> Tiba di Pool
                             </Button>
                           )}
 

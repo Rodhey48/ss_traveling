@@ -378,6 +378,18 @@ export class CrewMealPaymentsService {
             ) || spj.crewAssignments?.[0];
 
           if (defaultDriver?.crewId) {
+            const cargoTypeName =
+              cd.declarationType === SpjRevenueDeclarationType.CARGO_MOTORCYCLE
+                ? 'Paket Sepeda Motor'
+                : cd.declarationType === SpjRevenueDeclarationType.CARGO_BOX
+                  ? 'Paket Kardus'
+                  : cd.declarationType;
+            const resiText =
+              cd.sourceReference && cd.sourceReference !== '-'
+                ? ` • No. Resi: ${cd.sourceReference}`
+                : '';
+            const pctFormatted = `${Number(cd.crewCommissionPercentage)}%`;
+
             const cargoPay = this.paymentRepo.create({
               companyId: spj.companyId,
               spjId,
@@ -387,7 +399,7 @@ export class CrewMealPaymentsService {
               amount: MoneyHelper.toAmount(cd.crewCommissionAmount),
               payoutTiming: CrewPayoutTiming.AT_SETTLEMENT,
               status: CrewMealPaymentStatus.PENDING,
-              notes: `Komisi kargo ${cd.declarationType} (${cd.crewCommissionPercentage}%) - Resi ${cd.sourceReference || '-'} [DeclID: ${cd.id}]`,
+              notes: `Komisi Kargo: ${cargoTypeName} (${pctFormatted})${resiText} [DeclID: ${cd.id}]`,
             });
             await this.paymentRepo.save(cargoPay);
           }

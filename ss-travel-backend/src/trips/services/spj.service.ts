@@ -744,8 +744,8 @@ export class SpjService {
     spj.operationalStatus = SpjOperationalStatus.COMPLETED;
     spj.operationallyCompletedAt = new Date();
 
-    // Blueprint Bab 8.2: Status finansial beralih ke UNDER_REVIEW untuk meja kasir pool
-    spj.financialStatus = SpjFinancialStatus.UNDER_REVIEW;
+    // Pemisahan Siklus: Kepulangan fisik bus (COMPLETED) tidak otomatis mengubah status finansial
+    // Status finansial tetap PENDING_SETTLEMENT agar tim Finance dapat melengkapi nota susulan sebelum dikunci
 
     // Selesaikan seluruh leg
     if (spj.legs) {
@@ -861,6 +861,64 @@ export class SpjService {
     const timestamp = new Date().toISOString();
     const auditNote = `[REOPENED pada ${timestamp}] Alasan: ${reason}${userId ? ` (oleh User ID: ${userId})` : ''}`;
     spj.notes = spj.notes ? `${spj.notes}\n${auditNote}` : auditNote;
+
+    await this.spjRepo.save(spj);
+    return this.findOne(id);
+  }
+
+  /**
+   * Kunci seluruh form keuangan SPJ dan ajukan ke Meja Kasir Pool (PENDING_SETTLEMENT -> UNDER_REVIEW)
+   */
+  async lockFinancialReview(id: string, userId?: string): Promise<SpjEntity> {
+    const spj = await this.findOne(id);
+
+    if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException(
+        'SPJ telah selesai direkonsiliasi (SETTLED) dan tidak dapat dikunci ulang.',
+      );
+    }
+
+    if (
+      spj.operationalStatus === SpjOperationalStatus.DRAFT ||
+      spj.operationalStatus === SpjOperationalStatus.CANCELLED
+    ) {
+      throw new BadRequestException(
+        `Penguncian keuangan tidak diizinkan untuk SPJ berstatus '${spj.operationalStatus}'.`,
+      );
+    }
+
+    spj.financialStatus = SpjFinancialStatus.UNDER_REVIEW;
+    await this.spjRepo.save(spj);
+    return this.findOne(id);
+  }
+
+  /**
+   * Buka kembali kunci keuangan SPJ untuk revisi admin/kasir (UNDER_REVIEW / DISCREPANCY -> PENDING_SETTLEMENT)
+   */
+  async unlockFinancialReview(
+    id: string,
+    reason?: string,
+    userId?: string,
+  ): Promise<SpjEntity> {
+    const spj = await this.findOne(id);
+
+    if (spj.financialStatus === SpjFinancialStatus.SETTLED) {
+      throw new BadRequestException(
+        'SPJ telah ditutup resmi (SETTLED) dengan jurnal GL dan bukti kas. Buka kunci tidak diizinkan.',
+      );
+    }
+
+    if (spj.financialStatus === SpjFinancialStatus.PENDING_SETTLEMENT) {
+      throw new BadRequestException(
+        'Keuangan SPJ saat ini sudah berstatus terbuka (PENDING_SETTLEMENT).',
+      );
+    }
+
+    spj.financialStatus = SpjFinancialStatus.PENDING_SETTLEMENT;
+    if (reason) {
+      const logText = `[Buka Kunci Keuangan ${new Date().toLocaleDateString('id-ID')}]: ${reason}${userId ? ` (oleh User ID: ${userId})` : ''}`;
+      spj.notes = spj.notes ? `${spj.notes}\n${logText}` : logText;
+    }
 
     await this.spjRepo.save(spj);
     return this.findOne(id);
