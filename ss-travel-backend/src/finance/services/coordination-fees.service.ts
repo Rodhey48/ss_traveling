@@ -337,12 +337,11 @@ export class CoordinationFeesService {
           : `${ticketCount} Tiket`;
       const notes = `Dasar Hitung: ${ticketCount} Pax (${breakdownText}) × Rp ${feePerPax.toLocaleString('id-ID')} = Rp ${totalFee.toLocaleString('id-ID')} | Rute ${leg.origin} ➔ ${leg.destination}`;
 
-      // Titik Beku (Freeze Point) Jurnal GL:
-      // Hanya diposting ke Buku Besar jika perjalanan sudah selesai (COMPLETED) atau SETTLED.
-      // Selama IN_PROGRESS, tagihan dihitung dinamis di tabel tanpa mempolusi GL dengan multi-reversal.
-      const isTripFinalized =
-        spj.operationalStatus === SpjOperationalStatus.COMPLETED ||
-        spj.financialStatus === SpjFinancialStatus.SETTLED;
+      // Konsep Deferred Settlement Posting:
+      // Jurnal Akrual GL Beban Koordinasi Lapangan (52105 vs 22102) HANYA diterbitkan saat Kasir Pool Settlement (SETTLED).
+      // Selama status SPJ masih IN_PROGRESS, COMPLETED, PENDING_SETTLEMENT, atau UNDER_REVIEW:
+      // Seluruh angka dihitung dinamis di draf tabel tanpa mempolusi GL sebelum closing resmi.
+      const isSettled = spj.financialStatus === SpjFinancialStatus.SETTLED;
 
       if (!feeEntity) {
         feeEntity = this.spjFeeRepo.create({
@@ -360,10 +359,36 @@ export class CoordinationFeesService {
           notes,
         });
       } else {
-        // Jika perjalanan sudah final, tagihan UNPAID, nominal berubah, dan ada jurnal lama:
+        // Jika belum SETTLED namun ada jurnal lama (prematur dari sistem lama saat bus tiba),
+        // otomatis balikkan jurnal tersebut agar GL bersih dan ditunda ke Kasir Settlement
+        if (
+          !isSettled &&
+          feeEntity.status === SpjCoordinationFeeStatus.UNPAID &&
+          feeEntity.journalId
+        ) {
+          try {
+            await this.journalReversalService.reverseJournal(
+              feeEntity.journalId,
+              {
+                reason: `Penundaan Jurnal Uang Koordinasi SPJ ${spj.spjNo} ke Rekonsiliasi Kasir Pool (Deferred Settlement Posting)`,
+              },
+              userId,
+              undefined,
+              true, // allowOperationalReversal
+            );
+            feeEntity.journalId = undefined;
+          } catch (revErr) {
+            console.error(
+              'Error reversing premature coordination fee accrual journal:',
+              revErr,
+            );
+          }
+        }
+
+        // Jika perjalanan sudah SETTLED, tagihan UNPAID, nominal berubah, dan ada jurnal lama:
         // Balikkan jurnal lama secara otomatis agar GL tetap sinkron
         if (
-          isTripFinalized &&
+          isSettled &&
           feeEntity.status === SpjCoordinationFeeStatus.UNPAID &&
           feeEntity.journalId &&
           Number(feeEntity.totalFee) !== totalFee
@@ -402,9 +427,9 @@ export class CoordinationFeesService {
       }
 
       // Otomasi Jurnal Akrual Beban Koordinasi Lapangan (Matching Principle)
-      // Hanya dijalankan jika trip sudah COMPLETED / SETTLED
+      // HANYA dijalankan jika SPJ sudah resmi SETTLED di Meja Kasir Pool
       if (
-        isTripFinalized &&
+        isSettled &&
         totalFee > 0 &&
         !feeEntity.journalId &&
         expenseAcc &&

@@ -133,12 +133,13 @@ describe('CoordinationFeesService', () => {
   });
 
   describe('syncSpjCoordinationFees', () => {
-    it('harus menghitung uang koordinasi berdasarkan tiket per leg dan memposting jurnal akrual (52105 vs 22102) jika SPJ COMPLETED', async () => {
+    it('harus menghitung uang koordinasi berdasarkan tiket per leg dan memposting jurnal akrual (52105 vs 22102) jika SPJ SETTLED', async () => {
       spjRepo.findOne.mockResolvedValue({
         id: 'spj-1',
         spjNo: 'SPJ-202611-001',
         companyId: 'comp-1',
         operationalStatus: SpjOperationalStatus.COMPLETED,
+        financialStatus: SpjFinancialStatus.SETTLED,
         legs: [
           {
             id: 'leg-1',
@@ -175,7 +176,7 @@ describe('CoordinationFeesService', () => {
         },
       ]);
 
-      const result = await service.syncSpjCoordinationFees('spj-1', 'user-1');
+      const result = await service.syncSpjCoordinationFees('spj-1', 'user-1', undefined, true);
 
       expect(spjFeeRepo.create).toHaveBeenCalled();
       expect(accountingPostingService.postJournal).toHaveBeenCalled();
@@ -183,12 +184,13 @@ describe('CoordinationFeesService', () => {
       expect(result[0].totalFee).toBe(200000);
     });
 
-    it('harus menghitung uang koordinasi dinamis tanpa memposting jurnal akrual ke GL jika SPJ masih IN_PROGRESS', async () => {
+    it('harus menghitung uang koordinasi dinamis tanpa memposting jurnal akrual ke GL jika SPJ belum SETTLED (COMPLETED tapi belum kasir)', async () => {
       spjRepo.findOne.mockResolvedValue({
         id: 'spj-2',
         spjNo: 'SPJ-202611-002',
         companyId: 'comp-1',
-        operationalStatus: SpjOperationalStatus.IN_PROGRESS,
+        operationalStatus: SpjOperationalStatus.COMPLETED,
+        financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT,
         legs: [
           {
             id: 'leg-1',
@@ -240,6 +242,7 @@ describe('CoordinationFeesService', () => {
         spjNo: 'SPJ-202611-009',
         companyId: 'comp-1',
         operationalStatus: SpjOperationalStatus.COMPLETED,
+        financialStatus: SpjFinancialStatus.SETTLED,
         operationallyCompletedAt: new Date('2026-11-29T20:00:00Z'),
         legs: [
           {
@@ -277,7 +280,7 @@ describe('CoordinationFeesService', () => {
         },
       ]);
 
-      await service.syncSpjCoordinationFees('spj-date-01', 'user-1', '2026-11-30');
+      await service.syncSpjCoordinationFees('spj-date-01', 'user-1', '2026-11-30', true);
 
       expect(accountingPostingService.postJournal).toHaveBeenCalled();
       const lastCall = accountingPostingService.postJournal.mock.calls.slice(-1)[0][0];
