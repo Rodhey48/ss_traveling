@@ -5,8 +5,8 @@
 ### 2026-12-23: Implementasi Beban Admin Transfer Bank pada Alur Keuangan
 - **COA dan Skema Database**: Menambahkan akun `59103` (Beban Administrasi Transfer Bank) serta kolom `admin_fee` pada transfer dana, pembayaran AP, transaksi kasir, pembayaran kru, settlement restoran/korlap, dan pencairan UJ melalui dua migrasi TypeORM.
 - **Posting Jurnal Backend**: Menerapkan pencatatan biaya admin sebagai debit beban dan menambahkan nilainya pada kredit rekening sumber untuk transaksi transfer bank di AP, cashback charter, transfer dana, settlement kru/restoran/korlap, pencairan UJ, dan settlement kasir.
-- **Integrasi Frontend**: Menambahkan input biaya admin opsional dan ringkasan total penarikan di sejumlah form pembayaran. Pada halaman `/ap`, `PayApInvoiceModal` sudah menyediakan input manual/preset, mengirim `adminFee` ke API, dan backend menyimpan serta membukukannya ke jurnal.
-- **Catatan Lanjutan**: `PayCharterCashbackModal` sudah memiliki state dan mengirim `adminFee`, tetapi belum memiliki kontrol input biaya admin di UI. Kolom database harus tersedia melalui migrasi sebelum alur dijalankan. Verifikasi test tidak dijalankan pada sesi ini.
+- **Integrasi Frontend**: Menambahkan input biaya admin opsional, preset BI-Fast/Online, dan ringkasan total penarikan pada sejumlah form. `PayApInvoiceModal` dan `PayCharterCashbackModal` mengirim `adminFee` ke API; ringkasan jurnal cashback menampilkan debit COA `59103` dan kredit bank sebesar cashback plus biaya admin.
+- **Status Verifikasi**: Kolom database tersedia melalui migrasi TypeORM. Test tidak dijalankan pada sesi ini.
 
 ### 2026-12-22: Pemisahan Siklus Operasional vs Finansial SPJ (Maker-Checker), Fitur Kunci/Buka Kunci Keuangan, & Restrukturisasi Toolbar SPJ Finance
 - **Arsitektur Pemisahan Siklus Operasional & Finansial (Maker-Checker)**:
