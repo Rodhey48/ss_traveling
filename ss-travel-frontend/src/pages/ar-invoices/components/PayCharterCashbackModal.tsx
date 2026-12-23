@@ -45,6 +45,7 @@ export function PayCharterCashbackModal({
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
   const [selectedBankId, setSelectedBankId] = useState<string>('');
   const [referenceNo, setReferenceNo] = useState<string>('');
+  const [adminFee, setAdminFee] = useState<number>(0);
   const [notes, setNotes] = useState<string>('');
   const [saving, setSaving] = useState(false);
 
@@ -59,6 +60,7 @@ export function PayCharterCashbackModal({
 
       setRecipientName(fallbackName);
       setAmount(defaultAmount || 500000);
+      setAdminFee(0);
       setRecipientBankName('BCA');
       setRecipientAccountNumber('');
       setReferenceNo(`TRF-CASHBACK-${spj.spjNo.replace(/[^A-Za-z0-9]/g, '')}`);
@@ -129,6 +131,7 @@ export function PayCharterCashbackModal({
         recipientBankName: recipientBankName.trim() || undefined,
         recipientAccountNumber: recipientAccountNumber.trim() || undefined,
         amount,
+        adminFee: adminFee > 0 ? adminFee : undefined,
         paymentDate,
         bankAccountId: selectedBankId,
         referenceNo: referenceNo.trim() || undefined,

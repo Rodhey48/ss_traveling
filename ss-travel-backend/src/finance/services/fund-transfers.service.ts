@@ -8,9 +8,11 @@ import { Repository, DataSource } from 'typeorm';
 import { FundTransferEntity } from '../../@models/finance/fund-transfer.entity';
 import { BankAccountEntity } from '../../@models/finance/bank-account.entity';
 import { CashAccountEntity } from '../../@models/finance/cash-account.entity';
+import { AccountEntity } from '../../@models/finance/account.entity';
 import { FundTransferStatus } from '../../@models/finance/finance.enums';
 import { DocumentSequenceService } from './document-sequence.service';
 import { AccountingPostingService } from './accounting-posting.service';
+import { MoneyHelper } from '../../@common/helpers/money.helper';
 import {
   CreateFundTransferDto,
   RejectFundTransferDto,
@@ -84,6 +86,7 @@ export class FundTransfersService {
       targetBankAccountId: dto.targetBankAccountId,
       targetCashAccountId: dto.targetCashAccountId,
       amount: dto.amount,
+      adminFee: dto.adminFee || 0,
       purpose: dto.purpose,
       referenceDoc: dto.referenceDoc,
       status: FundTransferStatus.PENDING_APPROVAL,
@@ -165,26 +168,50 @@ export class FundTransfersService {
         ? ft.targetBankAccount.accountId
         : ft.targetCashAccount.accountId;
 
+      const adminFee = ft.adminFee ? Number(ft.adminFee) : 0;
+      const isSourceBank = !!ft.sourceBankAccount;
+
+      const lines: any[] = [
+        {
+          accountId: targetGlId,
+          debit: ft.amount,
+          credit: 0,
+          description: 'Penerimaan Mutasi Kas/Bank',
+        },
+      ];
+
+      if (adminFee > 0 && isSourceBank) {
+        const adminFeeAcc = await em.findOne(AccountEntity, {
+          where: [{ code: '59103' }, { code: '59102' }],
+        });
+        if (adminFeeAcc) {
+          lines.push({
+            accountId: adminFeeAcc.id,
+            debit: adminFee,
+            credit: 0,
+            description: `Biaya Admin Transfer Bank (${ft.transferNo})`,
+          });
+        }
+      }
+
+      const totalCreditSource = Number(
+        MoneyHelper.add(ft.amount, adminFee > 0 && isSourceBank ? adminFee : 0),
+      );
+
+      lines.push({
+        accountId: sourceGlId,
+        debit: 0,
+        credit: totalCreditSource,
+        description: `Pengeluaran Mutasi Kas/Bank${adminFee > 0 && isSourceBank ? ` (+ Admin Rp ${adminFee.toLocaleString('id-ID')})` : ''}`,
+      });
+
       const jv = await this.accountingPostingService.postJournal(
         {
           sourceType: 'BANK_TRANSACTION',
           journalDate: new Date().toISOString().slice(0, 10),
           description: `Mutasi Kas/Bank: ${ft.transferNo} - ${ft.purpose}`,
           idempotencyKey: `fund_transfer_${ft.id}`,
-          lines: [
-            {
-              accountId: targetGlId,
-              debit: ft.amount,
-              credit: '0',
-              description: 'Penerimaan Mutasi Kas/Bank',
-            },
-            {
-              accountId: sourceGlId,
-              debit: '0',
-              credit: ft.amount,
-              description: 'Pengeluaran Mutasi Kas/Bank',
-            },
-          ],
+          lines,
         } as any,
         user.id,
         em,
@@ -208,10 +235,12 @@ export class FundTransfersService {
     if (ft.status !== FundTransferStatus.PENDING_APPROVAL) {
       throw new BadRequestException('Transfer is not pending approval');
     }
+
     ft.status = FundTransferStatus.REJECTED;
-    ft.rejectionReason = dto.rejectionReason;
     ft.approvedById = user.id;
     ft.approvedAt = new Date();
+    ft.rejectionReason = dto.rejectionReason;
+
     return await this.fundTransferRepo.save(ft);
   }
 }

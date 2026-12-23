@@ -71,6 +71,15 @@ export class CrewMealPaymentEntity extends BaseEntity {
   amount!: string;
 
   @Column({
+    type: 'numeric',
+    precision: 15,
+    scale: 2,
+    name: 'admin_fee',
+    default: '0.00',
+  })
+  adminFee!: string;
+
+  @Column({
     type: 'enum',
     enum: CrewPayoutTiming,
     name: 'payout_timing',

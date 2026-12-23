@@ -88,6 +88,15 @@ export class CreateCoordinationFeeBatchDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Biaya administrasi transfer bank (BI-Fast / Realtime Online) - Opsional',
+    example: 2500,
+  })
+  @IsOptional()
+  @IsNumber()
+  adminFee?: number;
 }
 
 export class CoordinationFeeFilterDto {

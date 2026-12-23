@@ -37,6 +37,8 @@ interface CrewPaymentModalProps {
   cashAccounts: CashAccount[];
   selectedBankId: string;
   setSelectedBankId: (id: string) => void;
+  adminFee: number;
+  setAdminFee: (fee: number) => void;
   paymentDate: string;
   setPaymentDate: (d: string) => void;
   referenceNumber: string;
@@ -58,6 +60,8 @@ export const CrewPaymentModal: React.FC<CrewPaymentModalProps> = ({
   cashAccounts,
   selectedBankId,
   setSelectedBankId,
+  adminFee,
+  setAdminFee,
   paymentDate,
   setPaymentDate,
   referenceNumber,
@@ -219,6 +223,62 @@ export const CrewPaymentModal: React.FC<CrewPaymentModalProps> = ({
                   className="h-9 text-xs font-mono uppercase"
                 />
               </div>
+            </div>
+
+            {/* Biaya Admin Transfer Bank (Opsional) */}
+            <div className="p-3 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-purple-950 dark:text-purple-100 flex items-center gap-1.5">
+                  Biaya Admin Transfer Bank <span className="text-[10px] text-muted-foreground font-normal">(Opsional)</span>
+                </label>
+                <span className="text-[10px] font-semibold text-purple-700 bg-purple-100/80 px-2 py-0.5 rounded-full">
+                  COA 59103 • Beban Admin Transfer
+                </span>
+              </div>
+              <div className="flex gap-2 items-center">
+                <div className="relative flex-1">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                    Rp
+                  </span>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="0 (Contoh: 2.500 atau 6.500)"
+                    value={adminFee > 0 ? adminFee.toLocaleString('id-ID') : ''}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/\D/g, '');
+                      setAdminFee(raw ? parseInt(raw, 10) : 0);
+                    }}
+                    className="pl-9 h-9 text-xs font-mono font-bold bg-white dark:bg-zinc-900"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 text-xs font-mono"
+                  onClick={() => setAdminFee(2500)}
+                >
+                  BI-Fast (2.500)
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 text-xs font-mono"
+                  onClick={() => setAdminFee(6500)}
+                >
+                  Online (6.500)
+                </Button>
+              </div>
+              {adminFee > 0 && (
+                <div className="flex justify-between items-center text-xs font-semibold text-purple-900 dark:text-purple-200 pt-1 border-t border-purple-200/50">
+                  <span>Total Penarikan Rekening Bank:</span>
+                  <span className="font-mono font-bold text-sm text-purple-950 dark:text-white">
+                    {formatRupiah(selectedTotalAmount + adminFee)}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div>

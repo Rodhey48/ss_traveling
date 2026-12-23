@@ -92,6 +92,12 @@ export const CashReceiptVoucherModal: React.FC<CashReceiptVoucherModalProps> = (
                 {settlement.cashier?.name || 'Kasir Pool Ciputat'}
               </p>
             </div>
+            <div>
+              <p className="text-xs text-slate-500">Metode Penerimaan:</p>
+              <p className="font-semibold text-slate-800">
+                {settlement.notes?.includes('Transfer Bank') ? '🏦 Transfer Bank Perusahaan' : '💵 Tunai (Kas Fisik Pool)'}
+              </p>
+            </div>
             <div className="sm:col-span-2">
               <p className="text-xs text-slate-500">Tanggal Rekonsiliasi:</p>
               <p className="font-semibold text-slate-800">
@@ -146,7 +152,9 @@ export const CashReceiptVoucherModal: React.FC<CashReceiptVoucherModalProps> = (
               <tfoot className="bg-slate-50 font-bold border-t">
                 <tr>
                   <td colSpan={2} className="p-2.5 text-slate-800">
-                    TOTAL KAS FISIK BERSIH DITERIMA KASIR POOL:
+                    {settlement.notes?.includes('Transfer Bank')
+                      ? 'TOTAL PENERIMAAN BERSIH DITERIMA DI REKENING BANK:'
+                      : 'TOTAL KAS FISIK BERSIH DITERIMA KASIR POOL:'}
                   </td>
                   <td className="p-2.5 text-right font-mono text-emerald-700 text-sm">
                     {formatRupiah(settlement.totalCashReceived - settlement.totalCashPaid)}
@@ -155,6 +163,13 @@ export const CashReceiptVoucherModal: React.FC<CashReceiptVoucherModalProps> = (
               </tfoot>
             </table>
           </div>
+
+          {/* Catatan Transaksi */}
+          {settlement.notes && (
+            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700">
+              <span className="font-semibold text-slate-800">Catatan Kasir:</span> {settlement.notes}
+            </div>
+          )}
 
           {/* Status & Catatan */}
           <div className="flex items-center justify-between text-xs text-slate-500 pt-2">

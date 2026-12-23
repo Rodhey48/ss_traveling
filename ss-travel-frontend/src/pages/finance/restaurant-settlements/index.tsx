@@ -67,6 +67,7 @@ export default function RestaurantSettlementsPage() {
     new Date().toISOString().split('T')[0],
   );
   const [batchBankAccountId, setBatchBankAccountId] = useState('');
+  const [batchAdminFee, setBatchAdminFee] = useState<number>(0);
   const [batchRefNumber, setBatchRefNumber] = useState('');
   const [batchNotes, setBatchNotes] = useState('');
   const [batchSubmitting, setBatchSubmitting] = useState(false);
@@ -262,6 +263,7 @@ export default function RestaurantSettlementsPage() {
         bankAccountId: batchBankAccountId,
         referenceNumber: batchRefNumber,
         notes: batchNotes,
+        adminFee: batchAdminFee > 0 ? batchAdminFee : undefined,
       });
 
       toast.success(
@@ -271,6 +273,7 @@ export default function RestaurantSettlementsPage() {
       setSelectedRecordIds([]);
       setBatchRefNumber('');
       setBatchNotes('');
+      setBatchAdminFee(0);
       loadData();
     } catch (err: unknown) {
       const error = err as { response?: { data?: { message?: string } } };
@@ -445,6 +448,8 @@ export default function RestaurantSettlementsPage() {
         setBatchPaymentDate={setBatchPaymentDate}
         batchBankAccountId={batchBankAccountId}
         setBatchBankAccountId={setBatchBankAccountId}
+        batchAdminFee={batchAdminFee}
+        setBatchAdminFee={setBatchAdminFee}
         batchRefNumber={batchRefNumber}
         setBatchRefNumber={setBatchRefNumber}
         batchNotes={batchNotes}

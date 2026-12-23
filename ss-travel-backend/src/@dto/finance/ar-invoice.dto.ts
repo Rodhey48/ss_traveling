@@ -270,6 +270,15 @@ export class CreateCharterCashbackDto {
   referenceNo?: string;
 
   @ApiPropertyOptional({
+    example: 2500,
+    description: 'Biaya admin transfer bank (opsional)',
+  })
+  @IsNumber()
+  @IsOptional()
+  @Type(() => Number)
+  adminFee?: number;
+
+  @ApiPropertyOptional({
     example: 'Cashback kemitraan sewa bus pariwisata 5 hari',
   })
   @IsString()

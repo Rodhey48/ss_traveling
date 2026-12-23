@@ -86,7 +86,7 @@ export interface User {
   email: string;
   nip?: string;
   phone?: string;
-  type: 'admin' | 'employee' | 'user';
+  type: "admin" | "employee" | "user";
   isActive: boolean;
   isPasswordChanged: boolean;
   avatar?: string;
@@ -133,7 +133,7 @@ export interface UserFormData {
   password?: string;
   nip?: string;
   phone?: string;
-  type: 'admin' | 'employee' | 'user';
+  type: "admin" | "employee" | "user";
   roleIds?: string[];
   isActive?: boolean;
   isPasswordChanged?: boolean;
@@ -216,9 +216,14 @@ export interface ProfitCenter {
 /**
  * --- FLEET & VEHICLE TYPES ---
  */
-export type VehicleType = 'BIG_BUS' | 'MEDIUM_BUS' | 'MINIBUS';
-export type OwnershipStatus = 'OWNED_PAID_OFF' | 'LEASING' | 'RENTAL';
-export type SeatClassName = 'SLEEPER' | 'LUXURY_2_1' | 'EXECUTIVE' | 'STANDARD' | (string & {});
+export type VehicleType = "BIG_BUS" | "MEDIUM_BUS" | "MINIBUS";
+export type OwnershipStatus = "OWNED_PAID_OFF" | "LEASING" | "RENTAL";
+export type SeatClassName =
+  | "SLEEPER"
+  | "LUXURY_2_1"
+  | "EXECUTIVE"
+  | "STANDARD"
+  | (string & {});
 
 export interface SeatClass {
   id: string;
@@ -298,9 +303,19 @@ export interface VehicleFormData {
 /**
  * --- CUSTOMER & CRM LEADS TYPES ---
  */
-export type CustomerType = 'CORPORATE' | 'SCHOOL' | 'COMMUNITY' | 'INDIVIDUAL' | 'GOVERNMENT';
-export type LeadSource = 'DIRECT' | 'WHATSAPP' | 'INSTAGRAM' | 'WEBSITE' | 'REFERRAL';
-export type CustomerTier = 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM';
+export type CustomerType =
+  | "CORPORATE"
+  | "SCHOOL"
+  | "COMMUNITY"
+  | "INDIVIDUAL"
+  | "GOVERNMENT";
+export type LeadSource =
+  | "DIRECT"
+  | "WHATSAPP"
+  | "INSTAGRAM"
+  | "WEBSITE"
+  | "REFERRAL";
+export type CustomerTier = "BRONZE" | "SILVER" | "GOLD" | "PLATINUM";
 
 export interface Customer {
   id: string;
@@ -341,8 +356,13 @@ export interface CustomerFormData {
 /**
  * --- FINANCE MASTER & COA TYPES ---
  */
-export type AccountType = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE';
-export type NormalBalance = 'DEBIT' | 'CREDIT';
+export type AccountType =
+  | "ASSET"
+  | "LIABILITY"
+  | "EQUITY"
+  | "REVENUE"
+  | "EXPENSE";
+export type NormalBalance = "DEBIT" | "CREDIT";
 
 export interface Account {
   id: string;
@@ -433,8 +453,8 @@ export interface BankAccountFormData {
   isActive?: boolean;
 }
 
-export type FiscalYearStatus = 'OPEN' | 'CLOSED';
-export type FiscalPeriodStatus = 'OPEN' | 'CLOSING' | 'CLOSED' | 'REOPENED';
+export type FiscalYearStatus = "OPEN" | "CLOSED";
+export type FiscalPeriodStatus = "OPEN" | "CLOSING" | "CLOSED" | "REOPENED";
 
 export interface FiscalYear {
   id: string;
@@ -564,9 +584,12 @@ export interface CalculatedFareResult {
 }
 
 // 2. AGENTS & COMMISSIONS
-export type AgentType = 'OFFLINE' | 'ONLINE_OTA';
-export type AgentSettlementType = 'CASH_TO_CREW' | 'CASH_TO_OFFICE' | 'BANK_TRANSFER';
-export type CommissionRuleType = 'FLAT_PER_TICKET' | 'PERCENTAGE';
+export type AgentType = "OFFLINE" | "ONLINE_OTA";
+export type AgentSettlementType =
+  | "CASH_TO_CREW"
+  | "CASH_TO_OFFICE"
+  | "BANK_TRANSFER";
+export type CommissionRuleType = "FLAT_PER_TICKET" | "PERCENTAGE";
 
 export interface Agent {
   id: string;
@@ -637,9 +660,9 @@ export interface CalculatedCommissionResult {
 }
 
 // 3. CREW RATES & COMPENSATION
-export type CrewRole = 'DRIVER' | 'CO_DRIVER' | 'CONDUCTOR' | 'STEWARDESS';
-export type CrewServiceType = 'AKAP' | 'TOURISM';
-export type CrewRateType = 'PER_TRIP' | 'PER_DAY';
+export type CrewRole = "DRIVER" | "CO_DRIVER" | "CONDUCTOR" | "STEWARDESS";
+export type CrewServiceType = "AKAP" | "TOURISM";
+export type CrewRateType = "PER_TRIP" | "PER_DAY";
 
 export interface CrewRateRule {
   id: string;
@@ -700,8 +723,10 @@ export interface CrewRateSnapshotResult {
 }
 
 // 4. RESTAURANTS & COORDINATORS
-export type RestaurantSettlementType = 'PAID_BY_CREW_UJ' | 'INVOICED_MONTHLY_AP';
-export type CoordinatorZone = 'WEST' | 'EAST';
+export type RestaurantSettlementType =
+  | "PAID_BY_CREW_UJ"
+  | "INVOICED_MONTHLY_AP";
+export type CoordinatorZone = "WEST" | "EAST";
 
 export interface Restaurant {
   id: string;
@@ -747,7 +772,7 @@ export interface CalculatedMealResult {
   requiresCashFromCrewUJ: boolean;
 }
 
-export type CoordinatorType = 'INDIVIDUAL' | 'ORGANIZATION';
+export type CoordinatorType = "INDIVIDUAL" | "ORGANIZATION";
 
 export interface Coordinator {
   id: string;
@@ -834,18 +859,18 @@ export interface CalculatedCoordinatorFeeResult {
 /**
  * --- JOURNAL & ACCOUNTING CORE TYPES ---
  */
-export type JournalStatus = 'DRAFT' | 'POSTED' | 'REVERSED';
+export type JournalStatus = "DRAFT" | "POSTED" | "REVERSED";
 
 export type JournalSourceType =
-  | 'MANUAL'
-  | 'SPJ'
-  | 'AR_INVOICE'
-  | 'AP_INVOICE'
-  | 'CASH_TRANSACTION'
-  | 'BANK_TRANSACTION'
-  | 'DEPRECIATION'
-  | 'PERIOD_CLOSING'
-  | 'SETTLEMENT';
+  | "MANUAL"
+  | "SPJ"
+  | "AR_INVOICE"
+  | "AP_INVOICE"
+  | "CASH_TRANSACTION"
+  | "BANK_TRANSACTION"
+  | "DEPRECIATION"
+  | "PERIOD_CLOSING"
+  | "SETTLEMENT";
 
 export interface JournalLine {
   id: string;
@@ -938,21 +963,50 @@ export interface JournalFilterParams {
   search?: string;
   page?: number;
   limit?: number;
-  sortBy?: 'journalDate' | 'createdAt';
-  sortOrder?: 'ASC' | 'DESC';
+  sortBy?: "journalDate" | "createdAt";
+  sortOrder?: "ASC" | "DESC";
 }
 
 /**
  * --- TAHAP 5: JADWAL BUS & SPJ (SURAT PERINTAH JALAN) ---
  */
-export type TripServiceType = 'AKAP' | 'WISATA' | 'SHUTTLE';
-export type TripScheduleStatus = 'DRAFT' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
-export type SpjOperationalStatus = 'DRAFT' | 'ISSUED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
-export type SpjFinancialStatus = 'PENDING_SETTLEMENT' | 'UNDER_REVIEW' | 'DISCREPANCY' | 'SETTLED';
-export type SpjLegDirection = 'DEPARTURE' | 'RETURN' | 'ONE_WAY';
-export type SpjLegStatus = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
-export type CrewAssignmentRole = 'DRIVER' | 'CO_DRIVER' | 'CONDUCTOR' | 'STEWARDESS' | 'MECHANIC' | 'HELPER';
-export type CrewAssignmentStatus = 'ASSIGNED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'REPLACED';
+export type TripServiceType = "AKAP" | "WISATA" | "SHUTTLE";
+export type TripScheduleStatus =
+  | "DRAFT"
+  | "CONFIRMED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
+export type SpjOperationalStatus =
+  | "DRAFT"
+  | "ISSUED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
+export type SpjFinancialStatus =
+  | "PENDING_SETTLEMENT"
+  | "UNDER_REVIEW"
+  | "DISCREPANCY"
+  | "SETTLED";
+export type SpjLegDirection = "DEPARTURE" | "RETURN" | "ONE_WAY";
+export type SpjLegStatus =
+  | "SCHEDULED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
+export type CrewAssignmentRole =
+  | "DRIVER"
+  | "CO_DRIVER"
+  | "CONDUCTOR"
+  | "STEWARDESS"
+  | "MECHANIC"
+  | "HELPER";
+export type CrewAssignmentStatus =
+  | "ASSIGNED"
+  | "ACTIVE"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "REPLACED";
 
 export interface Route {
   id: string;
@@ -982,7 +1036,11 @@ export interface RouteFormData {
   isActive?: boolean;
 }
 
-export type PublicHolidayType = 'NATIONAL_HOLIDAY' | 'JOINT_LEAVE' | 'COMPANY_HOLIDAY' | 'OTHER';
+export type PublicHolidayType =
+  | "NATIONAL_HOLIDAY"
+  | "JOINT_LEAVE"
+  | "COMPANY_HOLIDAY"
+  | "OTHER";
 
 export interface PublicHoliday {
   id: string;
@@ -991,7 +1049,7 @@ export interface PublicHoliday {
   name: string;
   type: PublicHolidayType | string;
   isLeave: boolean;
-  source: 'SYNC' | 'MANUAL' | string;
+  source: "SYNC" | "MANUAL" | string;
   description?: string;
   isActive: boolean;
   createdAt: string;
@@ -1008,7 +1066,7 @@ export interface PublicHolidayFormData {
 }
 
 export interface BufferWarning {
-  type: 'VEHICLE' | 'CREW';
+  type: "VEHICLE" | "CREW";
   targetId: string;
   targetName: string;
   message: string;
@@ -1162,8 +1220,13 @@ export interface ScheduleFilterParams {
   startDate?: string;
   endDate?: string;
   search?: string;
-  sortBy?: 'plannedDepartureAt' | 'createdAt' | 'scheduleNo' | 'status' | string;
-  sortOrder?: 'ASC' | 'DESC';
+  sortBy?:
+    | "plannedDepartureAt"
+    | "createdAt"
+    | "scheduleNo"
+    | "status"
+    | string;
+  sortOrder?: "ASC" | "DESC";
   page?: number;
   limit?: number;
 }
@@ -1225,56 +1288,59 @@ export interface SpjFilterParams {
 // -------------------------------------------------------------
 
 export type SpjExpenseType =
-  | 'FUEL'
-  | 'TOLL'
-  | 'PARKING'
-  | 'RETRIBUTION'
-  | 'RESTAURANT_MEAL_SERVICE'
-  | 'COORDINATOR_FEE'
-  | 'CREW_LODGING'
-  | 'PARKING_TOURISM'
-  | 'EMERGENCY_REPAIR'
-  | 'TOWING'
-  | 'OTHER';
+  | "FUEL"
+  | "TOLL"
+  | "PARKING"
+  | "RETRIBUTION"
+  | "RESTAURANT_MEAL_SERVICE"
+  | "COORDINATOR_FEE"
+  | "CREW_LODGING"
+  | "PARKING_TOURISM"
+  | "EMERGENCY_REPAIR"
+  | "TOWING"
+  | "OTHER";
 
 export type SpjExpensePaymentSource =
-  | 'UJ'
-  | 'OFFICE_AP'
-  | 'OFFICE_CASH'
-  | 'OFFICE_BANK'
-  | 'CREW_POCKET';
+  | "UJ"
+  | "OFFICE_AP"
+  | "OFFICE_CASH"
+  | "OFFICE_BANK"
+  | "CREW_POCKET";
 
-export type SpjExpenseStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type SpjExpenseStatus = "PENDING" | "APPROVED" | "REJECTED";
 
-export type SpjUjStatus = 'DRAFT' | 'DISBURSED' | 'BALANCED' | 'DISCREPANCY';
+export type SpjUjStatus = "DRAFT" | "DISBURSED" | "BALANCED" | "DISCREPANCY";
 
-export type SpjDisbursementType = 'INITIAL' | 'ADDITIONAL' | 'ROLLOVER_IN';
+export type SpjDisbursementType = "INITIAL" | "ADDITIONAL" | "ROLLOVER_IN";
 
-export type SpjPaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'ROLLOVER';
+export type SpjPaymentMethod = "CASH" | "BANK_TRANSFER" | "ROLLOVER";
 
-export type SpjAdditionalRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type SpjAdditionalRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 
 export type SpjRevenueDeclarationType =
-  | 'TICKET_CASH'
-  | 'AGENT_DEPOSIT'
-  | 'TICKET_AGENT'
-  | 'CARGO_MOTORCYCLE'
-  | 'CARGO_BOX'
-  | 'CHARTER_CASH';
+  | "TICKET_CASH"
+  | "AGENT_DEPOSIT"
+  | "TICKET_AGENT"
+  | "CARGO_MOTORCYCLE"
+  | "CARGO_BOX"
+  | "CHARTER_CASH";
 
-export type SpjRevenueDeclarationStatus = 'DECLARED' | 'VERIFIED' | 'DISCREPANCY';
+export type SpjRevenueDeclarationStatus =
+  | "DECLARED"
+  | "VERIFIED"
+  | "DISCREPANCY";
 
 export type CrewMealPaymentCategory =
-  | 'MEAL_ALLOWANCE'
-  | 'TRIP_INCENTIVE'
-  | 'FULL_SEAT_BONUS'
-  | 'CARGO_COMMISSION'
-  | 'PERPAL_ALLOWANCE'
-  | 'HOTEL_ALLOWANCE';
+  | "MEAL_ALLOWANCE"
+  | "TRIP_INCENTIVE"
+  | "FULL_SEAT_BONUS"
+  | "CARGO_COMMISSION"
+  | "PERPAL_ALLOWANCE"
+  | "HOTEL_ALLOWANCE";
 
-export type CrewMealPaymentStatus = 'PENDING' | 'PAID' | 'CANCELLED';
+export type CrewMealPaymentStatus = "PENDING" | "PAID" | "CANCELLED";
 
-export type CrewPayoutTiming = 'AT_SETTLEMENT' | 'EARLY_DISBURSEMENT';
+export type CrewPayoutTiming = "AT_SETTLEMENT" | "EARLY_DISBURSEMENT";
 
 export interface SpjExpense {
   id: string;
@@ -1476,6 +1542,7 @@ export interface CreateSpjUjDisbursementFormData {
   bankAccountId?: string;
   receiptRef?: string;
   notes?: string;
+  adminFee?: number;
 }
 
 export interface CreateSpjUjReturnFormData {
@@ -1495,7 +1562,7 @@ export interface CreateSpjUjAdditionalRequestFormData {
 }
 
 export interface ProcessAdditionalRequestFormData {
-  status: 'APPROVED' | 'REJECTED';
+  status: "APPROVED" | "REJECTED";
   rejectionReason?: string;
   paymentMethod?: SpjPaymentMethod;
   bankAccountId?: string;
@@ -1558,8 +1625,8 @@ export interface DisburseEarlyMealPaymentFormData {
 /**
  * --- UANG KOORDINASI LAPANGAN (ZONA BARAT & TIMUR) ---
  */
-export type SpjCoordinationFeeStatus = 'UNPAID' | 'PENDING_BATCH' | 'PAID';
-export type CoordinationFeeBatchStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED';
+export type SpjCoordinationFeeStatus = "UNPAID" | "PENDING_BATCH" | "PAID";
+export type CoordinationFeeBatchStatus = "DRAFT" | "COMPLETED" | "CANCELLED";
 
 export interface SpjCoordinationFee {
   id: string;
@@ -1631,12 +1698,13 @@ export interface CreateCoordinationFeeBatchFormData {
   referenceNumber?: string;
   receiptUrl?: string;
   notes?: string;
+  adminFee?: number;
 }
 
 /**
  * --- TAGIHAN SERVIS MAKAN RESTORAN MITRA (GELONDONGAN) ---
  */
-export type SpjMealRecordStatus = 'UNPAID' | 'PENDING_BATCH' | 'PAID';
+export type SpjMealRecordStatus = "UNPAID" | "PENDING_BATCH" | "PAID";
 
 export interface SpjMealRecord {
   id: string;
@@ -1668,6 +1736,7 @@ export interface RestaurantSettlementBatch {
   totalSpjs: number;
   totalCoupons: number;
   totalAmount: number;
+  adminFee?: number;
   paymentDate: string;
   bankAccountId?: string;
   bankAccount?: CashAccount;
@@ -1693,6 +1762,7 @@ export interface CreateRestaurantSettlementBatchFormData {
   referenceNumber?: string;
   receiptUrl?: string;
   notes?: string;
+  adminFee?: number;
 }
 
 /**
@@ -1772,29 +1842,37 @@ export interface CreateCrewSettlementBatchFormData {
   paymentDate: string;
   referenceNumber?: string;
   notes?: string;
+  adminFee?: number;
 }
 
 /**
  * --- TAHAP 7: MEJA KASIR POOL & SETTLEMENT KAS KRU (ANTI-NETTING) ---
  */
-export type CrewCashSettlementStatus = 'DRAFT' | 'SUBMITTED' | 'VERIFIED' | 'REJECTED';
-export type SettlementUjStatus = 'PENDING' | 'BALANCED' | 'DISCREPANCY';
-export type SettlementRevenueStatus = 'PENDING' | 'MATCHED' | 'DISCREPANCY_RECORDED';
-export type RemittancePaymentMethod = 'CASH' | 'BANK_TRANSFER';
-export type RemittanceStatus = 'PENDING' | 'VERIFIED' | 'REJECTED';
+export type CrewCashSettlementStatus =
+  | "DRAFT"
+  | "SUBMITTED"
+  | "VERIFIED"
+  | "REJECTED";
+export type SettlementUjStatus = "PENDING" | "BALANCED" | "DISCREPANCY";
+export type SettlementRevenueStatus =
+  | "PENDING"
+  | "MATCHED"
+  | "DISCREPANCY_RECORDED";
+export type RemittancePaymentMethod = "CASH" | "BANK_TRANSFER";
+export type RemittanceStatus = "PENDING" | "VERIFIED" | "REJECTED";
 export type DiscrepancySourceType =
-  | 'UJ_EXPENSE_UNVERIFIED'
-  | 'REVENUE_SHORTAGE'
-  | 'REVENUE_OVERAGE'
-  | 'OTHER';
+  | "UJ_EXPENSE_UNVERIFIED"
+  | "REVENUE_SHORTAGE"
+  | "REVENUE_OVERAGE"
+  | "OTHER";
 export type DiscrepancyResolutionStatus =
-  | 'PENDING_INVESTIGATION'
-  | 'RESOLVED'
-  | 'REJECTED';
+  | "PENDING_INVESTIGATION"
+  | "RESOLVED"
+  | "REJECTED";
 export type DiscrepancyResolutionDecision =
-  | 'COMPANY_WAIVER'
-  | 'CHARGE_TO_CREW'
-  | 'ALLOCATION_CORRECTION';
+  | "COMPANY_WAIVER"
+  | "CHARGE_TO_CREW"
+  | "ALLOCATION_CORRECTION";
 
 export interface CrewCashRemittanceAllocation {
   id: string;
@@ -1944,14 +2022,19 @@ export interface CreateRemittanceFormData {
   depositorCrewId: string;
   amount: number;
   cashAccountId?: string;
-  paymentMethod?: RemittancePaymentMethod;
+  bankAccountId?: string;
+  transferReference?: string;
+  paymentMethod?: "CASH" | "BANK_TRANSFER" | RemittancePaymentMethod;
   notes?: string;
   allocations?: RemittanceAllocationItemFormData[];
 }
 
 export interface CreateSettlementFormData {
   spjId: string;
-  cashAccountId: string;
+  cashAccountId?: string;
+  bankAccountId?: string;
+  paymentMethod?: "CASH" | "BANK_TRANSFER" | RemittancePaymentMethod;
+  transferReference?: string;
   notes?: string;
   cashPaidToCrew?: boolean;
   ujReturnAmount?: number;
@@ -1982,7 +2065,7 @@ export interface CashierFilterParams {
   search?: string;
   startDate?: string;
   endDate?: string;
-  sortDirection?: 'ASC' | 'DESC';
+  sortDirection?: "ASC" | "DESC";
   page?: number;
   limit?: number;
 }
@@ -1992,7 +2075,7 @@ export interface DiscrepancyFilterParams {
   search?: string;
   startDate?: string;
   endDate?: string;
-  sortDirection?: 'ASC' | 'DESC';
+  sortDirection?: "ASC" | "DESC";
   page?: number;
   limit?: number;
 }
@@ -2002,10 +2085,15 @@ export interface DiscrepancyFilterParams {
  * --- AP (ACCOUNTS PAYABLE) TYPES ---
  * ==========================================
  */
-export type ApVendorType = 'RESTAURANT' | 'WORKSHOP' | 'AGENT' | 'OTHER';
-export type ApInvoiceStatus = 'DRAFT' | 'APPROVED' | 'PARTIALLY_PAID' | 'PAID' | 'CANCELLED';
-export type ApPaymentStatus = 'CONFIRMED' | 'CANCELLED';
-export type FinancePaymentMethod = 'BANK_TRANSFER' | 'CASH';
+export type ApVendorType = "RESTAURANT" | "WORKSHOP" | "AGENT" | "OTHER";
+export type ApInvoiceStatus =
+  | "DRAFT"
+  | "APPROVED"
+  | "PARTIALLY_PAID"
+  | "PAID"
+  | "CANCELLED";
+export type ApPaymentStatus = "CONFIRMED" | "CANCELLED";
+export type FinancePaymentMethod = "BANK_TRANSFER" | "CASH";
 
 export interface ApInvoiceLine {
   id: string;
@@ -2158,6 +2246,7 @@ export interface CreateApPaymentFormData {
   reference?: string;
   notes?: string;
   allocations: Array<{ invoiceId: string; amount: number }>;
+  adminFee?: number;
 }
 
 export interface ApInvoiceFilterParams {
@@ -2166,7 +2255,7 @@ export interface ApInvoiceFilterParams {
   search?: string;
   startDate?: string;
   endDate?: string;
-  sortDirection?: 'ASC' | 'DESC';
+  sortDirection?: "ASC" | "DESC";
   page?: number;
   limit?: number;
 }
@@ -2176,7 +2265,7 @@ export interface ApPaymentFilterParams {
   paymentMethod?: FinancePaymentMethod;
   startDate?: string;
   endDate?: string;
-  sortDirection?: 'ASC' | 'DESC';
+  sortDirection?: "ASC" | "DESC";
   page?: number;
   limit?: number;
 }
@@ -2186,8 +2275,13 @@ export interface ApPaymentFilterParams {
  * --- AR (ACCOUNTS RECEIVABLE) TYPES ---
  * ==========================================
  */
-export type ArInvoiceStatus = 'DRAFT' | 'APPROVED' | 'PARTIALLY_PAID' | 'PAID' | 'CANCELLED';
-export type ArReceiptStatus = 'CONFIRMED' | 'CANCELLED';
+export type ArInvoiceStatus =
+  | "DRAFT"
+  | "APPROVED"
+  | "PARTIALLY_PAID"
+  | "PAID"
+  | "CANCELLED";
+export type ArReceiptStatus = "CONFIRMED" | "CANCELLED";
 
 export interface ArInvoiceLine {
   id: string;
@@ -2230,7 +2324,7 @@ export interface ArInvoice {
   sourceType: string;
   sourceId?: string;
   templateId?: string;
-  settlementType?: 'BANK_TRANSFER' | 'CASH_TO_OFFICE' | 'CASH_TO_CREW' | string;
+  settlementType?: "BANK_TRANSFER" | "CASH_TO_OFFICE" | "CASH_TO_CREW" | string;
   tripId?: string;
   trip?: Spj;
   arAccountId: string;
@@ -2272,7 +2366,7 @@ export interface ArReceipt {
 
 export interface CharterCashbackItem {
   id: string;
-  source: 'DIRECT_PAYMENT' | 'AP_INVOICE' | 'JOURNAL';
+  source: "DIRECT_PAYMENT" | "AP_INVOICE" | "JOURNAL";
   amount: number;
   recipientName?: string;
   paymentDate?: string;
@@ -2306,6 +2400,7 @@ export interface CreateCharterCashbackFormData {
   bankAccountId: string;
   referenceNo?: string;
   notes?: string;
+  adminFee?: number;
 }
 
 export interface CreateDownPaymentFormData {
@@ -2387,7 +2482,7 @@ export interface ArInvoiceFilterParams {
   search?: string;
   startDate?: string;
   endDate?: string;
-  sortDirection?: 'ASC' | 'DESC';
+  sortDirection?: "ASC" | "DESC";
   page?: number;
   limit?: number;
 }
@@ -2397,7 +2492,7 @@ export interface ArReceiptFilterParams {
   isDownPayment?: boolean;
   startDate?: string;
   endDate?: string;
-  sortDirection?: 'ASC' | 'DESC';
+  sortDirection?: "ASC" | "DESC";
   page?: number;
   limit?: number;
 }
@@ -2406,7 +2501,7 @@ export interface ArReceiptFilterParams {
 // TAHAP 9: LAPORAN FINANSIAL & PROFITABILITAS
 // ==========================================
 
-export type TripProfitabilityViewMode = 'BY_BUS' | 'BY_JOURNEY_GROUP';
+export type TripProfitabilityViewMode = "BY_BUS" | "BY_JOURNEY_GROUP";
 
 export interface GeneralLedgerFilterParams {
   accountId?: string;
@@ -2688,7 +2783,7 @@ export interface TripBookkeepingLedger {
     totalGrossRevenue: string;
     items: Array<{
       source: string;
-      channel: 'CASHIER_DRAWER' | 'BANK_TRANSFER' | 'UJ_RETURN' | 'ROLLOVER';
+      channel: "CASHIER_DRAWER" | "BANK_TRANSFER" | "UJ_RETURN" | "ROLLOVER";
       amount: string;
       reference?: string;
       isCashDrawer: boolean;
@@ -2747,7 +2842,7 @@ export interface TripProfitabilityDetailResponse {
     id: string;
     spjNo: string;
     vehicleCode: string;
-    role: 'PARENT' | 'REPLACEMENT';
+    role: "PARENT" | "REPLACEMENT";
   }>;
   revenueDetails: Array<{
     source: string;
@@ -2773,7 +2868,7 @@ export interface TripProfitabilityDetailResponse {
 // TAHAP 9: TUTUP BUKU BULANAN (PERIOD CLOSING)
 // ==========================================
 
-export type PeriodCheckStatus = 'PASSED' | 'WARNING' | 'BLOCKED';
+export type PeriodCheckStatus = "PASSED" | "WARNING" | "BLOCKED";
 
 export interface PeriodCloseCheckItemResult {
   checkCode: string;
@@ -2818,23 +2913,27 @@ export interface PeriodClosingFilterParams {
 /**
  * --- MODUL KAS KECIL POOL (PETTY CASH) ---
  */
-export type CashTransactionType = 'DISBURSEMENT' | 'REPLENISHMENT';
-export type CashTransactionStatus = 'DRAFT' | 'SUBMITTED' | 'VERIFIED' | 'REJECTED';
+export type CashTransactionType = "DISBURSEMENT" | "REPLENISHMENT";
+export type CashTransactionStatus =
+  | "DRAFT"
+  | "SUBMITTED"
+  | "VERIFIED"
+  | "REJECTED";
 export type PettyCashCategory =
-  | 'FACILITY_SNACK'
-  | 'STANDBY_CREW'
-  | 'DEADHEAD_INSENTIF'
-  | 'POOL_SUPPLIES'
-  | 'OVERTIME_MEKANIK'
-  | 'OFFICE_CONSUMPTION'
-  | 'OFFICE_TRAVEL'
-  | 'WORKSHOP_EMERGENCY'
-  | 'OTHER';
+  | "FACILITY_SNACK"
+  | "STANDBY_CREW"
+  | "DEADHEAD_INSENTIF"
+  | "POOL_SUPPLIES"
+  | "OVERTIME_MEKANIK"
+  | "OFFICE_CONSUMPTION"
+  | "OFFICE_TRAVEL"
+  | "WORKSHOP_EMERGENCY"
+  | "OTHER";
 
 export interface CashTransaction {
   id: string;
   transactionNo: string;
-  paymentMethod?: 'BANK_TRANSFER' | 'CASH';
+  paymentMethod?: "BANK_TRANSFER" | "CASH";
   cashAccountId?: string;
   cashAccount?: CashAccount;
   bankAccountId?: string;
@@ -2887,7 +2986,7 @@ export interface PettyCashSummary {
 }
 
 export interface CreatePettyCashDisbursementFormData {
-  paymentMethod?: 'BANK_TRANSFER' | 'CASH';
+  paymentMethod?: "BANK_TRANSFER" | "CASH";
   cashAccountId?: string;
   bankAccountId?: string;
   transactionDate: string;
@@ -2910,7 +3009,7 @@ export interface CreatePettyCashReplenishmentFormData {
   cashAccountId: string;
   transactionDate: string;
   amount: string;
-  sourceType: 'BANK' | 'CASH';
+  sourceType: "BANK" | "CASH";
   sourceBankAccountId?: string;
   sourceCashAccountId?: string;
   recipient?: string;
@@ -2929,10 +3028,10 @@ export interface RejectPettyCashFormData {
 export interface PettyCashFilterParams {
   startDate?: string;
   endDate?: string;
-  sortDirection?: 'ASC' | 'DESC';
+  sortDirection?: "ASC" | "DESC";
   type?: CashTransactionType;
   status?: CashTransactionStatus;
-  paymentMethod?: 'BANK_TRANSFER' | 'CASH';
+  paymentMethod?: "BANK_TRANSFER" | "CASH";
   cashAccountId?: string;
   bankAccountId?: string;
   category?: PettyCashCategory;
@@ -2971,7 +3070,7 @@ export interface DashboardSummary {
       code: string;
       name: string;
       balance: string;
-      type: 'CASH' | 'BANK';
+      type: "CASH" | "BANK";
     }>;
   } | null;
   financeAlerts: {
@@ -3000,15 +3099,19 @@ export interface DashboardSummary {
 /**
  * --- TREASURY & FUND TRANSFER TYPES ---
  */
-export type FundTransferStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export type FundTransferStatus =
+  | "PENDING_APPROVAL"
+  | "APPROVED"
+  | "REJECTED"
+  | "CANCELLED";
 
 export type FundTransferType =
-  | 'MAIN_TO_OPS'
-  | 'OPS_TO_OPS'
-  | 'POOL_TO_MAIN'
-  | 'OPS_TO_POOL'
-  | 'MAIN_TO_POOL'
-  | 'OTHER';
+  | "MAIN_TO_OPS"
+  | "OPS_TO_OPS"
+  | "POOL_TO_MAIN"
+  | "OPS_TO_POOL"
+  | "MAIN_TO_POOL"
+  | "OTHER";
 
 export interface FundTransfer {
   id: string;
@@ -3024,6 +3127,7 @@ export interface FundTransfer {
   targetCashAccountId?: string;
   targetCashAccount?: CashAccount;
   amount: string;
+  adminFee?: number;
   purpose: string;
   referenceDoc?: string;
   status: FundTransferStatus;
@@ -3050,6 +3154,7 @@ export interface CreateFundTransferFormData {
   targetBankAccountId?: string;
   targetCashAccountId?: string;
   amount: string;
+  adminFee?: number;
   purpose: string;
   referenceDoc?: string;
 }
@@ -3067,7 +3172,7 @@ export interface StatementLine {
 
 export interface StatementReport {
   account: BankAccount | CashAccount;
-  type: 'BANK' | 'CASH';
+  type: "BANK" | "CASH";
   startDate: string;
   endDate: string;
   openingBalance: string;
@@ -3081,10 +3186,10 @@ export interface StatementReport {
  * --- TRANSACTION TEMPLATES & DOCUMENT RULES ---
  */
 export type TemplateDocumentType =
-  | 'AP_INVOICE'
-  | 'AR_INVOICE'
-  | 'BKK_DISBURSEMENT'
-  | 'BKM_RECEIPT';
+  | "AP_INVOICE"
+  | "AR_INVOICE"
+  | "BKK_DISBURSEMENT"
+  | "BKM_RECEIPT";
 
 export interface TransactionTemplate {
   id: string;
@@ -3136,6 +3241,4 @@ export interface TransactionTemplateFormData {
   isActive?: boolean;
 }
 
-export * from '@/constants/cities';
-
-
+export * from "@/constants/cities";

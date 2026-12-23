@@ -4,11 +4,13 @@ import {
   IsOptional,
   IsString,
   IsBoolean,
+  IsEnum,
   IsArray,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RemittancePaymentMethod } from '../../@models/cashier/cashier.enums';
 import { CreateRemittanceDto } from './create-remittance.dto';
 
 export class CreateSettlementDto {
@@ -17,10 +19,37 @@ export class CreateSettlementDto {
   @IsUUID()
   spjId!: string;
 
-  @ApiProperty({ description: 'ID Akun Kas Pool Kasir penerima fisik kas' })
-  @IsNotEmpty()
+  @ApiPropertyOptional({
+    description: 'ID Akun Kas Pool Kasir penerima fisik kas (wajib jika tunai)',
+  })
+  @IsOptional()
   @IsUUID()
-  cashAccountId!: string;
+  cashAccountId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Metode penerimaan dana: CASH (default) atau BANK_TRANSFER',
+    enum: RemittancePaymentMethod,
+    default: RemittancePaymentMethod.CASH,
+  })
+  @IsOptional()
+  @IsEnum(RemittancePaymentMethod)
+  paymentMethod?: RemittancePaymentMethod;
+
+  @ApiPropertyOptional({
+    description:
+      'ID Rekening Bank Perusahaan penerima transfer non-tunai (wajib jika transfer bank)',
+  })
+  @IsOptional()
+  @IsUUID()
+  bankAccountId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Nomor referensi / bukti transfer bank supir (jika non-tunai)',
+    example: 'TRF-BCA-20261223-0192',
+  })
+  @IsOptional()
+  @IsString()
+  transferReference?: string;
 
   @ApiPropertyOptional({ description: 'Catatan proses penyelesaian kas' })
   @IsOptional()
@@ -38,7 +67,7 @@ export class CreateSettlementDto {
 
   @ApiPropertyOptional({
     description:
-      'Nominal sisa fisik UJ yang diserahkan supir ke kasir pool (Rp)',
+      'Nominal sisa UJ yang dikembalikan supir (tunai/transfer bank) (Rp)',
     example: 900000,
   })
   @IsOptional()
@@ -63,3 +92,4 @@ export class CreateSettlementDto {
   @IsString()
   journalDate?: string;
 }
+

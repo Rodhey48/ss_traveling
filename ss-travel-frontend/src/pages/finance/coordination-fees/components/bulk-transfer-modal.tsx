@@ -75,6 +75,7 @@ export const BulkTransferModal: React.FC<BulkTransferModalProps> = ({
     new Date().toISOString().split('T')[0],
   );
   const [batchRefNumber, setBatchRefNumber] = useState('');
+  const [batchAdminFee, setBatchAdminFee] = useState<number>(0);
   const [batchNotes, setBatchNotes] = useState('');
   const [batchSubmitting, setBatchSubmitting] = useState(false);
   const [copiedAccNumber, setCopiedAccNumber] = useState(false);
@@ -132,6 +133,7 @@ export const BulkTransferModal: React.FC<BulkTransferModalProps> = ({
         bankAccountId: batchBankAccountId,
         referenceNumber: batchRefNumber,
         notes: batchNotes,
+        adminFee: batchAdminFee > 0 ? batchAdminFee : undefined,
       });
 
       toast.success(
@@ -140,6 +142,7 @@ export const BulkTransferModal: React.FC<BulkTransferModalProps> = ({
       onOpenChange(false);
       setBatchRefNumber('');
       setBatchNotes('');
+      setBatchAdminFee(0);
       onSuccess();
     } catch (err: any) {
       const msg = err.response?.data?.message || '';
@@ -373,6 +376,62 @@ export const BulkTransferModal: React.FC<BulkTransferModalProps> = ({
                 )}
               </SelectContent>
             </Select>
+          </div>
+
+          {/* Biaya Admin Transfer Bank (Opsional) */}
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-200 dark:border-amber-800/40 space-y-2">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                Biaya Admin Transfer Bank <span className="text-[10px] text-muted-foreground font-normal">(Opsional)</span>
+              </Label>
+              <span className="text-[10px] font-semibold text-amber-700 bg-amber-100/80 dark:bg-amber-950/60 dark:text-amber-300 px-2 py-0.5 rounded-full">
+                COA 59103 • Beban Admin Transfer
+              </span>
+            </div>
+            <div className="flex gap-2 items-center">
+              <div className="relative flex-1">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                  Rp
+                </span>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="0 (Contoh: 2.500 atau 6.500)"
+                  value={batchAdminFee > 0 ? batchAdminFee.toLocaleString('id-ID') : ''}
+                  onChange={(e) => {
+                    const raw = e.target.value.replace(/\D/g, '');
+                    setBatchAdminFee(raw ? parseInt(raw, 10) : 0);
+                  }}
+                  className="pl-9 h-9 text-xs font-mono font-bold bg-white dark:bg-zinc-900"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 text-xs font-mono"
+                onClick={() => setBatchAdminFee(2500)}
+              >
+                BI-Fast (2.500)
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 text-xs font-mono"
+                onClick={() => setBatchAdminFee(6500)}
+              >
+                Online (6.500)
+              </Button>
+            </div>
+            {batchAdminFee > 0 && (
+              <div className="flex justify-between items-center text-xs font-semibold text-foreground pt-1 border-t border-amber-200/50">
+                <span>Total Penarikan Rekening Bank:</span>
+                <span className="font-mono font-bold text-sm text-amber-700 dark:text-amber-300">
+                  {formatRupiah(selectedTotalAmount + batchAdminFee)}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="space-y-1.5">

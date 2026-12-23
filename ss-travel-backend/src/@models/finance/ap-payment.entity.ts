@@ -90,6 +90,19 @@ export class ApPaymentEntity extends BaseEntity {
   amount!: number;
 
   @Column({
+    type: 'decimal',
+    precision: 15,
+    scale: 2,
+    name: 'admin_fee',
+    default: 0,
+    transformer: {
+      to: (value: number) => value,
+      from: (value: string) => parseFloat(value) || 0,
+    },
+  })
+  adminFee?: number;
+
+  @Column({
     type: 'enum',
     enum: ApPaymentStatus,
     default: ApPaymentStatus.CONFIRMED,

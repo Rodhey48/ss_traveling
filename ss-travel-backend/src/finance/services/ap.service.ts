@@ -783,6 +783,10 @@ export class ApService {
       const journalLines: any[] = [];
       let lineNo = 1;
 
+      const isBankTransfer =
+        dto.paymentMethod === FinancePaymentMethod.BANK_TRANSFER;
+      const adminFee = dto.adminFee ? Number(dto.adminFee) : 0;
+
       // Buat Payment Header
       const payment = manager.create(ApPaymentEntity, {
         paymentNo,
@@ -794,6 +798,7 @@ export class ApService {
         bankAccountId: dto.bankAccountId,
         cashAccountId: dto.cashAccountId,
         amount: dto.amount,
+        adminFee: isBankTransfer && adminFee > 0 ? adminFee : 0,
         status: ApPaymentStatus.CONFIRMED,
         reference: dto.reference,
         notes: dto.notes,
@@ -860,13 +865,35 @@ export class ApService {
         });
       }
 
+      if (adminFee > 0 && isBankTransfer) {
+        const adminFeeAcc = await manager.findOne(AccountEntity, {
+          where: [{ code: '59103' }, { code: '59102' }],
+        });
+        if (adminFeeAcc) {
+          journalLines.push({
+            lineNo: lineNo++,
+            accountId: adminFeeAcc.id,
+            debit: adminFee,
+            credit: 0,
+            description: `Biaya Admin Transfer Bank (${paymentNo})`,
+          });
+        }
+      }
+
+      const totalCreditBank = Number(
+        MoneyHelper.add(
+          dto.amount,
+          adminFee > 0 && isBankTransfer ? adminFee : 0,
+        ),
+      );
+
       // Baris Kredit Jurnal (Kas/Bank)
       journalLines.push({
         lineNo: lineNo++,
         accountId: creditAccountId,
         debit: 0,
-        credit: dto.amount,
-        description: `Pembayaran Utang Vendor via ${paymentAccountDesc}`,
+        credit: totalCreditBank,
+        description: `Pembayaran Utang Vendor via ${paymentAccountDesc}${adminFee > 0 && isBankTransfer ? ` (+ Admin Rp ${adminFee.toLocaleString('id-ID')})` : ''}`,
       });
 
       // Posting Jurnal Pembayaran

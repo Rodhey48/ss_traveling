@@ -24,6 +24,7 @@ import {
   SpjRevenueDeclarationStatus,
   CrewMealPaymentStatus,
   CashAccountEntity,
+  BankAccountEntity,
   AccountEntity,
   ArInvoiceEntity,
   ArInvoiceStatus,
@@ -40,6 +41,7 @@ describe('CashierSettlementService', () => {
   let discrepancyRepo: any;
   let spjRepo: any;
   let cashAccountRepo: any;
+  let bankAccountRepo: any;
   let accountRepo: any;
   let accountingPostingService: any;
   let documentSequenceService: any;
@@ -158,6 +160,7 @@ describe('CashierSettlementService', () => {
         { provide: getRepositoryToken(CrewCashDiscrepancyEntity), useValue: discrepancyRepo },
         { provide: getRepositoryToken(SpjEntity), useValue: spjRepo },
         { provide: getRepositoryToken(CashAccountEntity), useValue: cashAccountRepo },
+        { provide: getRepositoryToken(BankAccountEntity), useValue: bankAccountRepo },
         { provide: getRepositoryToken(AccountEntity), useValue: accountRepo },
         { provide: AccountingPostingService, useValue: accountingPostingService },
         { provide: DocumentSequenceService, useValue: documentSequenceService },
@@ -569,6 +572,94 @@ describe('CashierSettlementService', () => {
       const charterLine = journalArg.lines.find((l: any) => l.accountId === 'acc-charter-id');
       expect(charterLine).toBeDefined();
       expect(charterLine.credit).toBe(12000000);
+    });
+
+    it('harus memproses settlement dengan metode transfer bank perusahaan dan mendebit akun GL bank', async () => {
+      const mockSpj: any = {
+        id: 'spj-bank-01',
+        companyId: 'comp-01',
+        spjNo: 'SPJ/AKP/2612/0002',
+        vehicleId: 'veh-01',
+        operationalStatus: SpjOperationalStatus.COMPLETED,
+        financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT,
+        ujs: [
+          {
+            disbursements: [{ amount: 3000000 }],
+            returns: [{ amount: 500000 }],
+          },
+        ],
+        expenses: [
+          { expenseType: SpjExpenseType.FUEL, amount: 2500000, paymentSource: SpjExpensePaymentSource.UJ },
+        ],
+        revenueDeclarations: [],
+        crewMealPayments: [],
+      };
+
+      const mockBankAccount: any = {
+        id: 'bank-bca-id',
+        bankName: 'BCA',
+        accountName: 'PT SS Travelink Official (Ops AKAP)',
+        accountId: 'acc-bca-gl-id',
+      };
+
+      spjRepo.findOne.mockResolvedValue(mockSpj);
+      remittanceRepo.find.mockResolvedValue([]);
+
+      accountRepo.findOne.mockImplementation(({ where }: any) => {
+        if (where?.id === 'acc-bca-gl-id') {
+          return Promise.resolve({ id: 'acc-bca-gl-id', code: '11121', name: 'Bank BCA Ops AKAP' });
+        }
+        if (where?.id === 'acc-kas-id' || where?.code === '11101') {
+          return Promise.resolve({ id: 'acc-kas-id', code: '11101', name: 'Kas Operasional Pool' });
+        }
+        return Promise.resolve(null);
+      });
+
+      dataSource.transaction.mockImplementation(async (cb: any) => {
+        const mockManager = {
+          findOne: jest.fn().mockImplementation((entityClass) => {
+            if (entityClass === SpjEntity) return Promise.resolve(mockSpj);
+            if (entityClass === BankAccountEntity) return Promise.resolve(mockBankAccount);
+            if (entityClass === CashAccountEntity) return Promise.resolve(null);
+            if (entityClass === CrewCashSettlementEntity) return Promise.resolve(null);
+            return Promise.resolve(null);
+          }),
+          find: jest.fn().mockResolvedValue([]),
+          create: jest.fn((_, dto) => ({ id: 'mock-settle-id', ...dto })),
+          save: jest.fn((e) => Promise.resolve({ id: e.id || 'mock-settle-id', ...e })),
+          createQueryBuilder: jest.fn(() => ({
+            update: jest.fn().mockReturnThis(),
+            set: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({ affected: 1 }),
+          })),
+        };
+        return cb(mockManager);
+      });
+
+      const result = await service.processSettlement(
+        {
+          spjId: 'spj-bank-01',
+          bankAccountId: 'bank-bca-id',
+          paymentMethod: RemittancePaymentMethod.BANK_TRANSFER,
+          transferReference: 'TRF-MBANKING-DRV-001',
+          ujReturnAmount: 500000,
+        },
+        'cashier-user-id',
+      );
+
+      expect(result).toBeDefined();
+      expect(result.status).toBe(CrewCashSettlementStatus.VERIFIED);
+      expect(result.notes).toContain('Diterima via Transfer Bank BCA');
+      expect(result.notes).toContain('TRF-MBANKING-DRV-001');
+
+      expect(accountingPostingService.postJournal).toHaveBeenCalled();
+      const journalArg = accountingPostingService.postJournal.mock.calls[0][0];
+      const bankLine = journalArg.lines.find((l: any) => l.accountId === 'acc-bca-gl-id');
+      expect(bankLine).toBeDefined();
+      expect(bankLine.debit).toBe(500000);
+      expect(bankLine.description).toContain('Penerimaan transfer rekening Bank BCA');
+      expect(bankLine.description).toContain('TRF-MBANKING-DRV-001');
     });
 
     it('harus menggunakan journalDate dari DTO jika diberikan oleh kasir (Matching Principle)', async () => {

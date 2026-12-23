@@ -269,25 +269,11 @@ export class CoordinationFeesService {
 
       // JIKA TIKET 0 (misal leg arah sebaliknya belum ada tiket yang terjual):
       if (ticketCount <= 0) {
-        if (feeEntity && feeEntity.status === SpjCoordinationFeeStatus.UNPAID) {
-          if (feeEntity.journalId) {
-            try {
-              await this.journalReversalService.reverseJournal(
-                feeEntity.journalId,
-                {
-                  reason: `Pembatalan Akrual Uang Koordinasi Rute ${leg.origin}-${leg.destination} (0 Tiket Terjual) SPJ ${spj.spjNo}`,
-                },
-                userId,
-                undefined,
-                true,
-              );
-            } catch (err) {
-              console.error(
-                'Error reversing coordination fee journal on zero tickets:',
-                err,
-              );
-            }
-          }
+        if (
+          feeEntity &&
+          feeEntity.status === SpjCoordinationFeeStatus.UNPAID &&
+          !feeEntity.journalId
+        ) {
           await this.spjFeeRepo.remove(feeEntity);
         }
         continue;
@@ -341,6 +327,7 @@ export class CoordinationFeesService {
       // Jurnal Akrual GL Beban Koordinasi Lapangan (52105 vs 22102) HANYA diterbitkan saat Kasir Pool Settlement (SETTLED).
       // Selama status SPJ masih IN_PROGRESS, COMPLETED, PENDING_SETTLEMENT, atau UNDER_REVIEW:
       // Seluruh angka dihitung dinamis di draf tabel tanpa mempolusi GL sebelum closing resmi.
+      // Jika data sudah memiliki journalId (misal dari transaksi lama), dibiarkan apa adanya dan terkunci GL.
       const isSettled = spj.financialStatus === SpjFinancialStatus.SETTLED;
 
       if (!feeEntity) {
@@ -359,75 +346,25 @@ export class CoordinationFeesService {
           notes,
         });
       } else {
-        // Jika belum SETTLED namun ada jurnal lama (prematur dari sistem lama saat bus tiba),
-        // otomatis balikkan jurnal tersebut agar GL bersih dan ditunda ke Kasir Settlement
-        if (
-          !isSettled &&
-          feeEntity.status === SpjCoordinationFeeStatus.UNPAID &&
-          feeEntity.journalId
-        ) {
-          try {
-            await this.journalReversalService.reverseJournal(
-              feeEntity.journalId,
-              {
-                reason: `Penundaan Jurnal Uang Koordinasi SPJ ${spj.spjNo} ke Rekonsiliasi Kasir Pool (Deferred Settlement Posting)`,
-              },
-              userId,
-              undefined,
-              true, // allowOperationalReversal
-            );
-            feeEntity.journalId = undefined;
-          } catch (revErr) {
-            console.error(
-              'Error reversing premature coordination fee accrual journal:',
-              revErr,
-            );
+        // Jika belum memiliki jurnal GL, perbarui data kalkulasi dinamis
+        if (!feeEntity.journalId) {
+          feeEntity.origin = leg.origin;
+          feeEntity.destination = leg.destination;
+          feeEntity.ticketCount = ticketCount;
+          feeEntity.feePerPax = feePerPax;
+          feeEntity.totalFee = totalFee;
+          feeEntity.notes = notes;
+          if (rule?.coordinatorId) {
+            feeEntity.coordinatorId = rule.coordinatorId;
           }
-        }
-
-        // Jika perjalanan sudah SETTLED, tagihan UNPAID, nominal berubah, dan ada jurnal lama:
-        // Balikkan jurnal lama secara otomatis agar GL tetap sinkron
-        if (
-          isSettled &&
-          feeEntity.status === SpjCoordinationFeeStatus.UNPAID &&
-          feeEntity.journalId &&
-          Number(feeEntity.totalFee) !== totalFee
-        ) {
-          try {
-            await this.journalReversalService.reverseJournal(
-              feeEntity.journalId,
-              {
-                reason: `Revisi Uang Koordinasi SPJ ${spj.spjNo} dari ${feeEntity.ticketCount} Pax (Rp ${Number(feeEntity.totalFee).toLocaleString('id-ID')}) ke ${ticketCount} Pax (Rp ${totalFee.toLocaleString('id-ID')})`,
-              },
-              userId,
-              undefined,
-              true, // allowOperationalReversal
-            );
-            feeEntity.journalId = undefined;
-          } catch (revErr) {
-            console.error(
-              'Error reversing outdated coordination fee accrual journal:',
-              revErr,
-            );
+          if (rule?.coordinatorUserId) {
+            feeEntity.coordinatorUserId = rule.coordinatorUserId;
           }
-        }
-
-        feeEntity.origin = leg.origin;
-        feeEntity.destination = leg.destination;
-        feeEntity.ticketCount = ticketCount;
-        feeEntity.feePerPax = feePerPax;
-        feeEntity.totalFee = totalFee;
-        feeEntity.notes = notes;
-        if (rule?.coordinatorId) {
-          feeEntity.coordinatorId = rule.coordinatorId;
-        }
-        if (rule?.coordinatorUserId) {
-          feeEntity.coordinatorUserId = rule.coordinatorUserId;
         }
       }
 
       // Otomasi Jurnal Akrual Beban Koordinasi Lapangan (Matching Principle)
-      // HANYA dijalankan jika SPJ sudah resmi SETTLED di Meja Kasir Pool
+      // HANYA dijalankan jika SPJ sudah resmi SETTLED di Meja Kasir Pool dan belum ber-jurnal
       if (
         isSettled &&
         totalFee > 0 &&
@@ -491,20 +428,9 @@ export class CoordinationFeesService {
       });
 
       for (const obs of obsoleteFees) {
-        if (obs.journalId) {
-          try {
-            await this.journalReversalService.reverseJournal(
-              obs.journalId,
-              {
-                reason: `Pembersihan Akrual Uang Koordinasi Obsolete SPJ ${spj.spjNo}`,
-              },
-              userId,
-            );
-          } catch (err) {
-            console.error('Error reversing obsolete fee journal:', err);
-          }
+        if (!obs.journalId) {
+          await this.spjFeeRepo.remove(obs);
         }
-        await this.spjFeeRepo.remove(obs);
       }
     }
 
@@ -782,28 +708,53 @@ export class CoordinationFeesService {
       });
 
       let journalId: string;
+      const adminFee = dto.adminFee ? Number(dto.adminFee) : 0;
+      const isBank = !!(bankAccount && bankAccount.accountId);
+      const adminFeeAcc =
+        adminFee > 0 && isBank
+          ? await manager.findOne(AccountEntity, {
+              where: [{ code: '59103' }, { code: '59102' }],
+            })
+          : null;
+
       if (existingEvent && existingEvent.journalEntryId) {
         journalId = existingEvent.journalEntryId;
       } else {
+        const lines: any[] = [
+          {
+            accountId: payableAcc.id,
+            debit: totalAmount,
+            credit: 0,
+            description: `Pelunasan Utang Koordinasi Lapangan Rute ${dto.origin}-${dto.destination} (${batchNo})`,
+          },
+        ];
+
+        if (adminFee > 0 && isBank && adminFeeAcc) {
+          lines.push({
+            accountId: adminFeeAcc.id,
+            debit: adminFee,
+            credit: 0,
+            description: `Biaya Admin Transfer Bank (${batchNo})`,
+          });
+        }
+
+        const totalCreditBank = Number(
+          MoneyHelper.add(totalAmount, adminFee > 0 && isBank ? adminFee : 0),
+        );
+
+        lines.push({
+          accountId: targetCreditAccountId,
+          debit: 0,
+          credit: totalCreditBank,
+          description: `Pengeluaran ${paymentSourceLabel} untuk Fee Koordinasi Gelondongan${adminFee > 0 && isBank ? ` (+ Admin Rp ${adminFee.toLocaleString('id-ID')})` : ''}`,
+        });
+
         const jv = await this.accountingPostingService.postJournal(
           {
             journalDate: dto.paymentDate,
             sourceType: JournalSourceType.BANK_TRANSACTION,
             description: `Pembayaran Gelondongan Fee Koordinasi Rute ${dto.origin}-${dto.destination} (${batchNo}) - ${totalSpjs} SPJ / ${totalTickets} Tiket`,
-            lines: [
-              {
-                accountId: payableAcc.id,
-                debit: totalAmount,
-                credit: 0,
-                description: `Pelunasan Utang Koordinasi Lapangan Rute ${dto.origin}-${dto.destination} (${batchNo})`,
-              },
-              {
-                accountId: targetCreditAccountId,
-                debit: 0,
-                credit: totalAmount,
-                description: `Pengeluaran ${paymentSourceLabel} untuk Fee Koordinasi Gelondongan`,
-              },
-            ],
+            lines,
             idempotencyKey,
           },
           userId,
@@ -828,6 +779,7 @@ export class CoordinationFeesService {
         totalSpjs,
         totalTickets,
         totalAmount,
+        adminFee: adminFee > 0 && isBank ? adminFee : 0,
         paymentDate: dto.paymentDate,
         bankAccountId: dto.bankAccountId,
         referenceNumber: dto.referenceNumber,
@@ -1111,97 +1063,10 @@ export class CoordinationFeesService {
       MoneyHelper.mul(MoneyHelper.toAmount(fee.feePerPax), fee.ticketCount),
     );
 
-    const isTripFinalized =
-      fee.spj?.operationalStatus === SpjOperationalStatus.COMPLETED;
-
-    // Jika SPJ sudah COMPLETED dan ada jurnal akrual lama yang nominalnya berubah:
-    if (
-      isTripFinalized &&
-      fee.journalId &&
-      Number(fee.totalFee) !== calculatedTotal
-    ) {
-      try {
-        await this.journalReversalService.reverseJournal(
-          fee.journalId,
-          {
-            reason: `Revisi Manual Uang Koordinasi SPJ ${fee.spj?.spjNo || ''} dari Rp ${Number(fee.totalFee).toLocaleString('id-ID')} ke Rp ${calculatedTotal.toLocaleString('id-ID')}`,
-          },
-          userId,
-          undefined,
-          true,
-        );
-        fee.journalId = undefined;
-      } catch (revErr) {
-        console.error(
-          'Error reversing journal on coordination fee edit:',
-          revErr,
-        );
-      }
-    }
-
+    // Di bawah prinsip Deferred Settlement Posting, penyesuaian uang koordinasi pada form SPJ Finance
+    // hanya beroperasi saat status draf/review (belum SETTLED). Jurnal akrual GL (52105 vs 22102)
+    // ditunda secara tertib hingga Kasir Pool melakukan Settlement.
     fee.totalFee = calculatedTotal;
-
-    // Jika SPJ COMPLETED, posting jurnal baru jika belum ada
-    if (isTripFinalized && calculatedTotal > 0 && !fee.journalId && fee.spj) {
-      const accounts = await this.accountRepo.find({
-        where: { code: In(['52105', '22102']) },
-      });
-      const expenseAcc = accounts.find((a) => a.code === '52105');
-      const payableAcc = accounts.find((a) => a.code === '22102');
-
-      if (expenseAcc && payableAcc) {
-        const effectiveJournalDate = fee.spj.operationallyCompletedAt
-          ? new Date(fee.spj.operationallyCompletedAt)
-              .toISOString()
-              .split('T')[0]
-          : fee.spj.issuedAt
-            ? new Date(fee.spj.issuedAt).toISOString().split('T')[0]
-            : new Date().toISOString().split('T')[0];
-
-        try {
-          const jv = await this.accountingPostingService.postJournal(
-            {
-              journalDate: effectiveJournalDate,
-              sourceType: JournalSourceType.SPJ,
-              sourceId: fee.spj.id,
-              description: `Akrual Beban Koordinasi Lapangan (${fee.ticketCount} Pax @ Rp ${fee.feePerPax.toLocaleString('id-ID')}) SPJ ${fee.spj.spjNo}`,
-              lines: [
-                {
-                  accountId: expenseAcc.id,
-                  debit: calculatedTotal,
-                  credit: 0,
-                  description: `Beban Koordinasi Lapangan Rute ${fee.origin}-${fee.destination} SPJ ${fee.spj.spjNo}`,
-                  tripId: fee.spj.id,
-                  vehicleId: fee.spj.vehicleId,
-                  businessUnitId: fee.spj.businessUnitId,
-                  profitCenterId: fee.spj.profitCenterId,
-                  costCenterId: fee.spj.costCenterId,
-                },
-                {
-                  accountId: payableAcc.id,
-                  debit: 0,
-                  credit: calculatedTotal,
-                  description: `Utang Koordinasi Lapangan Rute ${fee.origin}-${fee.destination} SPJ ${fee.spj.spjNo}`,
-                  tripId: fee.spj.id,
-                  vehicleId: fee.spj.vehicleId,
-                  businessUnitId: fee.spj.businessUnitId,
-                  profitCenterId: fee.spj.profitCenterId,
-                  costCenterId: fee.spj.costCenterId,
-                },
-              ],
-              idempotencyKey: `SPJ-KOR-ACCRUAL-${fee.spj.id}-${fee.id}-${Date.now()}`,
-            },
-            userId,
-          );
-          fee.journalId = jv.id;
-        } catch (err) {
-          console.error(
-            'Error posting accrual journal on manual fee update:',
-            err,
-          );
-        }
-      }
-    }
 
     const saved = await this.spjFeeRepo.save(fee);
     return (await this.spjFeeRepo.findOne({

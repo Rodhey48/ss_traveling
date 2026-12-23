@@ -67,6 +67,15 @@ export class CashTransactionEntity extends BaseEntity {
   @Column({ type: 'numeric', precision: 20, scale: 2 })
   amount!: string;
 
+  @Column({
+    type: 'numeric',
+    precision: 15,
+    scale: 2,
+    name: 'admin_fee',
+    default: '0.00',
+  })
+  adminFee?: string;
+
   @Column({ type: 'varchar', length: 150 })
   recipient!: string; // Penerima dana (misal: "Driver Standby Budi", "Toko Sembako Makmur", "Warung Bu Siti")
 

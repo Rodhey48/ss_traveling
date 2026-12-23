@@ -1057,8 +1057,16 @@ export class ArService {
       );
     }
 
+    const adminFee = dto.adminFee ? Number(dto.adminFee) : 0;
+    const adminFeeAcc =
+      adminFee > 0
+        ? await this.accountRepo.findOne({
+            where: [{ code: '59103' }, { code: '59102' }],
+          })
+        : null;
+
     return await this.dataSource.transaction(async (manager) => {
-      const journalLines = [
+      const journalLines: any[] = [
         {
           lineNo: 1,
           accountId: expenseAccount.id,
@@ -1070,18 +1078,35 @@ export class ArService {
           businessUnitId: spj.businessUnitId,
           costCenterId: spj.costCenterId,
         },
-        {
+      ];
+
+      if (adminFee > 0 && adminFeeAcc) {
+        journalLines.push({
           lineNo: 2,
-          accountId: creditAccountId,
-          debit: 0,
-          credit: dto.amount,
-          description: `Transfer Bank Cashback ${dto.recipientName} (${bankAccount.accountName || bankAccount.bankName})`,
+          accountId: adminFeeAcc.id,
+          debit: adminFee,
+          credit: 0,
+          description: `Biaya Admin Transfer Bank Cashback (${dto.recipientName})`,
           tripId: spj.id,
           vehicleId: spj.vehicleId,
           businessUnitId: spj.businessUnitId,
           costCenterId: spj.costCenterId,
-        },
-      ];
+        });
+      }
+
+      const totalCreditBank = Number(MoneyHelper.add(dto.amount, adminFee));
+
+      journalLines.push({
+        lineNo: journalLines.length + 1,
+        accountId: creditAccountId,
+        debit: 0,
+        credit: totalCreditBank,
+        description: `Transfer Bank Cashback ${dto.recipientName} (${bankAccount.accountName || bankAccount.bankName})${adminFee > 0 ? ` (+ Admin Rp ${adminFee.toLocaleString('id-ID')})` : ''}`,
+        tripId: spj.id,
+        vehicleId: spj.vehicleId,
+        businessUnitId: spj.businessUnitId,
+        costCenterId: spj.costCenterId,
+      });
 
       const targetBankText =
         dto.recipientBankName && dto.recipientAccountNumber

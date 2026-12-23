@@ -48,6 +48,7 @@ export default function DisburseUjModal({
   const [paymentMethod, setPaymentMethod] = useState<SpjPaymentMethod>('CASH');
   const [cashAccountId, setCashAccountId] = useState('');
   const [bankAccountId, setBankAccountId] = useState('');
+  const [adminFee, setAdminFee] = useState<number>(0);
   const [receiptRef, setReceiptRef] = useState('');
   const [notes, setNotes] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -81,6 +82,7 @@ export default function DisburseUjModal({
         paymentMethod,
         cashAccountId: paymentMethod === 'CASH' ? cashAccountId : undefined,
         bankAccountId: paymentMethod === 'BANK_TRANSFER' ? bankAccountId : undefined,
+        adminFee: paymentMethod === 'BANK_TRANSFER' && adminFee > 0 ? adminFee : undefined,
         receiptRef,
         notes,
       });
@@ -88,6 +90,7 @@ export default function DisburseUjModal({
       setConfirmOpen(false);
       onOpenChange(false);
       setAmount('');
+      setAdminFee(0);
       setReceiptRef('');
       setNotes('');
       onSuccess();
@@ -183,21 +186,71 @@ export default function DisburseUjModal({
                 </Select>
               </div>
             ) : (
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-foreground">Rekening Bank Sumber</Label>
-                <Select value={bankAccountId} onValueChange={setBankAccountId}>
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder="Pilih Rekening Bank" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {bankAccounts.map((b) => (
-                      <SelectItem key={b.id} value={b.id}>
-                        {b.bankName} - {b.accountNumber} ({b.accountName})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium text-foreground">Rekening Bank Sumber</Label>
+                  <Select value={bankAccountId} onValueChange={setBankAccountId}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Pilih Rekening Bank" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {bankAccounts.map((b) => (
+                        <SelectItem key={b.id} value={b.id}>
+                          {b.bankName} - {b.accountNumber} ({b.accountName})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Biaya Admin Transfer Bank (Opsional) */}
+                <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold text-blue-950 dark:text-blue-100 flex items-center gap-1.5">
+                      Biaya Admin Transfer Bank <span className="text-[10px] text-muted-foreground font-normal">(Opsional)</span>
+                    </Label>
+                    <span className="text-[10px] font-semibold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-full">
+                      COA 59103 • Beban Admin
+                    </span>
+                  </div>
+                  <div className="flex gap-2 items-center">
+                    <div className="relative flex-1">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                        Rp
+                      </span>
+                      <Input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0 (Contoh: 2.500)"
+                        value={adminFee > 0 ? adminFee.toLocaleString('id-ID') : ''}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/\D/g, '');
+                          setAdminFee(raw ? parseInt(raw, 10) : 0);
+                        }}
+                        className="pl-9 h-9 text-xs font-mono font-bold bg-white dark:bg-zinc-900"
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-9 text-xs font-mono"
+                      onClick={() => setAdminFee(2500)}
+                    >
+                      BI-Fast (2.500)
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-9 text-xs font-mono"
+                      onClick={() => setAdminFee(6500)}
+                    >
+                      Online (6.500)
+                    </Button>
+                  </div>
+                </div>
+              </>
             )}
 
             <div className="space-y-1.5">

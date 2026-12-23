@@ -84,6 +84,14 @@ export class CreateApPaymentDto {
   @IsOptional()
   notes?: string;
 
+  @ApiPropertyOptional({
+    description: 'Biaya admin transfer bank (opsional)',
+    example: 2500,
+  })
+  @IsOptional()
+  @IsNumber()
+  adminFee?: number;
+
   @ApiProperty({ type: [ApAllocationInputDto] })
   @IsArray()
   @ValidateNested({ each: true })

@@ -394,12 +394,31 @@ export class CrewSettlementsService {
       (p) => p.spjId && p.spjId === payments[0]?.spjId,
     );
 
+    const adminFee = dto.adminFee ? Number(dto.adminFee) : 0;
+    if (adminFee > 0 && isBank) {
+      const adminFeeAcc = await this.accountRepo.findOne({
+        where: [{ code: '59103' }, { code: '59102' }],
+      });
+      if (adminFeeAcc) {
+        journalLines.push({
+          accountId: adminFeeAcc.id,
+          debit: adminFee,
+          credit: 0,
+          description: `Biaya Admin Transfer Bank Kompensasi Kru (${batchNo})`,
+        });
+      }
+    }
+
+    const totalCreditBank = Number(
+      MoneyHelper.add(totalAmount, adminFee > 0 && isBank ? adminFee : 0),
+    );
+
     // Baris Kredit Bank
     journalLines.push({
       accountId: targetCreditAccountId,
       debit: 0,
-      credit: Number(totalAmount),
-      description: `Pembayaran Kompensasi Hak Kru (${batchNo}) via ${paymentSourceLabel}${dto.referenceNumber ? ` [Ref: ${dto.referenceNumber}]` : ''}`,
+      credit: totalCreditBank,
+      description: `Pembayaran Kompensasi Hak Kru (${batchNo}) via ${paymentSourceLabel}${dto.referenceNumber ? ` [Ref: ${dto.referenceNumber}]` : ''}${adminFee > 0 && isBank ? ` (+ Admin Rp ${adminFee.toLocaleString('id-ID')})` : ''}`,
       tripId: allSameTrip ? payments[0].spjId : undefined,
       vehicleId: allSameTrip ? firstSpj?.vehicleId : undefined,
       businessUnitId: allSameBu ? firstSpj?.businessUnitId : undefined,
@@ -441,7 +460,8 @@ export class CrewSettlementsService {
       }
 
       // 2. Update status masing-masing record menjadi PAID
-      for (const pay of payments) {
+      for (let i = 0; i < payments.length; i++) {
+        const pay = payments[i];
         pay.status = CrewMealPaymentStatus.PAID;
         pay.paidAt = new Date(dto.paymentDate);
         pay.paidBy = userId;
@@ -451,9 +471,11 @@ export class CrewSettlementsService {
         if (isBank) {
           pay.bankAccountId = dto.bankAccountId;
           pay.cashAccountId = undefined;
+          pay.adminFee = i === 0 && adminFee > 0 ? adminFee.toString() : '0.00';
         } else {
           pay.cashAccountId = dto.bankAccountId;
           pay.bankAccountId = undefined;
+          pay.adminFee = '0.00';
         }
         pay.receiptRef = batchNo;
         if (dto.notes) {

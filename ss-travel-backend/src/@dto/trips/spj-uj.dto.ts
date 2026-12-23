@@ -59,6 +59,14 @@ export class CreateSpjUjDisbursementDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Biaya administrasi transfer bank (BI-Fast / Realtime Online) - Opsional jika transfer bank',
+    example: 2500,
+  })
+  @IsOptional()
+  adminFee?: number;
 }
 
 export class CreateSpjUjReturnDto {

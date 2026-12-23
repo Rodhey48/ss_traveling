@@ -83,6 +83,7 @@ export default function CrewSettlementsPage() {
 
   // Form states in Payment Modal
   const [selectedBankId, setSelectedBankId] = useState<string>('');
+  const [adminFee, setAdminFee] = useState<number>(0);
   const [paymentDate, setPaymentDate] = useState<string>(
     new Date().toISOString().split('T')[0],
   );
@@ -302,6 +303,7 @@ export default function CrewSettlementsPage() {
     const defaultBank = wisataBank || akapBank || bankAccounts[0];
 
     setSelectedBankId(defaultBank?.id || '');
+    setAdminFee(0);
     setPaymentDate(new Date().toISOString().split('T')[0]);
     setReferenceNumber('');
     setPaymentNotes('');
@@ -323,6 +325,7 @@ export default function CrewSettlementsPage() {
         paymentDate,
         referenceNumber: referenceNumber || undefined,
         notes: paymentNotes || undefined,
+        adminFee: adminFee > 0 ? adminFee : undefined,
       });
 
       toast.success(
@@ -330,6 +333,7 @@ export default function CrewSettlementsPage() {
       );
       setPaymentModalOpen(false);
       setSelectedIds([]);
+      setAdminFee(0);
       loadData();
 
       handleOpenBatchDetail(res.batchNo);
@@ -614,6 +618,8 @@ export default function CrewSettlementsPage() {
         cashAccounts={cashAccounts}
         selectedBankId={selectedBankId}
         setSelectedBankId={setSelectedBankId}
+        adminFee={adminFee}
+        setAdminFee={setAdminFee}
         paymentDate={paymentDate}
         setPaymentDate={setPaymentDate}
         referenceNumber={referenceNumber}

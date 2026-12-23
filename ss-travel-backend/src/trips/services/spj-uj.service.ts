@@ -255,6 +255,68 @@ export class SpjUjService {
               )?.crew?.name ||
               'Kru';
 
+            const adminFee = dto.adminFee ? Number(dto.adminFee) : 0;
+            const isBankTransfer =
+              dto.paymentMethod === SpjPaymentMethod.BANK_TRANSFER;
+            if (adminFee > 0 && isBankTransfer) {
+              savedDisbursement.adminFee = adminFee.toString();
+              await this.disbRepo.save(savedDisbursement);
+            }
+
+            const adminFeeAcc =
+              adminFee > 0 && isBankTransfer
+                ? await this.accountRepo.findOne({
+                    where: [{ code: '59103' }, { code: '59102' }],
+                  })
+                : null;
+
+            const lines: any[] = [
+              {
+                accountId: ujExpenseAcc.id,
+                debit: numAmount,
+                credit: 0,
+                description: `Uang Muka Operasional UJ SPJ ${spj?.spjNo || spjId}: ${crewName}`,
+                tripId: spj?.id,
+                vehicleId: spj?.vehicleId,
+                businessUnitId: spj?.businessUnitId,
+                profitCenterId: spj?.profitCenterId,
+                costCenterId: spj?.costCenterId,
+              },
+            ];
+
+            if (adminFee > 0 && isBankTransfer && adminFeeAcc) {
+              lines.push({
+                accountId: adminFeeAcc.id,
+                debit: adminFee,
+                credit: 0,
+                description: `Biaya Admin Transfer Bank Pencairan UJ SPJ ${spj?.spjNo || spjId}`,
+                tripId: spj?.id,
+                vehicleId: spj?.vehicleId,
+                businessUnitId: spj?.businessUnitId,
+                profitCenterId: spj?.profitCenterId,
+                costCenterId: spj?.costCenterId,
+              });
+            }
+
+            const totalCreditBank = Number(
+              MoneyHelper.add(
+                numAmount,
+                adminFee > 0 && isBankTransfer ? adminFee : 0,
+              ),
+            );
+
+            lines.push({
+              accountId: creditAccountId,
+              debit: 0,
+              credit: totalCreditBank,
+              description: `Pengeluaran ${paymentSourceLabel} Modal UJ SPJ ${spj?.spjNo || spjId}${adminFee > 0 && isBankTransfer ? ` (+ Admin Rp ${adminFee.toLocaleString('id-ID')})` : ''}`,
+              tripId: spj?.id,
+              vehicleId: spj?.vehicleId,
+              businessUnitId: spj?.businessUnitId,
+              profitCenterId: spj?.profitCenterId,
+              costCenterId: spj?.costCenterId,
+            });
+
             await this.accountingPostingService.postJournal(
               {
                 journalDate: new Date().toISOString().split('T')[0],
@@ -264,30 +326,7 @@ export class SpjUjService {
                     : JournalSourceType.CASH_TRANSACTION,
                 sourceId: savedDisbursement.id,
                 description: `Pencairan UJ (${dto.disbursementType || 'INITIAL'}) SPJ ${spj?.spjNo || spjId} - ${crewName} via ${paymentSourceLabel}`,
-                lines: [
-                  {
-                    accountId: ujExpenseAcc.id,
-                    debit: numAmount,
-                    credit: 0,
-                    description: `Uang Muka Operasional UJ SPJ ${spj?.spjNo || spjId}: ${crewName}`,
-                    tripId: spj?.id,
-                    vehicleId: spj?.vehicleId,
-                    businessUnitId: spj?.businessUnitId,
-                    profitCenterId: spj?.profitCenterId,
-                    costCenterId: spj?.costCenterId,
-                  },
-                  {
-                    accountId: creditAccountId,
-                    debit: 0,
-                    credit: numAmount,
-                    description: `Pengeluaran ${paymentSourceLabel} Modal UJ SPJ ${spj?.spjNo || spjId}`,
-                    tripId: spj?.id,
-                    vehicleId: spj?.vehicleId,
-                    businessUnitId: spj?.businessUnitId,
-                    profitCenterId: spj?.profitCenterId,
-                    costCenterId: spj?.costCenterId,
-                  },
-                ],
+                lines,
                 idempotencyKey: `UJ-DISBURSE-${savedDisbursement.id}`,
               },
               userId,

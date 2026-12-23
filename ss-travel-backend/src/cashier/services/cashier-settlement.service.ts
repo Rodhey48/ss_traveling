@@ -28,6 +28,7 @@ import {
   CrewMealPaymentStatus,
   SpjExpensePaymentSource,
   CashAccountEntity,
+  BankAccountEntity,
   AccountEntity,
   JournalSourceType,
   ArInvoiceEntity,
@@ -39,6 +40,7 @@ import {
   CrewAssignmentRole,
   SpjPaymentMethod,
   SpjRevenueDeclarationType,
+  RemittancePaymentMethod,
 } from '../../@models';
 import { AccountingPostingService } from '../../finance/services/accounting-posting.service';
 import { DocumentSequenceService } from '../../finance/services/document-sequence.service';
@@ -570,21 +572,59 @@ export class CashierSettlementService {
         );
       }
 
-      // Validasi Akun Kas Pool Kasir
-      const cashAccount = await manager.findOne<CashAccountEntity>(
-        CashAccountEntity,
-        {
-          where: { id: dto.cashAccountId },
-          relations: ['account'],
-        },
-      );
-      if (!cashAccount) {
-        throw new NotFoundException(
-          `Kas akun pool '${dto.cashAccountId}' tidak ditemukan.`,
+      // Validasi Akun Penerima (Kas Pool atau Rekening Bank Perusahaan)
+      const targetAccountId = dto.bankAccountId || dto.cashAccountId;
+      if (!targetAccountId) {
+        throw new BadRequestException(
+          'Pilih akun kas pool atau rekening bank perusahaan penerima.',
         );
       }
 
-      // 0. Simpan Pengembalian Sisa Fisik UJ jika dikirim dalam payload
+      let cashAccount: CashAccountEntity | null = null;
+      let bankAccount: BankAccountEntity | null = null;
+
+      if (
+        dto.bankAccountId ||
+        dto.paymentMethod === RemittancePaymentMethod.BANK_TRANSFER
+      ) {
+        bankAccount = await manager.findOne<BankAccountEntity>(
+          BankAccountEntity,
+          {
+            where: { id: targetAccountId },
+            relations: ['account'],
+          },
+        );
+      }
+
+      if (!bankAccount) {
+        cashAccount = await manager.findOne<CashAccountEntity>(
+          CashAccountEntity,
+          {
+            where: { id: targetAccountId },
+            relations: ['account'],
+          },
+        );
+      }
+
+      if (!bankAccount && !cashAccount) {
+        bankAccount = await manager.findOne<BankAccountEntity>(
+          BankAccountEntity,
+          {
+            where: { id: targetAccountId },
+            relations: ['account'],
+          },
+        );
+      }
+
+      if (!cashAccount && !bankAccount) {
+        throw new NotFoundException(
+          `Akun kas pool atau rekening bank penerima '${targetAccountId}' tidak ditemukan.`,
+        );
+      }
+
+      const isBank = Boolean(bankAccount);
+
+      // 0. Simpan Pengembalian Sisa UJ (Tunai ke Kasir / Transfer Bank Perusahaan)
       if (dto.ujReturnAmount && Number(dto.ujReturnAmount) > 0) {
         const uj = await manager.findOne(SpjUjEntity, {
           where: { spjId: spj.id },
@@ -601,11 +641,20 @@ export class CashierSettlementService {
             spjUjId: uj.id,
             crewAssignmentId: defaultDriver?.id,
             amount: retAmount,
-            paymentMethod: SpjPaymentMethod.CASH,
-            cashAccountId: dto.cashAccountId,
+            paymentMethod: isBank
+              ? SpjPaymentMethod.BANK_TRANSFER
+              : SpjPaymentMethod.CASH,
+            cashAccountId: cashAccount ? cashAccount.id : undefined,
+            bankAccountId: bankAccount ? bankAccount.id : undefined,
             receivedBy: cashierId,
-            receiptRef: `RET-UJ/${spj.spjNo}`,
-            notes: 'Pengembalian sisa fisik UJ di meja kasir pool',
+            receiptRef: dto.transferReference
+              ? `TRF/${dto.transferReference}`
+              : isBank
+                ? `TRF-UJ/${spj.spjNo}`
+                : `RET-UJ/${spj.spjNo}`,
+            notes: isBank
+              ? `Pengembalian sisa UJ via transfer rekening ${bankAccount?.bankName || 'Bank'}${dto.transferReference ? ' (Ref: ' + dto.transferReference + ')' : ''}`
+              : 'Pengembalian sisa fisik UJ di meja kasir pool',
           });
 
           await manager.save(ujReturn);
@@ -628,6 +677,28 @@ export class CashierSettlementService {
       const periodKey = this.getPeriodKey(new Date());
       if (dto.remittances && dto.remittances.length > 0) {
         for (const remDto of dto.remittances) {
+          const isRemBank =
+            remDto.paymentMethod === RemittancePaymentMethod.BANK_TRANSFER ||
+            (!remDto.paymentMethod && isBank);
+
+          let remBank = bankAccount;
+          if (isRemBank && remDto.bankAccountId) {
+            remBank =
+              (await manager.findOne<BankAccountEntity>(BankAccountEntity, {
+                where: { id: remDto.bankAccountId },
+                relations: ['account'],
+              })) || bankAccount;
+          }
+
+          let remCash = cashAccount;
+          if (!isRemBank && remDto.cashAccountId) {
+            remCash =
+              (await manager.findOne<CashAccountEntity>(CashAccountEntity, {
+                where: { id: remDto.cashAccountId },
+                relations: ['account'],
+              })) || cashAccount;
+          }
+
           const remNo =
             await this.documentSequenceService.getNextDocumentNumber(
               'REMITTANCE',
@@ -638,18 +709,29 @@ export class CashierSettlementService {
               manager,
             );
 
+          const remRef = remDto.transferReference || dto.transferReference;
+
           const remittance = manager.create(CrewCashRemittanceEntity, {
             companyId: spj.companyId,
             remittanceNo: remNo,
             spjId: spj.id,
             depositorCrewId: remDto.depositorCrewId,
             amount: remDto.amount,
-            cashAccountId: dto.cashAccountId,
+            cashAccountId: !isRemBank && remCash ? remCash.id : undefined,
             receivedByCashierId: cashierId,
             remittedAt: new Date(),
-            paymentMethod: remDto.paymentMethod,
+            paymentMethod: isRemBank
+              ? RemittancePaymentMethod.BANK_TRANSFER
+              : RemittancePaymentMethod.CASH,
             status: RemittanceStatus.VERIFIED,
-            notes: remDto.notes,
+            notes: isRemBank
+              ? [
+                  remDto.notes,
+                  `Transfer ke ${remBank?.bankName || 'Bank'}${remRef ? ' (Ref: ' + remRef + ')' : ''}`,
+                ]
+                  .filter(Boolean)
+                  .join(' | ')
+              : remDto.notes,
           });
 
           const savedRemittance: CrewCashRemittanceEntity =
@@ -730,7 +812,16 @@ export class CashierSettlementService {
       settlement.revenueStatus = revenueStatus;
 
       settlement.totalCashReceived = totalCashReceived;
-      settlement.notes = dto.notes || settlement.notes;
+      if (isBank) {
+        settlement.notes = [
+          dto.notes,
+          `Diterima via Transfer Bank ${bankAccount?.bankName} (${bankAccount?.accountName || bankAccount?.code || ''})${dto.transferReference ? ' - Ref: ' + dto.transferReference : ''}`,
+        ]
+          .filter(Boolean)
+          .join(' | ');
+      } else {
+        settlement.notes = dto.notes || settlement.notes;
+      }
 
       const savedSettlement: CrewCashSettlementEntity =
         await manager.save(settlement);
@@ -889,6 +980,8 @@ export class CashierSettlementService {
           cashierId,
           manager,
           effectiveJournalDate,
+          bankAccount,
+          dto.transferReference,
         );
 
         savedSettlement.journalEntryId = journal.id;
@@ -948,11 +1041,13 @@ export class CashierSettlementService {
   async postSettlementReconciliationJournal(
     settlement: CrewCashSettlementEntity,
     spj: SpjEntity,
-    cashAccount: CashAccountEntity,
+    cashAccount: CashAccountEntity | null,
     summary: SettlementSummaryResult,
     actorId: string,
     manager: any,
     explicitJournalDate?: string,
+    bankAccount?: BankAccountEntity | null,
+    transferReference?: string,
   ) {
     const accounts = await this.accountRepo.find({
       where: {
@@ -991,8 +1086,17 @@ export class CashierSettlementService {
       accountMap.set(acc.code, acc);
     }
 
-    const kasPoolAcc = cashAccount.accountId
-      ? await this.accountRepo.findOne({ where: { id: cashAccount.accountId } })
+    const isBank = Boolean(bankAccount);
+    const receivingGlAccountId =
+      bankAccount?.accountId || cashAccount?.accountId;
+    const receivingAccountName = bankAccount
+      ? `Bank ${bankAccount.bankName} (${bankAccount.accountName || bankAccount.code})`
+      : cashAccount
+        ? `Kas ${cashAccount.name}`
+        : 'Kas Operasional Pool';
+
+    const kasPoolAcc = receivingGlAccountId
+      ? await this.accountRepo.findOne({ where: { id: receivingGlAccountId } })
       : accountMap.get('11101');
 
     const ujAcc = accountMap.get('13101');
@@ -1013,7 +1117,7 @@ export class CashierSettlementService {
 
     if (!kasPoolAcc || !ujAcc) {
       throw new BadRequestException(
-        'Akun Kas Pool atau UJ Kru tidak ditemukan dalam bagan akun COA.',
+        'Akun Kas/Bank Penerima atau UJ Kru tidak ditemukan dalam bagan akun COA.',
       );
     }
 
@@ -1041,12 +1145,124 @@ export class CashierSettlementService {
     const netCashDesk = Number(
       MoneyHelper.sub(settlement.totalCashReceived, settlement.totalCashPaid),
     );
-    if (MoneyHelper.isGreaterThan(netCashDesk, 0)) {
+
+    // Hitung proporsi Kas Tunai vs Bank Transfer yang diterima
+    let totalCashReceivedPart = 0;
+    let totalBankReceivedPart = 0;
+
+    // Dari Remittances
+    if (
+      summary.kantong2Revenue.remittances &&
+      summary.kantong2Revenue.remittances.length > 0
+    ) {
+      for (const rem of summary.kantong2Revenue.remittances) {
+        if (rem.paymentMethod === RemittancePaymentMethod.BANK_TRANSFER) {
+          totalBankReceivedPart = Number(
+            MoneyHelper.add(totalBankReceivedPart, rem.amount),
+          );
+        } else {
+          totalCashReceivedPart = Number(
+            MoneyHelper.add(totalCashReceivedPart, rem.amount),
+          );
+        }
+      }
+    }
+
+    // Dari UJ Returns
+    if (
+      summary.kantong1Uj.totalReturned &&
+      Number(summary.kantong1Uj.totalReturned) > 0
+    ) {
+      if (isBank && !cashAccount) {
+        totalBankReceivedPart = Number(
+          MoneyHelper.add(
+            totalBankReceivedPart,
+            summary.kantong1Uj.totalCashReturned || 0,
+          ),
+        );
+      } else {
+        totalCashReceivedPart = Number(
+          MoneyHelper.add(
+            totalCashReceivedPart,
+            summary.kantong1Uj.totalCashReturned || 0,
+          ),
+        );
+      }
+    }
+
+    // Fallback jika tidak ada data detail per metode
+    if (
+      totalCashReceivedPart === 0 &&
+      totalBankReceivedPart === 0 &&
+      settlement.totalCashReceived > 0
+    ) {
+      if (isBank) {
+        totalBankReceivedPart = Number(settlement.totalCashReceived);
+      } else {
+        totalCashReceivedPart = Number(settlement.totalCashReceived);
+      }
+    }
+
+    // Kas Tunai Bersih (setelah dikurangi hak kru dibayar tunai dari laci)
+    const netCashPool = Number(
+      MoneyHelper.sub(totalCashReceivedPart, settlement.totalCashPaid),
+    );
+
+    // 1. Debit Akun Kas Pool jika kas fisik laci bertambah
+    if (MoneyHelper.isGreaterThan(netCashPool, 0)) {
+      const poolGl = cashAccount?.accountId
+        ? (await this.accountRepo.findOne({
+            where: { id: cashAccount.accountId },
+          })) || kasPoolAcc
+        : accountMap.get('11101') || kasPoolAcc;
+
+      lines.push({
+        accountId: poolGl.id,
+        debit: netCashPool,
+        credit: 0,
+        description: `Penerimaan kas fisik meja kasir SPJ ${spj.spjNo} (${settlement.bkmNo || 'BKM'})`,
+        tripId: spj.id,
+        vehicleId: spj.vehicleId,
+        businessUnitId,
+        profitCenterId,
+        costCenterId,
+      });
+    }
+
+    // 2. Debit Akun Bank jika ada transfer non-tunai masuk
+    if (MoneyHelper.isGreaterThan(totalBankReceivedPart, 0)) {
+      const bankGl = bankAccount?.accountId
+        ? (await this.accountRepo.findOne({
+            where: { id: bankAccount.accountId },
+          })) || kasPoolAcc
+        : accountMap.get('11121') || kasPoolAcc;
+
+      lines.push({
+        accountId: bankGl.id,
+        debit: totalBankReceivedPart,
+        credit: 0,
+        description: `Penerimaan transfer rekening ${receivingAccountName} SPJ ${spj.spjNo} (${settlement.bkmNo || 'BKM'})${transferReference ? ' - Ref: ' + transferReference : ''}`,
+        tripId: spj.id,
+        vehicleId: spj.vehicleId,
+        businessUnitId,
+        profitCenterId,
+        costCenterId,
+      });
+    }
+
+    // 3. Fallback jika netCashDesk bertambah tetapi belum masuk baris debit manapun
+    if (
+      totalCashReceivedPart === 0 &&
+      totalBankReceivedPart === 0 &&
+      MoneyHelper.isGreaterThan(netCashDesk, 0)
+    ) {
       lines.push({
         accountId: kasPoolAcc.id,
         debit: netCashDesk,
         credit: 0,
-        description: `Penerimaan kas fisik meja kasir SPJ ${spj.spjNo} (${settlement.bkmNo || 'BKM'})`,
+        description: isBank
+          ? `Penerimaan transfer rekening ${receivingAccountName} SPJ ${spj.spjNo} (${settlement.bkmNo || 'BKM'})${transferReference ? ' - Ref: ' + transferReference : ''}`
+          : `Penerimaan kas fisik meja kasir SPJ ${spj.spjNo} (${settlement.bkmNo || 'BKM'})`,
         tripId: spj.id,
         vehicleId: spj.vehicleId,
         businessUnitId,

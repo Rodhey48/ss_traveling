@@ -52,6 +52,15 @@ export class SpjUjDisbursementEntity extends BaseEntity {
   amount!: string;
 
   @Column({
+    type: 'numeric',
+    precision: 15,
+    scale: 2,
+    name: 'admin_fee',
+    default: '0.00',
+  })
+  adminFee!: string;
+
+  @Column({
     type: 'timestamptz',
     name: 'disbursed_at',
     default: () => 'CURRENT_TIMESTAMP',

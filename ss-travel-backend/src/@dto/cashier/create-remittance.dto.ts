@@ -54,6 +54,21 @@ export class CreateRemittanceDto {
   cashAccountId?: string;
 
   @ApiPropertyOptional({
+    description: 'ID Rekening Bank Perusahaan penerima transfer non-tunai',
+  })
+  @IsOptional()
+  @IsUUID()
+  bankAccountId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Nomor referensi / bukti transfer bank supir',
+    example: 'TRF-BCA-20261223-0192',
+  })
+  @IsOptional()
+  @IsString()
+  transferReference?: string;
+
+  @ApiPropertyOptional({
     enum: RemittancePaymentMethod,
     default: RemittancePaymentMethod.CASH,
   })

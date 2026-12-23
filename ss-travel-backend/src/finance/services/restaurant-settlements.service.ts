@@ -462,6 +462,8 @@ export class RestaurantSettlementsService {
       relations: ['account'],
     });
 
+    const isBank = !!(bankAccount && bankAccount.accountId);
+
     if (bankAccount && bankAccount.accountId) {
       targetCreditAccountId = bankAccount.accountId;
       paymentSourceLabel = `Bank ${bankAccount.accountName || bankAccount.bankName}`;
@@ -524,29 +526,53 @@ export class RestaurantSettlementsService {
       });
 
       let journalId: string;
+      const adminFee = dto.adminFee ? Number(dto.adminFee) : 0;
+      const adminFeeAcc =
+        adminFee > 0 && isBank
+          ? await manager.findOne(AccountEntity, {
+              where: [{ code: '59103' }, { code: '59102' }],
+            })
+          : null;
+
       if (existingEvent && existingEvent.journalEntryId) {
         // Pulihkan dari jurnal yang sudah ada
         journalId = existingEvent.journalEntryId;
       } else {
+        const lines: any[] = [
+          {
+            accountId: payableAcc.id,
+            debit: totalAmount,
+            credit: 0,
+            description: `Pelunasan Utang Restoran ${restaurant.name} (${batchNo})`,
+          },
+        ];
+
+        if (adminFee > 0 && isBank && adminFeeAcc) {
+          lines.push({
+            accountId: adminFeeAcc.id,
+            debit: adminFee,
+            credit: 0,
+            description: `Biaya Admin Transfer Bank (${batchNo})`,
+          });
+        }
+
+        const totalCreditBank = Number(
+          MoneyHelper.add(totalAmount, adminFee > 0 && isBank ? adminFee : 0),
+        );
+
+        lines.push({
+          accountId: targetCreditAccountId,
+          debit: 0,
+          credit: totalCreditBank,
+          description: `Pengeluaran ${paymentSourceLabel} untuk Kupon Makan Restoran${adminFee > 0 && isBank ? ` (+ Admin Rp ${adminFee.toLocaleString('id-ID')})` : ''}`,
+        });
+
         const jv = await this.accountingPostingService.postJournal(
           {
             journalDate: dto.paymentDate,
             sourceType: JournalSourceType.BANK_TRANSACTION,
             description: `Pembayaran Gelondongan Kupon Makan (${batchNo}) - ${restaurant.name} (${totalSpjs} SPJ / ${totalCoupons} Kupon)`,
-            lines: [
-              {
-                accountId: payableAcc.id,
-                debit: totalAmount,
-                credit: 0,
-                description: `Pelunasan Utang Restoran ${restaurant.name} (${batchNo})`,
-              },
-              {
-                accountId: targetCreditAccountId,
-                debit: 0,
-                credit: totalAmount,
-                description: `Pengeluaran ${paymentSourceLabel} untuk Kupon Makan Restoran`,
-              },
-            ],
+            lines,
             idempotencyKey,
           },
           userId,
@@ -563,6 +589,7 @@ export class RestaurantSettlementsService {
         totalSpjs,
         totalCoupons,
         totalAmount,
+        adminFee: adminFee > 0 && isBank ? adminFee : 0,
         paymentDate: dto.paymentDate,
         bankAccountId: dto.bankAccountId,
         referenceNumber: dto.referenceNumber,

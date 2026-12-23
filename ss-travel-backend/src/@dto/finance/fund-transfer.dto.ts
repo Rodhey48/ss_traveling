@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  IsNumber,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -48,6 +49,14 @@ export class CreateFundTransferDto {
   @IsOptional()
   @IsString()
   referenceDoc?: string;
+
+  @ApiPropertyOptional({
+    description: 'Biaya admin transfer bank (opsional)',
+    example: 2500,
+  })
+  @IsOptional()
+  @IsNumber()
+  adminFee?: number;
 }
 
 export class RejectFundTransferDto {

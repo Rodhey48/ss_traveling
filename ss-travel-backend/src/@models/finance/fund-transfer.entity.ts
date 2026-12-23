@@ -63,6 +63,19 @@ export class FundTransferEntity extends BaseEntity {
   referenceDoc?: string;
 
   @Column({
+    name: 'admin_fee',
+    type: 'decimal',
+    precision: 15,
+    scale: 2,
+    default: 0,
+    transformer: {
+      to: (value?: number) => value || 0,
+      from: (value: string) => parseFloat(value) || 0,
+    },
+  })
+  adminFee?: number;
+
+  @Column({
     type: 'enum',
     enum: FundTransferStatus,
     default: FundTransferStatus.PENDING_APPROVAL,

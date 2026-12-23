@@ -6,6 +6,7 @@ import {
   IsEnum,
   IsDateString,
   IsIn,
+  IsNumber,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CrewMealPaymentCategory } from '../../@models/trips/trip.enums';
@@ -85,4 +86,13 @@ export class CreateCrewSettlementBatchDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Biaya administrasi transfer bank (BI-Fast / Realtime Online) - Opsional',
+    example: 2500,
+  })
+  @IsOptional()
+  @IsNumber()
+  adminFee?: number;
 }

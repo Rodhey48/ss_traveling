@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -280,16 +281,56 @@ describe('RestaurantSettlementsService', () => {
   });
 
   describe('deleteSpjMealRecord', () => {
-    it('harus membatalkan jurnal akrual dan menghapus kupon makan', async () => {
+    it('harus menolak penghapusan kupon makan yang sudah dibukukan ke jurnal GL', async () => {
       mealRepo.findOne.mockResolvedValue({
         id: 'm-1',
         status: SpjMealRecordStatus.UNPAID,
         journalId: 'jv-1',
-        spj: { spjNo: 'SPJ-001' },
+        spj: { spjNo: 'SPJ-001', financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT },
       });
 
-      const result = await service.deleteSpjMealRecord('m-1', 'user-1');
-      expect(journalReversalService.reverseJournal).toHaveBeenCalled();
+      await expect(service.deleteSpjMealRecord('m-1', 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(service.deleteSpjMealRecord('m-1', 'user-1')).rejects.toThrow(
+        'Kupon servis makan ini telah dibukukan ke Jurnal Umum GL dan tidak dapat dihapus.',
+      );
+      expect(mealRepo.remove).not.toHaveBeenCalled();
+    });
+
+    it('harus menolak penghapusan kupon makan jika SPJ sudah SETTLED', async () => {
+      mealRepo.findOne.mockResolvedValue({
+        id: 'm-2',
+        status: SpjMealRecordStatus.UNPAID,
+        journalId: null,
+        spj: { spjNo: 'SPJ-001', financialStatus: SpjFinancialStatus.SETTLED },
+      });
+
+      await expect(service.deleteSpjMealRecord('m-2', 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(service.deleteSpjMealRecord('m-2', 'user-1')).rejects.toThrow(
+        'Tidak dapat menghapus kupon makan pada SPJ yang sudah selesai direkonsiliasi (SETTLED).',
+      );
+    });
+
+    it('harus berhasil menghapus kupon makan draf (tanpa GL) dan membersihkan cache leg', async () => {
+      mealRepo.findOne.mockResolvedValue({
+        id: 'm-3',
+        status: SpjMealRecordStatus.UNPAID,
+        journalId: null,
+        spjLegId: 'leg-1',
+        spj: { spjNo: 'SPJ-001', financialStatus: SpjFinancialStatus.PENDING_SETTLEMENT },
+      });
+
+      legRepo.findOne.mockResolvedValue({
+        id: 'leg-1',
+        mealPaxCount: 22,
+        mealDiscrepancyNotes: 'Catatan',
+      });
+
+      const result = await service.deleteSpjMealRecord('m-3', 'user-1');
+      expect(legRepo.save).toHaveBeenCalled();
       expect(mealRepo.remove).toHaveBeenCalled();
       expect(result).toBe(true);
     });
